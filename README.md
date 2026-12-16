@@ -1,132 +1,180 @@
 # SBK Assistant
 
-**SBK Assistant by Bhblasted.** A local, proactive work assistant. It reads your work sources (chat, mail,
-calendar, tasks, pull requests), keeps a memory of the people you work with through
-[SBK](https://github.com/BhblastedIT/sbk) (Super Brain Kernel), and every few minutes prepares what you need: a
-summary of the day, replies waiting for you with a draft, a brief before each meeting, tasks moving forward. It asks
-you only when a decision is yours.
+**by Bhblasted** · a work assistant that lives on your computer, remembers the people you work with, and has
+things ready before you ask.
 
-It runs on your computer. The panel listens only on `127.0.0.1`. The "brain" is a [Claude
-Code](https://docs.anthropic.com/en/docs/claude-code) session that you start and that uses your own Claude account.
+[![License: MIT](https://img.shields.io/badge/license-MIT-22c55e)](LICENSE)
+![Node.js 22+](https://img.shields.io/badge/node-22%2B-22c55e)
+![macOS and Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
+![Status: early](https://img.shields.io/badge/status-early-orange)
 
-Status: work in progress. The user interface, the code comments and the detailed docs are in Italian, and the app
-installs as "Assistente AI" (Italian for "AI assistant").
+![The "Today" page: the next meeting with its brief, a decision waiting for you, and the chat](docs/img/today.png)
 
-## Requirements
+<sub>Every screenshot uses example mode: invented people at invented companies.</sub>
 
-- **Node.js 22 or newer** to run from source. No npm dependencies: there is nothing to `npm install`.
-- **Claude Code**, installed and logged in, for the brain. Without it the assistant still runs its rounds, but it
-  can't follow free-form requests or read sources that exist only as Claude Code connectors.
-- **macOS 13.5 or newer** for the Mac app. That is the minimum for the Node build bundled inside it.
-- **SBK is bundled only in the Apple Silicon build** of the Mac app. On Intel Macs, and when running from source,
-  SBK is optional and you connect it yourself (see the developer diary).
-- Optional: GitHub CLI (`gh`) for your pull requests, Docker or uv for running SBK outside the Mac app.
+> [!NOTE]
+> **The interface is in Italian for now.** The panel, the messages and the detailed docs are in Italian, and the
+> app installs as "Assistente AI" ("AI assistant"). This README is the English entry point.
 
-A Windows installer also exists (`windows/`, see the developer diary).
+## What it does
 
-## Quick start (from source)
+Every few minutes it does a round through your work and gets ready what you are going to need:
 
-```sh
-node avvia.mjs              # example mode: invented people and data, a fake SBK
-node avvia.mjs --apri       # same, and opens the panel in your browser
-node ferma.mjs              # stops it, from another terminal
+- **Your day at a glance.** A summary of the day: your meetings, who is waiting for you, your tasks.
+- **Replies with the draft already written.** It finds the messages that need an answer and drafts one in your
+  voice. You read it and you send it.
+- **A brief before every meeting.** Who is in the room, when you last talked, what is still open between you.
+- **The people you work with.** Who you are losing touch with, who can introduce you to someone, who knows what about
+  a topic.
+- **Tasks that keep moving.** It follows your tasks and asks you only when the decision is yours.
+- **A chat.** Ask it anything about your work, or tell it what to do.
+
+![Drafts ready to send: three replies, each one written from the conversation it answers](docs/img/drafts.png)
+
+## How it works
+
+```mermaid
+flowchart LR
+    S["Your sources<br/>chat · mail · calendar · tasks · code"] --> A["SBK Assistant<br/>panel + rounds, on your computer"]
+    M["SBK<br/>memory of people"] <--> A
+    A <--> B["The brain<br/>your Claude Code session"]
+    A --> Y["You<br/>127.0.0.1 only"]
 ```
 
-The panel runs at `http://127.0.0.1:4990`. To use your real sources:
+There are three parts:
+
+- **The assistant.** The panel you open in the browser, plus a round every few minutes that reads your sources. It
+  runs only on your computer and listens only on `127.0.0.1`.
+- **[SBK](https://github.com/BhblastedIT/sbk) (Super Brain Kernel).** The memory: who your people are, what you said
+  to each other, what is still open.
+- **The brain.** A [Claude Code](https://docs.anthropic.com/en/docs/claude-code) session that you start, on your
+  own Claude account. It follows what you write in the chat and prepares briefs and drafts.
+
+## Try it in one minute
+
+You need [Node.js](https://nodejs.org) 22 or newer. There are no dependencies to install.
 
 ```sh
-sh installa.sh                                  # checks what is installed and what is missing; installs nothing
-node jarvis.mjs installa --nome "Your Name" --crea   # writes config.vero.json from config.vero.esempio.json
-node avvia.mjs --vero                           # panel, rounds and brain on your real sources
+git clone https://github.com/pasqualef-web/sbk-assistant.git
+cd sbk-assistant
+node avvia.mjs --apri
 ```
 
-Edit `config.vero.json` (git ignores it) to choose your Claude Code connectors, your task manager
-(`taskManager.connettore`: name, MCP server name and address; without it the task manager stays "not connected")
-and the folders the assistant must never touch.
+The panel opens at `http://127.0.0.1:4990` in **example mode**: invented people, invented companies and a fake
+SBK, so you can look around without connecting anything. To stop it, run `node ferma.mjs` from another terminal.
 
-To start the brain by hand, in a second terminal: `node cervello/sessione.mjs`.
+## Use it on your real work
 
-## Building the Mac app
+1. Check what you have. This command only checks: it installs nothing.
+   ```sh
+   sh installa.sh
+   ```
+2. Create your configuration from the example:
+   ```sh
+   node jarvis.mjs installa --nome "Your Name" --crea
+   ```
+3. Open `config.vero.json` and choose your Claude Code connectors, your task manager
+   (`taskManager.connettore`) and the folders the assistant must never touch. Git ignores this file.
+4. Start it:
+   ```sh
+   node avvia.mjs --vero
+   ```
+   This starts the panel, the rounds and the brain on your real sources. The panel runs at `http://127.0.0.1:4991`.
 
-You need Apple's Command Line Tools (`xcode-select --install`). For the bundled SBK you also need `uv` and an Apple
-Silicon Mac. The first build needs the network to download Node, Python and the Python packages. After that,
-everything stays in `mac/cache`.
+You need [Claude Code](https://docs.anthropic.com/en/docs/claude-code) installed and logged in. Without it the
+rounds still run, but nobody follows your requests in the chat. To start the brain on its own, in a second terminal:
+`node cervello/sessione.mjs`.
+
+![The network: who talks to whom, the groups, and who can introduce you](docs/img/network.png)
+
+## Your data and the brakes
+
+- **Everything stays on your computer.** The assistant writes only to its own data folder: `dati/` (or
+  `dati-vero/`) when you run from source, `~/Library/Application Support/Assistente AI` for the Mac app.
+- **Message bodies are not saved.** Only who, when, where and the subject.
+- **What it reads:** your Claude Code connectors (Slack, Gmail, Google Calendar, your task manager…), and if you
+  connect them yourself, Slack with a read-only token, mail headers over IMAP, a calendar's private iCal address,
+  work tools with read-only keys (GitHub, Sentry, PostHog, Clarity, CloudWatch), a read-only PostgreSQL database, and
+  SBK. What the brain reads passes through Claude, as in any Claude Code session.
+- **The brakes are on by default.** With the brakes on, the outside world is read-only and the assistant prepares
+  drafts that you send yourself. You turn the brakes off in the panel, on the "Cosa può fare" ("What it can do")
+  page.
+
+<details>
+<summary><b>The brakes in detail</b></summary>
+
+<br>
+
+Every tool call of the brain goes through a hook (`cervello/ganci/freno.mjs`). At startup the brain runs a harmless
+command that the hook must deny: that is how the panel knows the hook is in place. With the brakes on, no source is
+read until that check passes.
+
+**Brakes on (the default).** Every new installation starts this way: the Mac app, the Windows installer and a fresh
+copy run from source. The choice is written once, when the data folder is created (`permessi.json`), and from then
+on only you change it. Only the read tools of the connectors you chose pass, plus the assistant's own commands.
+Everything else is denied, sending included. Three switches, all off at first, each add one capability:
+
+- working on files and programs in folders you choose;
+- preparing drafts inside your tools;
+- updating your own tasks.
+
+Delicate commands (deleting, `git push`, writing to the network) stop and ask you in the panel. On the Mac a system
+sandbox (`sandbox-exec`) adds a second fence. Chrome stays off.
+
+**Sending.** By default ("Manuale") you send every draft yourself. With "Automatico", switched on channel by channel,
+the assistant sends only to colleagues, after a delay you can cancel, under a daily cap, and the hook checks every
+send against the queue in the panel.
+
+**Brakes off.** The hook allows everything the brain asks for: files, shell commands, every connector in read and
+write mode, keys and `.env` files included, sending included, without asking. What is left are the brain's own rules
+(`cervello/CLAUDE.md`): it asks in the chat before doing something that cannot be undone and that you did not ask
+for. In the installed app the brain can also work in your Chrome through the Claude in Chrome extension. It never
+types passwords, verification codes or card details. To keep Chrome off, set `"cervello": { "chrome": false }`.
+
+The switch takes effect in the hook right away. Restart the brain so its session settings, and Chrome, follow. A data
+folder created by a version older than this default keeps the brakes off until you change them.
+
+</details>
+
+## The Mac app
+
+You need Apple's Command Line Tools (`xcode-select --install`). To bundle SBK you also need
+[uv](https://docs.astral.sh/uv/) and an Apple Silicon Mac. The first build downloads Node, Python and the Python
+packages, then keeps them in `mac/cache`.
 
 ```sh
 sh mac/costruisci.sh            # Apple Silicon, with SBK bundled
 sh mac/costruisci.sh --intel    # Intel, without SBK
-sh mac/costruisci.sh --prova    # a test variant with its own name, port and data folder
+sh mac/costruisci.sh --prova    # a test copy with its own name, port and data folder
 ```
 
 The script builds only from a clean commit. Every download is pinned (versions, SHA-256 checksums, the SBK commit),
-and Node is used only if the Node.js Foundation signed it. The output is
-`mac/build/Assistente-AI-<version>-<commit>.dmg`, with its `.sha256` next to it. The `.dmg` contains a `.pkg` that installs the app for the current user only, without
-admin rights, in `~/Applications/Assistente AI.app`. What the build downloads, and under which licenses, is listed in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+and Node is used only if the Node.js Foundation signed it. You get
+`mac/build/Assistente-AI-<version>-<commit>.dmg` and its `.sha256`. The `.dmg` contains a `.pkg` that installs the app
+for the current user only, without admin rights, in `~/Applications/Assistente AI.app`. It needs macOS 13.5 or
+newer. What the build downloads, and under which licenses, is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## What it reads and what it writes
+A Windows installer is in `windows/` (see the developer diary).
 
-**Reads**
-- Through the brain, your Claude Code connectors (for example Slack, Gmail, Google Calendar, your task manager). What
-  the brain reads goes through Claude, like anything else a Claude Code session reads.
-- On its own, without Claude, only if you connect them: Slack with your own read-only token, mail headers over IMAP,
-  your calendar's private iCal address, and work tools (GitHub through `gh` or a read-only token, Sentry, PostHog,
-  Clarity, CloudWatch) with read-only keys.
-- PostgreSQL, read-only and only when you ask.
-- SBK's memory of people and relationships.
+## Requirements
 
-**Writes**
-- Only on your computer, in its data folder: `dati/` or `dati-vero/` from source,
-  `~/Library/Application Support/Assistente AI` for the Mac app. That covers the configuration, the state of your
-  sources, the chat, drafts and briefs. Message bodies are not saved: only who, when, where and the subject.
-- Credentials you connect are stored in that folder. On the Mac they are plain text with mode 600, not in the Keychain.
-- The brain writes its working files in `cervello/lavori/`.
-
-With the brakes on (the default), the assistant prepares drafts and you send them ("Manuale"). With "Automatico",
-switched on channel by channel, it sends only to colleagues, after a delay you can cancel and under a daily cap, and
-the hook checks every send against the queue in the panel. With the brakes off the brain can also send through your
-connectors: see below.
-
-## The brakes
-
-The brain is a Claude Code session, and every tool call goes through a hook (`cervello/ganci/freno.mjs`).
-
-- **The brakes are on by default.** A new installation starts with them on: the Mac app, the Windows installer and
-  a fresh copy run from source, in example mode and in real mode. The choice is written once, when the data folder is
-  created (`permessi.json`, `"freni": { "acceso": true }`), and from then on only you change it.
-- **With the brakes on**, the outside world is read-only. Only the read tools of the connectors you chose pass, plus
-  the assistant's own commands. Everything else is denied, sending included (except "Automatico", above). Three
-  switches, all off by default, each add one capability:
-  - working on files and programs in folders you choose;
-  - preparing drafts inside your tools;
-  - updating your own tasks.
-
-  Delicate commands (deleting, `git push`, network writes) stop and ask you in the panel. On the Mac a system sandbox
-  (`sandbox-exec`) adds a second fence. Chrome stays off.
-- **With the brakes off**, the hook allows everything the brain asks for: files, shell commands, every connector, in
-  read and write mode, keys and `.env` files included, sending included, without asking. The only limits are the
-  brain's own rules (`cervello/CLAUDE.md`): it asks in chat before doing something that can't be undone and that you
-  didn't ask for. In the installed app the brain also works in your own Chrome through the Claude in Chrome extension.
-  It never types passwords, verification codes or card details. Turn Chrome off with
-  `"cervello": { "chrome": false }`.
-- At startup the brain runs a harmless command that the hook must deny, so the panel knows the hook is in place. With
-  the brakes on, no source is read until that check passes.
-
-**To turn the brakes off**, open the panel in real mode, go to the "Cosa può fare" page ("What it can do") and turn
-off the "Freni" switch at the top. It takes effect in the hook right away; restart the brain for its session settings
-(and Chrome) to follow. The same switch turns them back on. Example mode has no such page: there the brakes stay as
-the data folder was created, on. A data folder that already exists keeps its choice when you update: if it has none,
-as in versions before this default, the brakes stay off.
+| | |
+|---|---|
+| **Node.js 22+** | to run from source. No npm dependencies. |
+| **Claude Code** | installed and logged in, for the brain. |
+| **macOS 13.5+** | for the Mac app. |
+| **SBK** | bundled in the Apple Silicon Mac app. On Intel Macs and from source it is optional and you connect it yourself (see the developer diary). |
+| Optional | GitHub CLI (`gh`) for your pull requests; Docker or uv to run SBK outside the Mac app. |
 
 ## Known limits
 
-- **No Apple notarization.** The Mac app has only an ad-hoc signature and the package is not signed. The first time,
-  Gatekeeper blocks it: open it from System Settings → Privacy & Security → "Open Anyway". Check the `.dmg` against
-  its SHA-256 first, received through a separate channel.
-- No uninstaller: you remove the app and its data folder by hand.
+- **No Apple notarization yet.** The app has only an ad-hoc signature, so the first time Gatekeeper blocks it. Open it
+  from System Settings → Privacy & Security → "Open Anyway". Check the `.dmg` against its SHA-256 first, received
+  through a separate channel.
+- No uninstaller: remove the app and its data folder by hand.
 - The Intel build is built but not tested.
-- The task manager connector must expose tools with these names: `list_tasks`, `get_task`, `config`,
-  `team_workload` and `list_releases` to read, and `create_task` and `update_task` to write.
+- Your task manager connector must offer tools with these names: `list_tasks`, `get_task`, `config`,
+  `team_workload` and `list_releases` to read, `create_task` and `update_task` to write.
 - The MCP port for your own Claude Code works only on the same computer.
 
 ## Tests
@@ -135,15 +183,14 @@ as in versions before this default, the brakes stay off.
 node --test "prove/*.test.mjs"
 ```
 
-The tests use temporary folders, fake SBK, fake Claude Code and fake connectors. They don't open browsers or
-terminal windows and don't touch anything outside their temporary folder. Windows-only tests are skipped on other
-systems. Under heavy machine load a test can time out: run it again before blaming the code.
+The tests run in temporary folders with a fake SBK, a fake Claude Code and fake connectors. They don't open a browser
+or a terminal window, and they don't touch anything outside their temporary folder. Windows-only tests are skipped on
+other systems. On a busy machine a test can time out: run it again before blaming the code.
 
-## More documentation
+## More
 
-- [docs/diario-sviluppo.md](docs/diario-sviluppo.md): the full developer diary, in Italian. It explains every feature,
-  the installers, the configuration and the tests in detail. Messages in the app that point you to the docs refer to
-  its sections.
+- [docs/diario-sviluppo.md](docs/diario-sviluppo.md): the developer diary, in Italian. Every feature, the installers,
+  the configuration and the tests in detail. When the app points you to the docs, it means its sections.
 - [docs/CONTRATTO.md](docs/CONTRATTO.md) and [docs/CONTRATTO-SBK.md](docs/CONTRATTO-SBK.md): the data contracts.
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 

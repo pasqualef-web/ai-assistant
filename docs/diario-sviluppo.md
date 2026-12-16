@@ -3,7 +3,7 @@
 Il diario di come è stato costruito SBK Assistant, in italiano, scritto mentre si lavorava. Quello che dice su cosa c'è,
 cosa manca e cosa è stato provato fotografa il giorno in cui è stato scritto, e il progetto è cominciato come una prova
 in locale. Per com'è oggi valgono il [README](../README.md) e [CONTRATTO.md](CONTRATTO.md): per esempio oggi i freni
-partono accesi in un'installazione nuova, e con i freni spenti il cervello può anche inviare (README, «The brakes»).
+partono accesi in un'installazione nuova, e con i freni spenti il cervello può anche inviare (README, «The brakes in detail»).
 
 L'idea di partenza: un sistema unico che somma la memoria di lavoro di SBK (Super Brain Kernel) e un assistente
 proattivo che prende i task, li porta avanti e chiede alla persona solo dove serve. Due modalità: **esempio** (dati
