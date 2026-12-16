@@ -1,0 +1,35 @@
+{
+  "persona": "Tu",
+  "accento": "#22c55e",
+  "pannello": { "porta": 4990 },
+  "cartellaDati": "dati",
+  "giro": {
+    "minuti": 2,
+    "minutiPrimaRiunione": 30,
+    "giorniSilenzio": 7
+  },
+  "sbk": {
+    "finto": true,
+    "comando": ["node", "sbk-finto/sbk.mjs"],
+    "cartellaDati": "dati/sbk-data",
+    "tempoMassimoSecondi": 60
+  },
+  "taskManager": {
+    "tipo": "file",
+    "file": "esempio/task-manager.json"
+  },
+  "cervello": {
+    "comando": ["claude"],
+    "argomenti": [],
+    "nomeSessione": "SBK Jarvis"
+  },
+  "fonti": {
+    "elenco": [
+      { "id": "sbk", "nome": "SBK", "tipo": "sbk", "come": "Installa SBK e scrivi il suo comando in «sbk.comando»." },
+      { "id": "task", "nome": "Task manager (esempio)", "tipo": "fisso", "stato": "collegata" },
+      { "id": "calendario", "nome": "Calendario (esempio)", "tipo": "fisso", "stato": "collegata" },
+      { "id": "posta", "nome": "Posta (esempio)", "tipo": "fisso", "stato": "da-collegare", "come": "Esempio: qui si legge come collegare una fonte che manca." },
+      { "id": "codice", "nome": "Codice (esempio)", "tipo": "fisso", "stato": "errore", "come": "Esempio: una fonte in errore dice cosa fare." }
+    ]
+  }
+}

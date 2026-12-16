@@ -1,0 +1,39 @@
+# Dipendenze e build
+node_modules/
+dist/
+.venv/
+__pycache__/
+
+# L'elenco delle parole che le prove cercano: chi lo tiene lo mette qui, e in una copia del repo pubblico non si committa
+prove/parole-vietate.txt
+
+# Dati e stato della persona: non si versionano mai
+config.json
+config.vero.json
+# le copie di sicurezza della configurazione vera (per esempio config.vero.json.prima-2711)
+config.vero.json.*
+# il profilo dell'organizzazione: lo dà l'azienda, non sta nel kit
+organizzazione.json
+# i file delle chiavi, ovunque stiano nel progetto
+*.env
+dati/
+dati-vero/
+# gli appunti del cervello: in modalità vero ci passano i dati veri letti dalle fonti
+cervello/lavori/
+cervello/.claude/settings.local.json
+conferme/
+segreti/
+.sbk-data/
+*.log
+
+# Chiavi e accessi
+.env
+.env.*
+!.env.example
+*.token
+*.pem
+*.key
+
+# Sistema
+.DS_Store
+Thumbs.db

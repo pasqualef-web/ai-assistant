@@ -1,0 +1,17 @@
+{
+  "name": "sbk-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SBK Assistant by Bhblasted: a local, proactive work assistant, with SBK as the memory of the people you work with and Claude Code as the brain.",
+  "license": "MIT",
+  "author": "Bhblasted",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "avvia": "node avvia.mjs",
+    "ferma": "node ferma.mjs",
+    "prove": "node --test \"prove/*.test.mjs\""
+  }
+}
