@@ -20,7 +20,7 @@ import { ErroreJarvis } from '../lib/errori.mjs';
 import { NOME } from '../lib/nome.mjs';
 import { avviaServer, creaSpegnimentoDaSolo, oreSenzaPagina } from '../pannello/server.mjs';
 import * as V from '../pannello/pubblico/viste.js';
-import { cartellaTemporanea, orologioFinto } from './aiuti.mjs';
+import { cartellaTemporanea, orologioFinto, senzaClaudeCode } from './aiuti.mjs';
 import { cassaforteFinta } from './finti/cassaforte-finta.mjs';
 
 // le credenziali delle fonti non servono qui; la cassaforte finta non lancia programmi, per sicurezza
@@ -44,7 +44,7 @@ async function accendi(t, { installato = true, pannello = {} } = {}) {
   }, cartella);
   const orologio = orologioFinto(ADESSO);
   const dati = apriDati(config.cartellaDati, { orologio });
-  const server = await avviaServer({ config, dati, giro: null, orologio, info: () => ({}) });
+  const server = await avviaServer({ config, dati, giro: null, orologio, info: () => ({}), collegamento: { claudeCode: senzaClaudeCode } });
   t.after(() => server.chiudi());
   const richiesta = path.join(config.cartellaDati, 'ferma.richiesta');
 

@@ -28,7 +28,7 @@ import { esegui } from '../jarvis.mjs';
 import { avviaServer } from '../pannello/server.mjs';
 import * as V from '../pannello/pubblico/viste.js';
 import { vistaPermessi } from '../pannello/pubblico/permessi.js';
-import { cartellaTemporanea, orologioFinto } from './aiuti.mjs';
+import { cartellaTemporanea, orologioFinto, senzaClaudeCode } from './aiuti.mjs';
 import { CONNETTORE_TASK } from './finti/task-manager-finto.mjs';
 
 const GANCIO = path.join(RADICE, 'cervello', 'ganci', 'freno.mjs');
@@ -683,7 +683,7 @@ test('`stato` e `permessi` dicono al cervello cosa può fare, e dove si accende 
 /** Un pannello di prova in modalità vero, con le richieste fatte a mano (token e origine giusti, se non si dice altro). */
 async function pannello(t, config) {
   const orologio = orologioFinto();
-  const server = await avviaServer({ config, dati: apriDati(config.cartellaDati, { orologio }), giro: null, orologio, info: () => ({}) });
+  const server = await avviaServer({ config, dati: apriDati(config.cartellaDati, { orologio }), giro: null, orologio, info: () => ({}), collegamento: { claudeCode: senzaClaudeCode } });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo, { token = server.token, origine = `http://127.0.0.1:${server.porta}` } = {}) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);

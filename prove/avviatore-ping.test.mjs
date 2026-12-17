@@ -18,7 +18,7 @@ import { RADICE, normalizzaConfig } from '../lib/config.mjs';
 import { apriDati } from '../lib/dati.mjs';
 import { NOME } from '../lib/nome.mjs';
 import { avviaServer } from '../pannello/server.mjs';
-import { cartellaTemporanea } from './aiuti.mjs';
+import { cartellaTemporanea, senzaClaudeCode } from './aiuti.mjs';
 import { compilaAvviatore, siCompila } from './finti/avviatore.mjs';
 
 const prova = (segreto, sfida) => crypto.createHmac('sha256', segreto).update(`assistente-ping:${sfida}`).digest('hex');
@@ -30,7 +30,7 @@ async function pannello(t) {
     taskManager: { tipo: 'nessuno' },
   }, cartella);
   const dati = apriDati(config.cartellaDati);
-  const server = await avviaServer({ config, dati, giro: null, info: () => ({}) });
+  const server = await avviaServer({ config, dati, giro: null, info: () => ({}), collegamento: { claudeCode: senzaClaudeCode } });
   let chiuso = false;
   const chiudi = async () => {
     if (chiuso) return;

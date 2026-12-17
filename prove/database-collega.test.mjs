@@ -24,7 +24,7 @@ import { FILE_REGISTRO, FILE_SCHEMA, conBloccoDb, credenzialiDatabase, interroga
 import { creaLettoreDiretto, provaDiretta, scollegaDiretta, statoDirette } from '../lib/collega/dirette.mjs';
 import { avviaServer } from '../pannello/server.mjs';
 import * as V from '../pannello/pubblico/viste.js';
-import { nomiNostriIn, cartellaTemporanea, orologioFinto } from './aiuti.mjs';
+import { nomiNostriIn, cartellaTemporanea, orologioFinto, senzaClaudeCode } from './aiuti.mjs';
 import { cassaforteFinta } from './finti/cassaforte-finta.mjs';
 import { DATABASE, PASSWORD, UTENTE, avviaPostgresFinto } from './finti/postgres-finto.mjs';
 
@@ -108,7 +108,7 @@ async function accendi(t, f) {
   const config = configVera(t);
   const orologio = orologioFinto(ADESSO);
   const dati = apriDati(config.cartellaDati, { orologio });
-  const server = await avviaServer({ config, dati, giro: null, orologio, info: () => ({}), collegamento: { dirette: { connetti: f.connetti } } });
+  const server = await avviaServer({ config, dati, giro: null, orologio, info: () => ({}), collegamento: { dirette: { connetti: f.connetti }, claudeCode: senzaClaudeCode } });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);

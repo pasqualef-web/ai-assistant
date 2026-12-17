@@ -73,6 +73,13 @@ export function codiciNostriIn(testo) {
   return [...new Set(trovati)];
 }
 
+/**
+ * Claude Code per il pannello delle prove (`collegamento.claudeCode`): non c'è, come su un computer senza. Senza, il
+ * pannello dell'assistente installato chiede il login al Claude Code vero del computer (`claude auth status`), e
+ * nessuna prova lancia il Claude Code vero.
+ */
+export const senzaClaudeCode = () => ({ trovato: false, programma: null, collegato: false });
+
 /** Una cartella temporanea nuova, tolta alla fine della prova. */
 export function cartellaTemporanea(t, prefisso = 'assistente-') {
   const cartella = fs.mkdtempSync(path.join(os.tmpdir(), prefisso));

@@ -29,7 +29,7 @@ import {
 } from '../lib/collega/tunnel.mjs';
 import { avviaServer } from '../pannello/server.mjs';
 import * as V from '../pannello/pubblico/viste.js';
-import { cartellaTemporanea, orologioFinto } from './aiuti.mjs';
+import { cartellaTemporanea, orologioFinto, senzaClaudeCode } from './aiuti.mjs';
 import { cassaforteFinta } from './finti/cassaforte-finta.mjs';
 import { chiaveFinta } from './finti/chiavi-finte.mjs';
 import { DATABASE, PASSWORD, UTENTE, avviaPostgresFinto } from './finti/postgres-finto.mjs';
@@ -287,7 +287,7 @@ test('il tunnel che non apre la porta in tempo si chiude e lo dice; quello che s
 async function pannello(t, config, collegamento = {}) {
   const orologio = orologioFinto(ADESSO);
   const dati = apriDati(config.cartellaDati, { orologio });
-  const server = await avviaServer({ config, dati, giro: null, orologio, info: () => ({}), collegamento });
+  const server = await avviaServer({ config, dati, giro: null, orologio, info: () => ({}), collegamento: { claudeCode: senzaClaudeCode, ...collegamento } });
   let chiuso = false;
   const chiudi = async () => {
     if (chiuso) return;

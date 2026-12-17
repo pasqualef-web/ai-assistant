@@ -11,7 +11,7 @@ import { normalizzaConfig } from '../lib/config.mjs';
 import { apriDati } from '../lib/dati.mjs';
 import { comandoPorta, nomeDellaPorta } from '../lib/arrivi/comando.mjs';
 import { avviaServer } from '../pannello/server.mjs';
-import { cartellaTemporanea } from './aiuti.mjs';
+import { cartellaTemporanea, senzaClaudeCode } from './aiuti.mjs';
 import { chiaveFinta } from './finti/chiavi-finte.mjs';
 
 const ADESSO = new Date('2026-12-03T15:00:00Z');
@@ -45,7 +45,7 @@ async function pannello(t, modo = 'vero') {
   }, cartella);
   fs.mkdirSync(config.cartellaDati, { recursive: true });
   const dati = apriDati(config.cartellaDati, { orologio: () => ADESSO });
-  const server = await avviaServer({ config, dati, giro: null, orologio: () => ADESSO, info: () => ({}), collegamento: { fileConfig } });
+  const server = await avviaServer({ config, dati, giro: null, orologio: () => ADESSO, info: () => ({}), collegamento: { fileConfig, claudeCode: senzaClaudeCode } });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);
