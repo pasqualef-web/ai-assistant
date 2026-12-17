@@ -7,6 +7,7 @@
 // Non decide niente e non ferma niente: se qualcosa va storto esce zitto. Della conversazione non tiene niente oltre
 // al tipo d'errore e alla riga del messaggio d'errore (quella che dice quando torna il limite).
 
+import '../../lib/ambiente-di-prima.mjs';
 import { caricaConfig } from '../../lib/config.mjs';
 import { apriDati } from '../../lib/dati.mjs';
 import { scriviErroreCervello } from '../../lib/sveglia.mjs';

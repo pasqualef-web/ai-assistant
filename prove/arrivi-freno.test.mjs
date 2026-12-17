@@ -197,13 +197,19 @@ test('il cervello non lancia né importa i moduli della cassetta (lib/arrivi, li
       // il segno del cervello scritto spezzato
       `cd "${m.sito}" && unset ASSISTENTE''_SESSIONE && node x.mjs`,
       `cd "${m.sito}" && unset "ASSISTENTE"_SESSIONE; node x.mjs`,
+      // con i nomi di prima, che una sessione accesa prima di un aggiornamento ha ancora (lib/ambiente-di-prima.mjs)
+      `cd "${m.sito}" && unset JARVIS_SBK_SESSIONE && node x.mjs`,
+      `cd "${m.sito}" && JARVIS_SBK_CONFIG= node x.mjs`,
+      `cd "${m.sito}" && unset ASSISTENTE_CASA ASSISTENTE_FRENI && node x.mjs`,
     ];
     for (const c of comandi) {
       assert.equal(m.prova(config, ...bash(c)).esito, 'nega', `${c} (cartelle di lavoro ${scelta.file.acceso ? 'accese' : 'spente'})`);
     }
     // un progetto della persona con una sua cartella «arrivi» non è la cassetta: lì il freno giudica come sempre
     if (scelta.file.acceso) {
-      for (const c of [`cd "${m.sito}" && cat arrivi/ordini.csv`, `cd "${m.sito}" && node arrivi/importa.mjs`, `cd "${m.sito}" && ls arrivi/*`]) {
+      // e una parola che comincia come le variabili del cervello non è una variabile del cervello
+      for (const c of [`cd "${m.sito}" && cat arrivi/ordini.csv`, `cd "${m.sito}" && node arrivi/importa.mjs`, `cd "${m.sito}" && ls arrivi/*`,
+        `cd "${m.sito}" && ls assistente_note`, `cd "${m.sito}" && cat ASSISTENTE_LEGGIMI.md`]) {
         assert.equal(m.prova(config, ...bash(c)).esito, 'permetti', c);
       }
     }

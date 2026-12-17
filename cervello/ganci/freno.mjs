@@ -20,6 +20,8 @@
 // BLOCCA. Meglio un cervello fermo che un cervello senza freno. Con i freni spenti un errore del gancio non lo ferma:
 // lascia passare.
 
+// i nomi delle variabili di prima, per una sessione accesa prima di un aggiornamento: prima di tutto il resto
+import '../../lib/ambiente-di-prima.mjs';
 import path from 'node:path';
 import { caricaConfig } from '../../lib/config.mjs';
 import { registraRichiesta, usaApprovazione } from '../../lib/conferme.mjs';

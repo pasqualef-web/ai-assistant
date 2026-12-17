@@ -572,6 +572,23 @@ test('il gancio blocca se non riesce a decidere: ingresso rotto, configurazione 
   assert.equal(gancio(path.join(cartella, 'non-esiste.json'), evento('Bash', { command: 'ls' })).codice, 2);
 });
 
+test('il gancio di una sessione accesa prima di un aggiornamento, con i nomi di prima delle variabili, trova la configurazione', (t) => {
+  const { file } = configSuFile(t, 'vero');
+  const leggi = evento('mcp__claude_ai_Slack__slack_search_public_and_private', { query: 'to:me' });
+  const prima = { ...process.env };
+  for (const k of Object.keys(prima)) if (/^(ASSISTENTE|JARVIS_SBK)_/.test(k)) delete prima[k];
+  const lancia = (ambiente) => {
+    const esito = spawnSync(process.execPath, [GANCIO], { input: JSON.stringify(leggi), env: { ...prima, ...ambiente }, encoding: 'utf8', timeout: 20000 });
+    return JSON.parse(esito.stdout).hookSpecificOutput;
+  };
+  // con il nome di prima il gancio legge la configurazione vera: la lettura di Slack scelta nelle fonti passa
+  assert.equal(lancia({ JARVIS_SBK_CONFIG: file }).permissionDecision, 'allow');
+  // il nome nuovo vale più di quello di prima
+  assert.equal(lancia({ ASSISTENTE_CONFIG: file, JARVIS_SBK_CONFIG: path.join(path.dirname(file), 'non-c-e.json') }).permissionDecision, 'allow');
+  // senza nessuno dei due il gancio non sa quale configurazione: l'esempio, dove i connettori non passano
+  assert.equal(lancia({}).permissionDecision, 'deny');
+});
+
 test('il gancio è registrato per ogni strumento, senza shell, e se fallisce blocca', () => {
   const impostazioni = JSON.parse(fs.readFileSync(path.join(RADICE, 'cervello', '.claude', 'settings.json'), 'utf8'));
   assert.deepEqual(impostazioni.hooks.PreToolUse, [

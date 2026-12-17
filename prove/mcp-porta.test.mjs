@@ -507,6 +507,12 @@ test('il cervello non la lancia: con il segno della sua sessione la porta non pa
   // svuotata resta un segno: `ASSISTENTE_SESSIONE= node …` non la fa partire
   assert.equal(lanciataDalCervello({ ASSISTENTE_SESSIONE: '' }), true);
   assert.equal(lanciataDalCervello({ ASSISTENTE_CONFIG: '' }), true);
+  // una sessione del cervello accesa prima di un aggiornamento ha ancora i nomi di prima: anche quelli sono il segno
+  assert.equal(lanciataDalCervello({ JARVIS_SBK_SESSIONE: '2026-12-03T09:00:00.000Z' }), true);
+  assert.equal(lanciataDalCervello({ JARVIS_SBK_CONFIG: '' }), true);
+  const r = await lancia(['--config', a.file], ambienteSenzaCervello({ JARVIS_SBK_SESSIONE: '2026-12-03T09:00:00.000Z' }));
+  assert.equal(r.codice, 3);
+  assert.match(r.errori, /non si lancia dal cervello/);
 });
 
 test('senza --config (o con un percorso relativo, o una configurazione che non c\'è) non parte', async (t) => {

@@ -11,6 +11,8 @@
 // ASSISTENTE_CONFIG, verificato il 3/12 che Claude Code li passa ai server MCP che lancia) la porta non parte.
 // Il freno nega al cervello anche il comando e gli strumenti.
 
+// i nomi delle variabili di prima: anche il segno di una sessione del cervello accesa prima di un aggiornamento
+import '../lib/ambiente-di-prima.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +38,7 @@ export const ISTRUZIONI = [
  * (`ASSISTENTE_SESSIONE= node …`) non toglie il segno.
  */
 export function lanciataDalCervello(ambiente = process.env) {
-  return Object.keys(ambiente).some((k) => /^ASSISTENTE_(SESSIONE|CONFIG)$/i.test(k) && ambiente[k] !== undefined);
+  return Object.keys(ambiente).some((k) => /^(ASSISTENTE|JARVIS_SBK)_(SESSIONE|CONFIG)$/i.test(k) && ambiente[k] !== undefined);
 }
 
 /** La versione: nell'installato quella dell'app (`programma/versione.txt`, accanto al kit), altrimenti package.json. */

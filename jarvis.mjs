@@ -54,6 +54,8 @@
 // Su un computer nuovo (lo lanciano installa.ps1 e installa.sh):
 //   node jarvis.mjs installa [--nome "…"] [--crea]   controlla i programmi e prepara config.vero.json, se non c'è
 
+// i nomi delle variabili di prima, per una sessione del cervello accesa prima di un aggiornamento: prima di tutto
+import './lib/ambiente-di-prima.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
