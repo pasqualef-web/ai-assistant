@@ -194,7 +194,8 @@ function intera(testo, livello) {
 // Quello che il programma trova da solo, a cervello spento (testoPerLaChat in lib/ricerca.mjs): le sue parole si
 // traducono, i titoli e i testi che riporta no. Sotto una persona il testo è la sua scheda, con le etichette nostre.
 const TROVATO = 'Ecco cosa ho trovato nella tua conoscenza (';
-const TIPI = new Set(['documento', 'regola', 'ricordo', 'fatto', 'persona', 'task', 'chat']);
+// il tipo di quello che ha trovato, sempre al singolare: con il dizionario di tutti «fatto» diventerebbe "done"
+const TIPI = new Map([['documento', 'document'], ['regola', 'rule'], ['ricordo', 'memory'], ['fatto', 'fact'], ['persona', 'person'], ['task', 'task'], ['chat', 'chat']]);
 const ETICHETTE = { 'Azienda': 'Company', 'Altri nomi': 'Other names', 'Fatti': 'Facts', 'Ruoli': 'Roles', 'Promesse': 'Promises', 'Si è parlato di': 'Talked about' };
 const NELLA_SCHEDA = new RegExp(`(^|\\s)(${Object.keys(ETICHETTE).join('|')}):`, 'gu');
 
@@ -211,7 +212,7 @@ function trovato(testo) {
     if (riga.startsWith('· ')) {
       const pezzi = riga.slice(2).split(/ · (?![^«]*»)/);
       persona = pezzi[0] === 'persona';
-      return `· ${pezzi.map((p) => (p.startsWith('«') ? virgolette(p) : esatta(p) ?? dataInCifre(p) ?? p.replace(/^(.+, )?da (?=\S)/u, '$1from '))).join(' · ')}`;
+      return `· ${pezzi.map((p, i) => (!i && TIPI.has(p) ? TIPI.get(p) : p.startsWith('«') ? virgolette(p) : esatta(p) ?? dataInCifre(p) ?? p.replace(/^(.+, )?da (?=\S)/u, '$1from '))).join(' · ')}`;
     }
     if (riga.startsWith('  ')) return persona ? riga.replace(NELLA_SCHEDA, (_, prima, e) => `${prima}${ETICHETTE[e]}:`) : riga;
     return cerca(riga) ?? riga;
@@ -259,7 +260,7 @@ export function htmlInInglese(html, traduci = inInglese) {
   let citate = false; // nell'elenco delle fonti di una risposta: il titolo di un'email resta com'è, la data no
   const frase = (testo) => {
     if (colore && Object.hasOwn(COLORI, testo)) return COLORI[testo];
-    return citate ? testo.split(' · ').map((p, i, tutti) => data(p) ?? dataInCifre(p) ?? (!i && tutti[1] && TIPI.has(p) ? traduci(p) : p)).join(' · ') : traduci(testo);
+    return citate ? testo.split(' · ').map((p, i, tutti) => data(p) ?? dataInCifre(p) ?? (!i && tutti[1] && TIPI.has(p) ? TIPI.get(p) : p)).join(' · ') : traduci(testo);
   };
   for (const { 0: pezzo, index } of intero.matchAll(/<!--[\s\S]*?-->|<[^>]*>|[^<]+/g)) {
     if (pezzo[0] !== '<') {

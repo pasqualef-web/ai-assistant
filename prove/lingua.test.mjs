@@ -164,6 +164,13 @@ test('quello che trova da solo si traduce anche con le fonti sotto, i testi che 
     '<li>person · 3 Dec 2026 · Nora Vitale</li><li>document · Da fare</li>',
   ]) assert.ok(trovato.includes(pezzo), `${pezzo}\n\nnon è in\n\n${trovato}`);
   assert.ok(html('Scade oggi', [{ tipo: 'email', titolo: 'Da fare' }]).includes('<p class="messaggio-testo">Scade oggi</p>'));
+  // il tipo, al singolare e con le parole sue: «fatto» è un fatto, non "done"; un task è uno, non "tasks"
+  const tipi = { risultati: [risultato('fatto', 'Acme rinnova', null, 'da note.md', 'Rinnovo a marzo'), risultato('task', 'Preventivo', null, 'task, da Linear', 'Da mandare')] };
+  const due = html(testoPerLaChat(tipi), fontiPerLaChat(tipi));
+  for (const pezzo of ['· fact · “Acme rinnova” · from note.md\n', '· task · “Preventivo” · task, from Linear\n', '<li>fact · Acme rinnova</li><li>task · Preventivo</li>']) {
+    assert.ok(due.includes(pezzo), `${pezzo}\n\nnon è in\n\n${due}`);
+  }
+  assert.doesNotMatch(due, /\bdone\b/);
 });
 
 test('non si traduce quello che ha scritto una persona', () => {
