@@ -110,6 +110,25 @@ test('cerca anche nelle schede, nei task e nella chat, ma non nelle domande né 
   assert.match(chat[0].anteprima, /solo dopo le 10/);
 });
 
+test('le frasi fisse dell\'assistente non sono conoscenza, anche quelle delle versioni di prima rimaste nella chat', (t) => {
+  const c = casa(t);
+  const dati = apriDati(c, { orologio: orologioFinto('2026-12-03T09:00:00Z') });
+  const fisse = [
+    'C\'è già una bozza per Giulia Conti in Da rispondere.',
+    'Bozza per Giulia Conti pronta in Da rispondere. La invii tu.',
+    'Si stanno raffreddando: Giulia Conti (2 volte il suo ritmo).',
+    'Nessuna relazione si sta raffreddando.',
+    'SBK non conosce questa persona, e per cercarla nelle fonti serve il cervello acceso. Adesso è spento.',
+    'SBK non ha trovato niente su questo nelle sue fonti. Per gli ordini di lavoro serve il cervello acceso.',
+    'Va bene: per 14 giorni non ti richiedo di Giulia Conti.',
+  ];
+  // senza rimando, come nella chat di chi ha una versione di prima
+  for (const testo of fisse) dati.aggiungiMessaggio({ da: 'jarvis', testo });
+  dati.aggiungiMessaggio({ da: 'jarvis', testo: 'Giulia Conti vuole il rinnovo prima di marzo.' });
+  const dallaChat = raccogli(c).filter((p) => p.fonte === 'chat').map((p) => p.testo);
+  assert.deepEqual(dallaChat, ['Giulia Conti vuole il rinnovo prima di marzo.']);
+});
+
 test('quello che la persona toglie sparisce subito anche dalla ricerca', (t) => {
   const c = casa(t);
   const [r] = cercaNellaConoscenza(c, 'demo Initech pilota').risultati;
