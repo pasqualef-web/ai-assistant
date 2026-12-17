@@ -5,10 +5,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { preparaInstallato } from '../avvia.mjs';
@@ -143,6 +144,56 @@ test('/api/tutto: nell\'installato la pagina sa dopo quante ore si spegne da sol
   assert.deepEqual((await mai.chiedi('/api/tutto')).json.installato, { spegniDopoOre: 0 });
   const kit = await accendi(t, { installato: false });
   assert.equal('installato' in (await kit.chiedi('/api/tutto')).json, false);
+});
+
+// ═════════════ ferma.mjs: spegne solo il suo pannello ═════════════
+
+/**
+ * Lancia ferma.mjs davanti a un pannello finto che al ping risponde `risposta(sfida, segreto)`, una volta: poi si
+ * spegne (come il pannello vero quando vede la richiesta). Il processo è asincrono: il pannello finto sta qui.
+ */
+async function fermaDavantiA(t, risposta) {
+  const cartella = cartellaTemporanea(t);
+  const dati = path.join(cartella, 'dati');
+  fs.mkdirSync(dati, { recursive: true });
+  const segreto = crypto.randomBytes(32).toString('hex'); // come quello del pannello: 64 cifre esadecimali
+  fs.writeFileSync(path.join(dati, '.token'), segreto);
+  let risposte = 0;
+  const server = http.createServer((req, res) => {
+    const sfida = new URL(req.url, 'http://x').searchParams.get('sfida');
+    risposte += 1;
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(risposta(sfida, segreto)));
+    if (risposte === 1) setImmediate(() => { server.close(); server.closeAllConnections(); });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const file = path.join(cartella, 'config.json');
+  fs.writeFileSync(file, JSON.stringify({ modo: 'vero', pannello: { porta: server.address().port }, cartellaDati: dati, taskManager: { tipo: 'nessuno' } }));
+  const figlio = spawn(process.execPath, [path.join(RADICE, 'ferma.mjs')], { env: { ...process.env, ASSISTENTE_CONFIG: file }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let fuori = '';
+  figlio.stdout.on('data', (d) => { fuori += d; });
+  figlio.stderr.on('data', (d) => { fuori += d; });
+  const codice = await new Promise((r) => figlio.on('close', r));
+  return { codice, fuori: fuori.trim(), chiesto: fs.existsSync(path.join(dati, 'ferma.richiesta')) };
+}
+
+const provaDelPing = (sfida, segreto) => crypto.createHmac('sha256', segreto).update(`assistente-ping:${sfida}`).digest('hex');
+
+test('ferma.mjs spegne il suo pannello, anche quello della versione di prima; un altro programma sulla porta non lo tocca', async (t) => {
+  // il pannello di adesso e quello della versione di prima (che si presentava come «sbk»), con la prova del segreto
+  for (const nome of ['assistente', 'sbk']) {
+    const r = await fermaDavantiA(t, (sfida, segreto) => ({ jarvis: nome, prova: provaDelPing(sfida, segreto) }));
+    assert.deepEqual([r.codice, r.fuori], [0, 'AI Assistant by BH Blasted spento.'], nome);
+  }
+  // un altro programma che risponde con un nome qualunque e un numero di processo: non è il pannello, non si ferma
+  // niente (prima lo prendeva per un pannello di una versione vecchia, e dopo 15 secondi ne fermava il processo)
+  for (const chi of [{ jarvis: 'altro', pid: 2147483 }, { jarvis: 'altro', prova: 'a'.repeat(64) }, { jarvis: 'sbk', prova: 'a'.repeat(64) }]) {
+    const r = await fermaDavantiA(t, () => chi);
+    assert.equal(r.codice, 1, JSON.stringify(chi));
+    assert.match(r.fuori, /risponde un altro programma: non lo tocco\.$/);
+    assert.equal(r.chiesto, false);
+  }
 });
 
 // ═════════════ lo spegnimento da solo ═════════════

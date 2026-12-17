@@ -21,13 +21,15 @@ function provaAttesa(segreto, sfida) {
   return crypto.createHmac('sha256', segreto).update(`assistente-ping:${sfida}`).digest('hex');
 }
 
+/** Come si presenta il pannello nel ping: «assistente», e «sbk» nelle versioni di prima. */
+const NOMI_DEL_PANNELLO = ['assistente', 'sbk'];
+
 /**
- * Vero se a rispondere è il pannello di questa cartella: ha la voce `jarvis` (quello che c'è scritto cambia da una
- * versione all'altra) e la prova torna con il segreto. Un pannello di una versione di prima, che non conosce la sfida,
- * si riconosce da `jarvis` e dal `pid`.
+ * Vero se a rispondere è il pannello di questa cartella: si presenta con uno dei suoi nomi e la prova torna con il
+ * segreto. Un pannello di una versione di prima, che non conosce la sfida, si riconosce dal nome e dal `pid`.
  */
 function eLui(chi, segreto, sfida) {
-  if (typeof chi?.jarvis !== 'string' || !chi.jarvis) return false;
+  if (!NOMI_DEL_PANNELLO.includes(chi?.jarvis)) return false;
   if (typeof chi.prova !== 'string') return chi.prova === undefined && Number.isInteger(chi.pid);
   if (!segreto) return false;
   const attesa = Buffer.from(provaAttesa(segreto, sfida));
