@@ -28,11 +28,14 @@ import { controllaSveglia } from './lib/sveglia.mjs';
 import { avviaServer } from './pannello/server.mjs';
 import { eIlProgrammaLanciato } from './lib/percorsi.mjs';
 
-/** I file di stato di Jarvis dentro `dati/`: sono gli unici che `--da-capo` sposta. */
-const STATO = ['chat.jsonl', 'ordini', 'giorno.json', 'bozze.json', 'task.json', 'task-stato.json', 'riunioni.json', 'decisioni.json', 'persone.json', 'stato.json', 'aspetto.json', 'stile.json', 'memoria-dimenticati.json', 'memoria', 'arrivi', 'esempio.json', 'immagini'];
+/**
+ * I file di stato di Jarvis dentro `dati/`: sono gli unici che `--da-capo` sposta. `raffreddamento.json` lo scriveva
+ * una versione di prima: si sposta anche lui, così i dati di esempio ripartono davvero da capo.
+ */
+const STATO = ['chat.jsonl', 'ordini', 'giorno.json', 'bozze.json', 'task.json', 'task-stato.json', 'riunioni.json', 'decisioni.json', 'raffreddamento.json', 'persone.json', 'stato.json', 'aspetto.json', 'stile.json', 'memoria-dimenticati.json', 'memoria', 'arrivi', 'esempio.json', 'immagini'];
 
 /** Mette da parte lo stato di prima in `dati/vecchi/<ora>/`: si sposta, non si cancella. */
-function mettiDaParte(cartellaDati) {
+export function mettiDaParte(cartellaDati) {
   const presenti = STATO.filter((nome) => fs.existsSync(path.join(cartellaDati, nome)));
   if (presenti.length === 0) return null;
   const dove = path.join(cartellaDati, 'vecchi', new Date().toISOString().replace(/[:.]/g, '-'));

@@ -16,6 +16,11 @@ organizzazione.json
 *.env
 dati/
 dati-vero/
+# quello che una versione di prima può aver lasciato nella copia del progetto: la cartella dei dati della sua memoria
+# (dati della persona) e l'ambiente Python che usava
+.sbk-data/
+.venv/
+__pycache__/
 # gli appunti del cervello: in modalità vero ci passano i dati veri letti dalle fonti
 cervello/lavori/
 cervello/.claude/settings.local.json

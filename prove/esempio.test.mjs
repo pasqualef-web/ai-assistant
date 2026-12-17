@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { preparaEsempio } from '../avvia.mjs';
+import { mettiDaParte, preparaEsempio } from '../avvia.mjs';
 import { creaMondo } from '../esempio/mondo.mjs';
 import { prepara, pronto } from '../esempio/prepara.mjs';
 import { cercaDocumenti } from '../lib/arrivi/cassetta.mjs';
@@ -82,4 +82,13 @@ test('in modalità vero i dati di esempio non si scrivono mai', async (t) => {
   const esempio = normalizzaConfig({ cartellaDati: 'dati' }, cartella);
   await preparaEsempio(esempio, { adesso: ADESSO });
   assert.ok(fs.existsSync(path.join(cartella, 'dati', 'esempio.json')));
+});
+
+test('«--da-capo» sposta lo stato, anche il file che scriveva una versione di prima; il resto resta dov\'è', (t) => {
+  const dati = cartellaTemporanea(t);
+  for (const nome of ['chat.jsonl', 'raffreddamento.json', 'persone.json', '.token']) fs.writeFileSync(path.join(dati, nome), 'x');
+  const dove = mettiDaParte(dati);
+  assert.deepEqual(fs.readdirSync(dove).sort(), ['chat.jsonl', 'persone.json', 'raffreddamento.json']);
+  assert.deepEqual(fs.readdirSync(dati).sort(), ['.token', 'vecchi']);
+  assert.equal(mettiDaParte(dati), null, 'la seconda volta non c\'è niente da spostare');
 });
