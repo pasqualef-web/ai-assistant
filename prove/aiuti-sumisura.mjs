@@ -19,8 +19,7 @@ export function accendi(t, { modo = 'esempio', porta = 0, adesso = ADESSO } = {}
     persona: 'Anna Verdi',
     pannello: { porta },
     cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 },
-    sbk: modo === 'vero' ? { tipo: 'nessuno' } : { finto: true, comando: ['node', 'sbk-che-non-esiste.mjs'], cartellaDati: 'sbk-data' },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 },
     taskManager: { tipo: 'nessuno' },
     fonti: { minuti: 15, orario: { giorni: [1, 2, 3, 4, 5, 6, 7], dalle: '00:00', alle: '23:59' }, connettori: [], github: { attivo: false } },
     protetti: { cartelle: [], porte: [] },
@@ -30,7 +29,7 @@ export function accendi(t, { modo = 'esempio', porta = 0, adesso = ADESSO } = {}
   const config = normalizzaConfig(grezzo, cartella);
   const orologio = orologioFinto(adesso);
   const dati = apriDati(config.cartellaDati, { orologio });
-  const comando = (...argomenti) => esegui(argomenti, { config, orologio, sbk: {} });
+  const comando = (...argomenti) => esegui(argomenti, { config, orologio });
   /** Un comando che deve fallire: il suo errore. */
   const fallisce = async (...argomenti) => {
     try {

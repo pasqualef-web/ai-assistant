@@ -25,7 +25,7 @@ export function comeEntrare(config, fileConfig, ambiente = process.env) {
 
 if (eIlProgrammaLanciato(import.meta.url)) {
   try {
-    const { config, file } = caricaConfig({ file: process.env.JARVIS_SBK_CONFIG });
+    const { config, file } = caricaConfig({ file: process.env.ASSISTENTE_CONFIG });
     const { programma, primi, ambiente } = comeEntrare(config, file);
     console.log('Entra con il tuo account Claude (se non te lo chiede, scrivi /login). Poi chiudi pure questa finestra: l\'assistente se ne accorge da solo.\n');
     const figlio = spawn(programma, primi, { cwd: os.homedir(), env: ambiente, stdio: 'inherit' });

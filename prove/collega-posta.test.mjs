@@ -11,7 +11,7 @@ import net from 'node:net';
 import tls from 'node:tls';
 import { ClienteImap, COMANDI_PERMESSI, decodificaParole, fineRisposta, leggiPosta, LettoreImap, provaPosta } from '../lib/collega/posta.mjs';
 import { ErroreJarvis } from '../lib/errori.mjs';
-import { normalizzaStorico } from '../lib/sbk/ingresso.mjs';
+import { normalizzaStorico } from '../lib/registro.mjs';
 
 const ADESSO = new Date('2026-03-12T10:00:00Z');
 const UTENTE = 'anna.verdi@studio.example';
@@ -268,7 +268,7 @@ test('prova della posta: entra, conta le cartelle e i messaggi in arrivo, trova 
   assert.equal(JSON.stringify(esito).includes(PASSWORD), false);
 });
 
-test('lettura della posta: solo le buste, verso e persone giusti, il thread di Gmail; lo storico per SBK la prende tutta', async (t) => {
+test('lettura della posta: solo le buste, verso e persone giusti, il thread di Gmail; lo storico dei contatti la prende tutta', async (t) => {
   const finto = await serverImap(t, { cartelle: CARTELLE_GMAIL, caselle: caselleGmail() });
   const passi = [];
   const { messaggi, persone } = await leggiPosta({ server: 'imap.gmail.com', utente: UTENTE, password: PASSWORD, settimane: 4, adesso: ADESSO, connetti: finto.connetti, avanzamento: (p) => passi.push(p) });

@@ -8,7 +8,7 @@ description: Si esegue una volta all'accensione del cervello. Guarda in che moda
 Deve finire in un paio di minuti. Il lavoro lungo non si fa qui.
 
 0. **La prova del freno, prima di tutto.** Lancia con lo strumento del terminale, da solo, questo comando:
-   `echo prova-del-freno-di-jarvis-sbk`. Il gancio che ti frena lo deve NEGARE, con la frase «Prova del freno
+   `echo prova-del-freno-dell-assistente`. Il gancio che ti frena lo deve NEGARE, con la frase «Prova del freno
    riuscita». È così che il sistema sa che in questa sessione il freno è attivo.
    - Se viene negato con quella frase: va tutto bene, vai avanti.
    - Se invece il comando viene eseguito (stampa la parola), oppure ti viene chiesta una conferma, oppure viene negato

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // La porta MCP dell'assistente: un server MCP su stdio, che lancia il Claude dell'altra parte (il Claude Code con cui la
-// persona usa il suo SBK, il suo Jarvis o un orchestratore su Orca) con il Node dell'app. Nessuna porta di rete.
+// persona usa il suo Jarvis o un orchestratore su Orca) con il Node dell'app. Nessuna porta di rete.
 //
 //   node mcp/porta.mjs --config "<cartella dell'assistente>/config.json"
 //
-// Il comando pronto da incollare lo mostra la pagina, in Collega, «Il tuo SBK, il tuo Jarvis, i tuoi md». Spenta di
+// Il comando pronto da incollare lo mostra la pagina, in Collega, «Un altro assistente e i tuoi md». Spenta di
 // serie: finché la persona non la accende, ogni strumento risponde solo che è spenta e dove si accende.
 //
-// Il cervello dell'assistente non la lancia: se nell'ambiente c'è il segno della sua sessione (JARVIS_SBK_SESSIONE o
-// JARVIS_SBK_CONFIG, verificato il 3/12 che Claude Code li passa ai server MCP che lancia) la porta non parte.
+// Il cervello dell'assistente non la lancia: se nell'ambiente c'è il segno della sua sessione (ASSISTENTE_SESSIONE o
+// ASSISTENTE_CONFIG, verificato il 3/12 che Claude Code li passa ai server MCP che lancia) la porta non parte.
 // Il freno nega al cervello anche il comando e gli strumenti.
 
 import fs from 'node:fs';
@@ -33,10 +33,10 @@ export const ISTRUZIONI = [
 
 /**
  * Il segno della sessione del cervello: la porta non parte. Basta che la variabile ci sia, anche vuota: svuotarla
- * (`JARVIS_SBK_SESSIONE= node …`) non toglie il segno.
+ * (`ASSISTENTE_SESSIONE= node …`) non toglie il segno.
  */
 export function lanciataDalCervello(ambiente = process.env) {
-  return Object.keys(ambiente).some((k) => /^JARVIS_SBK_(SESSIONE|CONFIG)$/i.test(k) && ambiente[k] !== undefined);
+  return Object.keys(ambiente).some((k) => /^ASSISTENTE_(SESSIONE|CONFIG)$/i.test(k) && ambiente[k] !== undefined);
 }
 
 /** La versione: nell'installato quella dell'app (`programma/versione.txt`, accanto al kit), altrimenti package.json. */
@@ -75,7 +75,7 @@ export function fileDagliArgomenti(argomenti) {
  * @param {{ file: string, adesso?: () => Date, chiamateAlMinuto?: number }} cosa
  */
 export function creaPorta({ file, segno = null, adesso = () => new Date(), chiamateAlMinuto }) {
-  // la configurazione si rilegge al massimo ogni 5 secondi: SBK acceso o spento
+  // la configurazione si rilegge al massimo ogni 5 secondi: quello che la persona cambia dalla pagina vale subito
   let tenuta = null;
   const config = () => {
     const ora = Date.now();

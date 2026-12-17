@@ -69,7 +69,7 @@ function ambienteDiUnDoppioClic(ambiente, casa) {
 }
 
 test('postinstall: l\'app si apre con l\'ambiente di un doppio clic, non con quello di Installer', { skip: soloMac }, async (t) => {
-  const cartella = cartellaTemporanea(t, 'jarvis-sbk-postinstall-');
+  const cartella = cartellaTemporanea(t, 'assistente-postinstall-');
   const casa = path.join(cartella, 'casa');
   const applicazioni = path.join(casa, 'Applications');
   fs.mkdirSync(applicazioni, { recursive: true });
@@ -90,7 +90,7 @@ test('postinstall: l\'app si apre con l\'ambiente di un doppio clic, non con que
 });
 
 test('preinstall: l\'app di prima si ferma con l\'ambiente di un doppio clic', { skip: soloMac }, async (t) => {
-  const cartella = cartellaTemporanea(t, 'jarvis-sbk-preinstall-');
+  const cartella = cartellaTemporanea(t, 'assistente-preinstall-');
   const casa = path.join(cartella, 'casa');
   const applicazioni = path.join(casa, 'Applications');
   const programma = path.join(applicazioni, `${NOME}.app`, 'Contents', 'MacOS');
@@ -132,7 +132,7 @@ test('l\'avviatore: l\'ambiente di Installer non passa né all\'app né al panne
 });
 
 test('l\'avviatore: il blocco dell\'ambiente si compila da solo e fa quello che dice', { skip: senzaSwift, timeout: 300000 }, async (t) => {
-  const cartella = cartellaTemporanea(t, 'jarvis-sbk-ambiente-');
+  const cartella = cartellaTemporanea(t, 'assistente-ambiente-');
   const esiste = path.join(cartella, 'esiste');
   fs.mkdirSync(esiste);
   const prova = `import Foundation

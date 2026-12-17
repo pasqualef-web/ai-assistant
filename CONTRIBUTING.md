@@ -1,16 +1,20 @@
 # Contributing
 
-Thanks for your interest in SBK Assistant. The project is young, so please open an issue to discuss a change before
-you send a large pull request. It is released under the [MIT license](LICENSE): by sending a pull request you agree
-that your contribution is released under the same license.
+Thanks for your interest in AI Assistant by BH Blasted. The project is young, so please open an issue to discuss a
+change before you send a large pull request. It is released under the [MIT license](LICENSE): by sending a pull request
+you agree that your contribution is released under the same license.
 
 ## Before you start
 
 - Node.js 22 or newer. There are no npm dependencies: please don't add any without discussing it first.
-- The code, the comments, the user interface and the detailed docs are in Italian. Keep new text in Italian so the
-  project stays consistent. Issues and pull requests can be in English or Italian.
-- Read [docs/diario-sviluppo.md](docs/diario-sviluppo.md) for how things work, and [docs/CONTRATTO.md](docs/CONTRATTO.md)
-  for the data formats.
+- The code, the comments and the detailed docs are in Italian. So are the texts of the panel, which a separate layer
+  translates into English. Keep new text in Italian so the project stays consistent, and add the English of every new
+  panel sentence to `pannello/pubblico/lingua-en.js`, in `FRASI` if it never changes or in `MODELLI` if a part of it
+  does. `prove/lingua.test.mjs` fails if a page of the example mode still shows Italian. What people wrote is never
+  translated: the element that shows it needs `translate="no"`.
+- Issues and pull requests can be in English or Italian.
+- Read [docs/GUIDA.md](docs/GUIDA.md) for how things work, and [docs/CONTRATTO.md](docs/CONTRATTO.md) for the data
+  formats.
 
 ## Making a change
 
@@ -23,10 +27,14 @@ that your contribution is released under the same license.
    node --test "prove/*.test.mjs"
    ```
 
-   On a busy machine a test can time out: run it again before assuming the code is wrong.
+   On a busy machine a test can time out: run it again before assuming the code is wrong. macOS is the reference. The
+   tests of the system sandbox and of the Swift app are skipped elsewhere, and on Windows some tests that expect a Mac
+   fail: compare with the result you had before your change.
 4. Don't weaken the brakes (`cervello/ganci/freno.mjs`, `lib/freno.mjs`, `lib/permessi.mjs`) or change their defaults
    in a pull request about something else. Changes there need their own pull request and their own tests.
-5. Never commit real data: keys, tokens, real names, email addresses, personal paths. Use invented people and `.example`
+5. The name of the project is written once for the code, in `lib/nome.mjs`. `prove/nome.test.mjs` says which documents
+   repeat it.
+6. Never commit real data: keys, tokens, real names, email addresses, personal paths. Use invented people and `.example`
    domains. Before each release the maintainers also check every file for real names.
 
 ## Reporting bugs

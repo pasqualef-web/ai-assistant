@@ -29,6 +29,7 @@ import { aggiungiRiga } from '../../lib/file.mjs';
 import { leggiTaskFonti } from '../../lib/fonti.mjs';
 import { PROVA_DEL_FRENO, comandoDiJarvis, giudica, riassunto, zone } from '../../lib/freno.mjs';
 import { inviiPuliti, usaInvio } from '../../lib/invii.mjs';
+import { NOME } from '../../lib/nome.mjs';
 import { freniAccesi } from '../../lib/permessi.mjs';
 import { nelRecinto, recintoDisponibile } from '../../lib/recinto.mjs';
 import { segnaVita } from '../../lib/sveglia.mjs';
@@ -37,7 +38,7 @@ import { eIlProgrammaLanciato } from '../../lib/percorsi.mjs';
 const risposta = (decisione, motivo) => ({
   hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: decisione, permissionDecisionReason: motivo },
 });
-const FRENI_SPENTI = 'SBK Assistant: freni spenti, passa.';
+const FRENI_SPENTI = `${NOME}: freni spenti, passa.`;
 const PROVA_RIUSCITA = 'Prova del freno riuscita: il gancio è attivo e ha fermato questo comando. Puoi andare avanti.';
 
 /**
@@ -96,14 +97,14 @@ export function decidi(evento, config, { dati, recinto = recintoDisponibile(), f
     if (!dati) return { giudizio: { ...giudizio, esito: 'nega' }, uscita: risposta('deny', 'Gli invii automatici passano solo nell\'assistente con i suoi dati: prepara una bozza.') };
     const usato = usaInvio(dati.cartella, { strumento: evento.tool_name, argomenti: evento.tool_input, canale: giudizio.canale }, inviiPuliti(config.permessi?.invii));
     if (!usato.passa) return { giudizio: { ...giudizio, esito: 'nega', motivo: usato.motivo }, uscita: risposta('deny', usato.motivo) };
-    return { giudizio: { ...giudizio, esito: 'inviato', motivo: usato.motivo, invio: usato.id }, uscita: risposta('allow', `SBK Assistant: ${usato.motivo}`) };
+    return { giudizio: { ...giudizio, esito: 'inviato', motivo: usato.motivo, invio: usato.id }, uscita: risposta('allow', `${NOME}: ${usato.motivo}`) };
   }
   if (giudizio.esito === 'nega') return { giudizio, uscita: risposta('deny', giudizio.motivo) };
-  if (giudizio.esito === 'permetti') return { giudizio: daRecintare ? { ...giudizio, recinto: true } : giudizio, uscita: lascia('Nell\'elenco delle cose permesse da SBK Assistant.') };
+  if (giudizio.esito === 'permetti') return { giudizio: daRecintare ? { ...giudizio, recinto: true } : giudizio, uscita: lascia('Nell\'elenco delle cose permesse dall\'assistente.') };
   if (giudizio.esito !== 'conferma') return { giudizio, uscita: null };
 
   // un comando delicato: parte solo con il sì della persona
-  if (!dati) return { giudizio, uscita: risposta('ask', `SBK Assistant: è ${giudizio.motivo}. Parte solo se dici di sì.`) };
+  if (!dati) return { giudizio, uscita: risposta('ask', `${NOME}: è ${giudizio.motivo}. Parte solo se dici di sì.`) };
   const comando = String(evento.tool_input?.command ?? '');
   const cartella = typeof evento.cwd === 'string' && evento.cwd ? evento.cwd : process.cwd();
   if (usaApprovazione(dati, { comando, cartella })) {
@@ -136,7 +137,7 @@ async function leggiStdin() {
 async function principale() {
   const evento = JSON.parse(await leggiStdin());
   if (!evento || typeof evento !== 'object' || typeof evento.tool_name !== 'string') throw new Error('ingresso senza il nome dello strumento');
-  const { config, file } = caricaConfig({ file: process.env.JARVIS_SBK_CONFIG });
+  const { config, file } = caricaConfig({ file: process.env.ASSISTENTE_CONFIG });
   const { uscita, giudizio } = rispondi(evento, config, { dati: apriDati(config.cartellaDati), fileConfig: file });
   // un segno di vita per il pannello: il cervello sta lavorando (lib/sveglia.mjs). Solo l'ora, niente dello strumento
   try {
@@ -165,13 +166,13 @@ async function principale() {
 
 /**
  * Dopo un errore: i freni sono spenti? Dalla configurazione, se si riesce a leggere; se no da come li ha trovati la
- * sessione all'accensione (`JARVIS_SBK_FRENI`, cervello/sessione.mjs). Nel dubbio no.
+ * sessione all'accensione (`ASSISTENTE_FRENI`, cervello/sessione.mjs). Nel dubbio no.
  */
 export function freniSpentiDopoErrore(ambiente = process.env) {
   try {
-    return !freniAccesi(caricaConfig({ file: ambiente.JARVIS_SBK_CONFIG }).config);
+    return !freniAccesi(caricaConfig({ file: ambiente.ASSISTENTE_CONFIG }).config);
   } catch {
-    return ambiente.JARVIS_SBK_FRENI === 'spenti';
+    return ambiente.ASSISTENTE_FRENI === 'spenti';
   }
 }
 
@@ -183,7 +184,7 @@ if (eIlProgrammaLanciato(import.meta.url)) {
       return;
     }
     // codice 2: Claude Code blocca lo strumento e mostra questo testo al modello
-    process.stderr.write(`Il freno di SBK Assistant non è riuscito a decidere (${errore?.message ?? errore}): per sicurezza questo strumento non parte.\n`);
+    process.stderr.write(`Il freno dell'assistente non è riuscito a decidere (${errore?.message ?? errore}): per sicurezza questo strumento non parte.\n`);
     process.exitCode = 2;
   });
 }

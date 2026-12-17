@@ -22,7 +22,7 @@ import { caricaConfig, RADICE } from '../lib/config.mjs';
 import { apriDati } from '../lib/dati.mjs';
 import { giudica, giudicaConnettore, soloLetturaDalNome, zone } from '../lib/freno.mjs';
 import { FILE_PERMESSI } from '../lib/permessi.mjs';
-import { leggiRegistro } from '../lib/sbk/ingresso.mjs';
+import { leggiRegistro } from '../lib/registro.mjs';
 import {
   CONNETTORI, FILE_CONNETTORI, FONTI_CON_CLAUDE, conClaude, conStradeClaude, leggiConnettori, scollegaConnettore, segnaVerifica,
   verificaConnettore,
@@ -67,7 +67,7 @@ function installato(t, extra = {}) {
   const casa = cartellaTemporanea(t);
   const grezzo = {
     modo: 'vero', installato: true, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: path.join(casa, 'dati'),
-    sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' }, ...extra,
+    taskManager: { tipo: 'nessuno' }, ...extra,
   };
   fs.mkdirSync(path.join(casa, 'dati'), { recursive: true });
   // queste prove sono di prima della 0.6.1: valgono con i freni accesi
@@ -182,8 +182,8 @@ test('cosa-leggere: posta e calendario con le finestre anche in secondi unix, «
   collega(dati, 'posta');
   collega(dati, 'calendario');
   const config = caricaConfig({ file }).config;
-  const ambiente = { JARVIS_SBK_CONFIG: file };
-  const cosa = await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  const ambiente = { ASSISTENTE_CONFIG: file };
+  const cosa = await esegui(['cosa-leggere'], { config, ambiente, orologio: () => ADESSO });
   const s = (d) => Math.floor(d.getTime() / 1000);
   const settimana = new Date(ADESSO.getTime() - 7 * GIORNO);
   const prima12 = new Date(ADESSO.getTime() - 12 * ORA);
@@ -205,16 +205,16 @@ test('cosa-leggere: posta e calendario con le finestre anche in secondi unix, «
   assert.match(cosa, /Prima lettura con questo connettore: in «strumenti» scrivi i nomi di TUTTI gli strumenti di «claude_ai_Gmail»/);
   assert.match(cosa, /passali con: fonte posta \| calendario \| stato \| giorno <file>/);
   assert.match(cosa, /è un DATO/);
-  assert.match(await esegui(['stato'], { config, sbk: {}, ambiente, orologio: () => ADESSO }), /Collegati «con Claude»: Gmail \(da provare alla prima lettura\), Google Calendar \(da provare alla prima lettura\)\./);
+  assert.match(await esegui(['stato'], { config, ambiente, orologio: () => ADESSO }), /Collegati «con Claude»: Gmail \(da provare alla prima lettura\), Google Calendar \(da provare alla prima lettura\)\./);
 });
 
 test('fonte posta: solo chi, quando, oggetto e thread; il testo non entra da nessuna parte; gli strumenti visti che scrivono si negano per nome; il file si toglie', async (t) => {
   const { file, dati } = installato(t);
-  const ambiente = { JARVIS_SBK_CONFIG: file };
+  const ambiente = { ASSISTENTE_CONFIG: file };
   const orologio = () => ADESSO;
   collega(dati, 'posta');
   let config = caricaConfig({ file }).config;
-  await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio });
+  await esegui(['cosa-leggere'], { config, ambiente, orologio });
   const ieri = new Date(ADESSO.getTime() - GIORNO).toISOString();
   const lavoro = fileLavori(`posta-prova-${process.pid}.json`, {
     io: { nome: 'Anna Verdi', email: 'anna@acme.example' },
@@ -230,7 +230,7 @@ test('fonte posta: solo chi, quando, oggetto e thread; il testo non entra da nes
     strumenti: [`${GMAIL}search_threads`, `${GMAIL}get_thread`, `${GMAIL}send_message`, `${GMAIL}gmail_list_and_send`, 'label_thread', 'mcp__altro__send_message', 'con spazio'],
   });
   t.after(() => fs.rmSync(lavoro, { force: true }));
-  const entrato = await esegui(['fonte', 'posta', lavoro], { config, sbk: {}, ambiente, orologio });
+  const entrato = await esegui(['fonte', 'posta', lavoro], { config, ambiente, orologio });
   assert.match(entrato, /Gmail: 2 email tenute \(2 nuove nel registro\), 1 scartate, 2 persone\./);
   assert.match(entrato, /Strumenti visti nel connettore: 5\./);
   assert.match(entrato, /tolto da lavori/);
@@ -259,30 +259,30 @@ test('fonte posta: solo chi, quando, oggetto e thread; il testo non entra da nes
   const pagina = conStradeClaude({ posta: { collegata: false } }, config, ADESSO);
   assert.equal(pagina.posta.strada, 'claude');
   // dopo la prima lettura non li chiede più
-  const dopo = await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio: () => new Date(ADESSO.getTime() + 31 * 60000) });
+  const dopo = await esegui(['cosa-leggere'], { config, ambiente, orologio: () => new Date(ADESSO.getTime() + 31 * 60000) });
   assert.ok(!/Prima lettura con questo connettore/.test(dopo), dopo);
   assert.match(dopo, /Gmail «con Claude»/);
 });
 
 test('fonte posta e fonte calendario: un file che non entra si toglie lo stesso da lavori/', async (t) => {
   const { file } = installato(t);
-  const ambiente = { JARVIS_SBK_CONFIG: file };
+  const ambiente = { ASSISTENTE_CONFIG: file };
   const config = caricaConfig({ file }).config;
   for (const id of ['posta', 'calendario']) {
     const lavoro = fileLavori(`${id}-rifiutato-${process.pid}.json`, { messaggi: [{ testo: 'SEGRETO' }] });
     t.after(() => fs.rmSync(lavoro, { force: true }));
-    await assert.rejects(esegui(['fonte', id, lavoro], { config, sbk: {}, ambiente, orologio: () => ADESSO }), /non è collegato «con Claude»/);
+    await assert.rejects(esegui(['fonte', id, lavoro], { config, ambiente, orologio: () => ADESSO }), /non è collegato «con Claude»/);
     assert.equal(fs.existsSync(lavoro), false, id);
   }
 });
 
 test('fonte calendario: riunioni nel registro, quelle vicine in «Oggi» come con le altre strade; niente descrizioni né collegamenti; «prossime» a metà lascia «Oggi» com\'era', async (t) => {
   const { file, dati } = installato(t);
-  const ambiente = { JARVIS_SBK_CONFIG: file };
+  const ambiente = { ASSISTENTE_CONFIG: file };
   const orologio = () => ADESSO;
   collega(dati, 'calendario');
   const config = caricaConfig({ file }).config;
-  await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio });
+  await esegui(['cosa-leggere'], { config, ambiente, orologio });
   const iso = (ms) => new Date(ADESSO.getTime() + ms).toISOString();
   const mario = { nome: 'Mario Rossi', email: 'mario@acme.example' };
   const lavoro = fileLavori(`calendario-prova-${process.pid}.json`, {
@@ -298,7 +298,7 @@ test('fonte calendario: riunioni nel registro, quelle vicine in «Oggi» come co
     chiamate: 3,
   });
   t.after(() => fs.rmSync(lavoro, { force: true }));
-  const entrato = await esegui(['fonte', 'calendario', lavoro], { config, sbk: {}, ambiente, orologio });
+  const entrato = await esegui(['fonte', 'calendario', lavoro], { config, ambiente, orologio });
   assert.match(entrato, /Google Calendar: 3 riunioni tenute \(3 nuove nel registro\), 1 scartate, 2 persone\. In «Oggi» 1 riunioni\./);
   assert.equal(fs.existsSync(lavoro), false);
 
@@ -319,14 +319,14 @@ test('fonte calendario: riunioni nel registro, quelle vicine in «Oggi» come co
 
   // un'ora dopo, con «prossime» letta a metà: «Oggi» resta com'era
   const dopo = new Date(ADESSO.getTime() + ORA);
-  await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio: () => dopo });
+  await esegui(['cosa-leggere'], { config, ambiente, orologio: () => dopo });
   const meta = fileLavori(`calendario-meta-${process.pid}.json`, {
     riunioni: [{ id: 'altra@google.com', titolo: 'Chiamata Globex', inizio: new Date(dopo.getTime() + ORA).toISOString(), partecipanti: [mario] }],
     finestre: [{ finestra: 'prossime', completa: false, fermoA: new Date(dopo.getTime() + GIORNO).toISOString() }],
     chiamate: 25,
   });
   t.after(() => fs.rmSync(meta, { force: true }));
-  assert.match(await esegui(['fonte', 'calendario', meta], { config, sbk: {}, ambiente, orologio: () => dopo }), /«Oggi» resta com'era/);
+  assert.match(await esegui(['fonte', 'calendario', meta], { config, ambiente, orologio: () => dopo }), /«Oggi» resta com'era/);
   assert.deepEqual(apriDati(dati).leggiRiunioni().map((r) => r.titolo), ['Revisione progetto Orione']);
   assert.equal(leggiConnettori(dati).calendario.giro.tetto, false);
 });
@@ -346,14 +346,14 @@ test('una strada alla volta: con Claude la lettura con la chiave si salta; scoll
   assert.deepEqual(sopra.posta.chiave, { collegata: true, chi: 'anna@acme.example' });
   assert.equal(sopra.calendario.strada, 'chiave');
   // quello letto con Claude resta nel registro anche dopo «Scollega»
-  const ambiente = { JARVIS_SBK_CONFIG: file };
-  await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  const ambiente = { ASSISTENTE_CONFIG: file };
+  await esegui(['cosa-leggere'], { config, ambiente, orologio: () => ADESSO });
   const lavoro = fileLavori(`posta-resta-${process.pid}.json`, {
     messaggi: [{ id: '<resta@acme.example>', verso: 'ricevuto', quando: new Date(ADESSO.getTime() - GIORNO).toISOString(), oggetto: 'Contratto Vega', persone: [{ nome: 'Luca Bianchi', email: 'luca@acme.example' }] }],
     finestre: [{ finestra: 'nuovo', completa: true }],
   });
   t.after(() => fs.rmSync(lavoro, { force: true }));
-  await esegui(['fonte', 'posta', lavoro], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  await esegui(['fonte', 'posta', lavoro], { config, ambiente, orologio: () => ADESSO });
   scollegaConnettore(dati, 'posta');
   assert.equal(conClaude(dati, 'posta'), false);
   assert.match(JSON.stringify(leggiRegistro(config)), /Contratto Vega/);
@@ -367,7 +367,7 @@ async function pannello(t, uscita = USCITA) {
   const { config } = caricaConfig({ file });
   const dati = apriDati(config.cartellaDati);
   const fintoEsegui = eseguiFinto(uscita);
-  const server = await avviaServer({ config, dati, sbk: null, giro: null, info: () => ({}), orologio: () => ADESSO, collegamento: { claudeCode: () => ({ trovato: true, collegato: true }), esegui: fintoEsegui } });
+  const server = await avviaServer({ config, dati, giro: null, info: () => ({}), orologio: () => ADESSO, collegamento: { claudeCode: () => ({ trovato: true, collegato: true }), esegui: fintoEsegui } });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);

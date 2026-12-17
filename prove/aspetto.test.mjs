@@ -88,9 +88,9 @@ test('la griglia della home: ogni riquadro dove la persona lo mette, con la sua 
   assert.equal(staBene({ ...frase, colonna: 1 }, [frase]), true, 'un riquadro non tocca sé stesso');
   // il primo posto libero, in ordine di lettura, da una casella in poi
   assert.deepEqual(primoPosto([frase], { tipo: 'giorno', larghezza: 2, altezza: 1 }), { tipo: 'giorno', colonna: 1, riga: 2, larghezza: 2, altezza: 1 });
-  assert.deepEqual(primoPosto([frase], { tipo: 'rete', larghezza: 1, altezza: 1 }, { da: { riga: 1, colonna: 3 } }), { tipo: 'rete', colonna: 1, riga: 2, larghezza: 1, altezza: 1 });
+  assert.deepEqual(primoPosto([frase], { tipo: 'fonti', larghezza: 1, altezza: 1 }, { da: { riga: 1, colonna: 3 } }), { tipo: 'fonti', colonna: 1, riga: 2, larghezza: 1, altezza: 1 });
   // i minimi: la frase e il giorno almeno 2 × 1, la chat almeno 1 × 2, gli altri una casella
-  assert.deepEqual([minimoDi('frase'), minimoDi('giorno'), minimoDi('chat'), minimoDi('rete')], [{ larghezza: 2, altezza: 1 }, { larghezza: 2, altezza: 1 }, { larghezza: 1, altezza: 2 }, { larghezza: 1, altezza: 1 }]);
+  assert.deepEqual([minimoDi('frase'), minimoDi('giorno'), minimoDi('chat'), minimoDi('fonti')], [{ larghezza: 2, altezza: 1 }, { larghezza: 2, altezza: 1 }, { larghezza: 1, altezza: 2 }, { larghezza: 1, altezza: 1 }]);
   for (const r of RIQUADRI) {
     const m = misuraIniziale(r.id);
     assert.ok(m.larghezza >= minimoDi(r.id).larghezza && m.altezza >= minimoDi(r.id).altezza, `${r.id}: entra almeno alla sua misura più piccola`);
@@ -135,12 +135,12 @@ test('la home salvata si ripulisce; quella della 0.1.1 (tipo e misura, in ordine
     { tipo: 'frase', colonna: 1, riga: 1, larghezza: 2, altezza: 1 },
     { tipo: 'frase', colonna: 3, riga: 1, larghezza: 2, altezza: 1 },
     { tipo: 'inventato', colonna: 1, riga: 3, larghezza: 1, altezza: 1 },
-    { tipo: 'rete', colonna: 2, riga: 1, larghezza: 1, altezza: 1 },
+    { tipo: 'fonti', colonna: 2, riga: 1, larghezza: 1, altezza: 1 },
     { tipo: 'chat', colonna: 4, riga: 2, larghezza: 9, altezza: 1 },
     null, 'x', { tipo: '__proto__' }, { tipo: 'constructor', colonna: 1, riga: 1, larghezza: 1, altezza: 1 },
   ]), [
     { tipo: 'frase', colonna: 1, riga: 1, larghezza: 2, altezza: 1 },
-    { tipo: 'rete', colonna: 3, riga: 1, larghezza: 1, altezza: 1 },
+    { tipo: 'fonti', colonna: 3, riga: 1, larghezza: 1, altezza: 1 },
     { tipo: 'chat', colonna: 1, riga: 2, larghezza: 4, altezza: 2 },
   ]);
   assert.deepEqual(homePulita('non un elenco'), []);
@@ -149,15 +149,15 @@ test('la home salvata si ripulisce; quella della 0.1.1 (tipo e misura, in ordine
   assert.equal(erroreHome(PROPOSTA), null);
   assert.equal(erroreHome([{ tipo: 'frase', misura: 'largo' }]), null);
   assert.match(erroreHome([{ tipo: 'frase', colonna: 1, riga: 1, larghezza: 1, altezza: 1 }]), /«Cosa tocca a te» non può essere più piccolo di 2 caselle di larghezza e 1 di altezza/);
-  assert.match(erroreHome([{ tipo: 'rete', colonna: 4, riga: 1, larghezza: 2, altezza: 1 }]), /esce dalla griglia/);
-  assert.match(erroreHome([{ tipo: 'rete', colonna: 1, riga: 1, larghezza: 2, altezza: 1 }, { tipo: 'fonti', colonna: 2, riga: 1, larghezza: 1, altezza: 1 }]), /stessa casella/);
-  assert.match(erroreHome([{ tipo: 'rete', colonna: '1', riga: 1, larghezza: 1, altezza: 1 }]), /caselle intere/);
-  assert.match(erroreHome([{ tipo: 'rete', misura: 'enorme' }]), /caselle intere/);
+  assert.match(erroreHome([{ tipo: 'persone', colonna: 4, riga: 1, larghezza: 2, altezza: 1 }]), /esce dalla griglia/);
+  assert.match(erroreHome([{ tipo: 'persone', colonna: 1, riga: 1, larghezza: 2, altezza: 1 }, { tipo: 'fonti', colonna: 2, riga: 1, larghezza: 1, altezza: 1 }]), /stessa casella/);
+  assert.match(erroreHome([{ tipo: 'persone', colonna: '1', riga: 1, larghezza: 1, altezza: 1 }]), /caselle intere/);
+  assert.match(erroreHome([{ tipo: 'persone', misura: 'enorme' }]), /caselle intere/);
   assert.equal(nomeRiquadro('chat', 'Orsa'), 'Chat con Orsa');
   // nel catalogo ogni riquadro ha un nome, una riga che dice a cosa serve e una misura con cui entra
   for (const r of RIQUADRI) {
     assert.ok(r.nome && r.serve && MISURE.some((m) => m.id === r.misura), r.id);
-    assert.doesNotMatch(r.serve, /memoria|SBK|Jarvis/, r.id);
+    assert.doesNotMatch(r.serve, /memoria|Jarvis/, r.id);
   }
 });
 

@@ -1,4 +1,4 @@
-﻿# Installazione di SBK Assistant su Windows: controlla che ci sia Node 22 o più, poi lascia fare a jarvis.mjs
+﻿# Installazione dell'assistente su Windows: controlla che ci sia Node 22 o più, poi lascia fare a jarvis.mjs
 # («node jarvis.mjs installa»). Non installa niente da solo e non mette niente all'avvio del computer. Uso:
 #   powershell -ExecutionPolicy Bypass -File installa.ps1
 #   powershell -ExecutionPolicy Bypass -File installa.ps1 --nome "Nome Cognome" --crea

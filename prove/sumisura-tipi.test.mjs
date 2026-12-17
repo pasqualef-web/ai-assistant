@@ -12,7 +12,6 @@ import { creaEsecutore } from '../lib/ordini.mjs';
 import { LIMITI, appuntamentiDovuti, azioneSuMisura, chiudiOrdiniDi, leggiSuMisura, suMisuraPerLaPagina } from '../lib/sumisura.mjs';
 import { valoriCorretti, vistaSuMisura } from '../pannello/pubblico/sumisura.js';
 import { accendi, idDa } from './aiuti-sumisura.mjs';
-import { sbkInMemoria } from './aiuti.mjs';
 
 /** Un istante locale: lunedì 16 marzo 2026 è un lunedì. */
 const alle = (giorno, ore, minuti = 0) => new Date(2026, 2, giorno, ore, minuti);
@@ -39,8 +38,7 @@ test('un appuntamento: il giro vero lo fa partire alla sua ora, una volta sola; 
   assert.deepEqual([app.cosa, app.ora, app.giorni, app.il], ['Fammi il riepilogo dei task che aspettano me.', '09:00', [1], undefined]);
   assert.match(await a.comando('su-misura'), /\nAPPUNTAMENTI\nTe li porta il giro all'ora giusta, come ordini «su-misura»: non devi ricordarteli né programmarli tu\.\n- il lunedì alle 9:00: Fammi il riepilogo dei task che aspettano me\. \(m_/);
 
-  const sbk = sbkInMemoria(a.orologio);
-  const giro = creaGiro({ config: a.config, dati: a.dati, sbk, orologio: a.orologio });
+  const giro = creaGiro({ config: a.config, dati: a.dati, orologio: a.orologio });
   const suMisura = () => a.dati.ordiniPerCervello({ tutti: true }).filter((o) => o.tipo === 'su-misura');
 
   // prima delle 9 niente
@@ -60,7 +58,7 @@ test('un appuntamento: il giro vero lo fa partire alla sua ora, una volta sola; 
   assert.equal(suMisura().length, 1);
 
   // il cervello è spento: l'esecutore non lo tocca (gli ordini «leggi le fonti» invece si chiudono), resta in coda
-  const esecutore = creaEsecutore({ config: a.config, dati: a.dati, sbk, giro, orologio: a.orologio });
+  const esecutore = creaEsecutore({ config: a.config, dati: a.dati, giro, orologio: a.orologio });
   await esecutore.esegui();
   assert.equal(suMisura()[0].stato, 'nuovo');
   let pagina = suMisuraPerLaPagina(a.cartellaDati, { dati: a.dati, adesso: a.orologio() });

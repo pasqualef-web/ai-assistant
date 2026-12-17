@@ -213,13 +213,13 @@ test('la barra del sync mossa dalla porta: i passi veri, il riassunto contato ne
   a = leggiAvanzamento(dati, ora);
   assert.equal(a.passi.find((p) => p.id === 'md').stato, 'fatto');
   assert.equal(a.passi.find((p) => p.id === 'persone').stato, 'in-corso');
-  passo({ passo: 'fine', riassunto: 'Le persone le ha già SBK.\nIl database lo colleghi tu.' });
+  passo({ passo: 'fine', riassunto: 'Le persone le conosci già.\nIl database lo colleghi tu.' });
   a = leggiAvanzamento(dati, ora);
   assert.equal(a.stato, 'finito');
   // quello che aspetta il «Tieni» lo conta la cassetta, le parole dell'altra parte vanno nelle note
   assert.deepEqual(a.riassunto.aspettano, [{ cosa: 'regole', quanti: 1 }]);
   assert.deepEqual(a.riassunto.entrati, []);
-  assert.deepEqual(a.riassunto.note, ['Le persone le ha già SBK.', 'Il database lo colleghi tu.']);
+  assert.deepEqual(a.riassunto.note, ['Le persone le conosci già.', 'Il database lo colleghi tu.']);
   // un sync nuovo, fermato dalla pagina: la porta lo vede e smette di mandare
   passo({ passo: 'inizio' });
   passo({ passo: 'md' });

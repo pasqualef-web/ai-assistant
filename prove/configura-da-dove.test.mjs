@@ -268,7 +268,7 @@ test('M1: il database dalla strada «da dove» manda la password solo con SCRAM,
   assert.equal(statoDirette(dati).database.collegata, true);
 });
 
-test('M2: le cartelle chiuse dalla persona, le protette, l\'account del cervello e SBK: da lì non si prende niente', async (t) => {
+test('M2: le cartelle chiuse dalla persona, le protette, l\'account del cervello: da lì non si prende niente', async (t) => {
   const { casa, dati, config } = casaInventata(t);
   const ph = posthogFinto();
   const tre = (file) => ({ chiave: { file, variabile: 'POSTHOG_PERSONAL_API_KEY' }, host: { file, variabile: 'POSTHOG_HOST' }, progetto: { file, variabile: 'POSTHOG_PROJECT_ID' } });
@@ -280,13 +280,12 @@ test('M2: le cartelle chiuse dalla persona, le protette, l\'account del cervello
   const chiusa = scrivi(path.join(casa, 'Clienti', 'riservato'));
   const protetta = scrivi(path.join(casa, 'Desktop', 'Jarvis'));
   const account = scrivi(path.join(casa, 'account-cervello'));
-  const sbk = scrivi(path.join(casa, 'sbk-dati'));
   const aperta = scrivi(path.join(casa, 'Clienti', 'aperto'));
   // la persona chiude «Clienti/riservato» da «Cosa può fare»: vale subito, anche con la configurazione già letta
   salvaPermessi(dati, (s) => { s.file.chiuse.push(path.dirname(chiusa)); });
-  const conf = { ...config, protetti: { cartelle: [path.dirname(protetta)] }, cervello: { ...config.cervello, ambiente: { CLAUDE_CONFIG_DIR: path.dirname(account) } }, sbk: { tipo: 'incluso', cartellaDati: path.dirname(sbk) } };
+  const conf = { ...config, protetti: { cartelle: [path.dirname(protetta)] }, cervello: { ...config.cervello, ambiente: { CLAUDE_CONFIG_DIR: path.dirname(account) } } };
   const UNA = /non prendo POSTHOG_PERSONAL_API_KEY: non c'è la variabile POSTHOG_PERSONAL_API_KEY, è vuota, oppure il file sta in una cartella che non apro/;
-  for (const file of [chiusa, protetta, account, sbk]) {
+  for (const file of [chiusa, protetta, account]) {
     await rifiuta(collegaDaDove({ config: conf, id: 'posthog', adesso: ADESSO, casa, ambiente: {}, prove: { fetch: ph.fetch }, campi: tre(file) }), UNA);
   }
   // anche con un collegamento che dall'esterno porta dentro la cartella chiusa

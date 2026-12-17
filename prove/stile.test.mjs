@@ -43,7 +43,6 @@ function accendi(t, { modo = 'vero' } = {}) {
     pannello: { porta: 0 },
     cartellaDati: path.join(cartella, 'dati'),
     giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 },
-    sbk: modo === 'vero' ? { tipo: 'nessuno' } : { finto: true, comando: ['node', 'sbk-che-non-esiste.mjs'], cartellaDati: 'sbk-data' },
     taskManager: { tipo: modo === 'vero' ? 'fonti' : 'nessuno' },
     fonti: { minuti: 15, orario: { giorni: [1, 2, 3, 4, 5, 6, 7], dalle: '00:00', alle: '23:59' }, connettori: [], github: { attivo: false } },
     protetti: { cartelle: [], porte: [] },
@@ -52,7 +51,7 @@ function accendi(t, { modo = 'vero' } = {}) {
   fs.writeFileSync(file, JSON.stringify(grezzo));
   const config = normalizzaConfig(grezzo, cartella);
   const orologio = orologioFinto(ADESSO);
-  const comando = (argomenti, dirette) => esegui(argomenti, { config, orologio, sbk: {}, dirette });
+  const comando = (argomenti, dirette) => esegui(argomenti, { config, orologio, dirette });
   return { cartella, file, config, orologio, comando, dati: config.cartellaDati };
 }
 
@@ -364,7 +363,7 @@ test('stile campioni: i soli messaggi inviati dalla persona, da Slack e dalla po
   posta.aperte.length = 0;
 
   // dalla sessione del cervello, con il freno non verificato: non legge, non chiama nessuno, il giorno non conta
-  const dalCervello = await esegui(['stile', 'campioni'], { config, orologio, sbk: {}, dirette: prove, ambiente: { JARVIS_SBK_CONFIG: file } });
+  const dalCervello = await esegui(['stile', 'campioni'], { config, orologio, dirette: prove, ambiente: { ASSISTENTE_CONFIG: file } });
   assert.match(dalCervello, /^Il gancio che frena il cervello non ha ancora dimostrato di essere attivo in questa sessione/);
   assert.deepEqual([slack.chiamate.length, posta.righe.length, leggiStile(dati).campioni.ultima], [0, 0, null]);
 
@@ -445,7 +444,7 @@ test('mieiMessaggiSlack: il testo dei soli messaggi della persona, il più recen
 
 test('la rotta /api/stile e lo stato in /api/tutto: si vede, si cambia, si cancella; gli errori in italiano', async (t) => {
   const { config, orologio } = accendi(t, { modo: 'esempio' });
-  const server = await avviaServer({ config, dati: apriDati(config.cartellaDati, { orologio }), sbk: null, giro: null, orologio, info: () => ({}) });
+  const server = await avviaServer({ config, dati: apriDati(config.cartellaDati, { orologio }), giro: null, orologio, info: () => ({}) });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo, { token = server.token, origine = `http://127.0.0.1:${server.porta}` } = {}) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);
@@ -495,7 +494,7 @@ test('il cervello finto, con i comandi veri e il gancio vero: le regole prima de
   // nessuna fonte collegata: il cervello finto non può uscire dal computer nemmeno per sbaglio
   const esito = spawnSync(process.execPath, [CLAUDE_FINTO], {
     cwd: path.join(RADICE, 'cervello'),
-    env: { ...process.env, JARVIS_SBK_CONFIG: file, FINTO_CLAUDE_COPIONE: 'stile', FINTO_CLAUDE_REGISTRO: registro },
+    env: { ...process.env, ASSISTENTE_CONFIG: file, FINTO_CLAUDE_COPIONE: 'stile', FINTO_CLAUDE_REGISTRO: registro },
     encoding: 'utf8',
     timeout: 60000,
   });

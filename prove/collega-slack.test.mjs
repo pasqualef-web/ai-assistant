@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { chiamaSlack, leggiSlack, MANIFEST_SLACK, manifestSlack, METODI_PERMESSI, METODO_REVOCA, PERMESSI_SLACK, provaSlack, revocaSlack } from '../lib/collega/slack.mjs';
 import { ErroreJarvis } from '../lib/errori.mjs';
-import { normalizzaStorico } from '../lib/sbk/ingresso.mjs';
+import { normalizzaStorico } from '../lib/registro.mjs';
 import { chiaveFinta } from './finti/chiavi-finte.mjs';
 
 const ADESSO = new Date('2026-03-12T10:00:00Z');
@@ -217,7 +217,7 @@ test('quando Slack chiede di rallentare si aspetta quanto dice, poi si riprova; 
   assert.equal(attese.length, 5);
 });
 
-test('lettura di Slack: chi scrive e a chi si risponde, mai il testo; lo storico per SBK la prende tutta', async (t) => {
+test('lettura di Slack: chi scrive e a chi si risponde, mai il testo; lo storico dei contatti la prende tutta', async (t) => {
   const attese = [];
   const slack = await slackFinto(t, { limiti: { 'conversations.history': 1 } });
   const passi = [];

@@ -47,7 +47,7 @@ function configVera(t, extra = {}) {
   const cartella = cartellaTemporanea(t);
   return normalizzaConfig({
     modo: 'vero', persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 }, sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 }, taskManager: { tipo: 'nessuno' },
     protetti: { cartelle: [], porte: [] }, installato: true, ...extra,
   }, cartella);
 }
@@ -108,7 +108,7 @@ async function accendi(t, f) {
   const config = configVera(t);
   const orologio = orologioFinto(ADESSO);
   const dati = apriDati(config.cartellaDati, { orologio });
-  const server = await avviaServer({ config, dati, sbk: null, giro: null, orologio, info: () => ({}), collegamento: { dirette: { connetti: f.connetti } } });
+  const server = await avviaServer({ config, dati, giro: null, orologio, info: () => ({}), collegamento: { dirette: { connetti: f.connetti } } });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);
@@ -638,13 +638,13 @@ test('quattro processi che leggono insieme: le letture non si sovrappongono mai'
 function cervelloAcceso(cartellaDati, { frenato = true } = {}) {
   fs.mkdirSync(cartellaDati, { recursive: true });
   fs.writeFileSync(path.join(cartellaDati, 'cervello.json'), JSON.stringify({ pid: process.pid, dal: new Date(Date.now() - 60000).toISOString() }));
-  if (frenato) fs.appendFileSync(path.join(cartellaDati, 'freno.jsonl'), `${JSON.stringify({ quando: new Date().toISOString(), esito: 'nega', cosa: 'Bash: echo prova-del-freno-di-jarvis-sbk', motivo: 'Prova del freno riuscita.', prova: true })}\n`);
+  if (frenato) fs.appendFileSync(path.join(cartellaDati, 'freno.jsonl'), `${JSON.stringify({ quando: new Date().toISOString(), esito: 'nega', cosa: 'Bash: echo prova-del-freno-dell-assistente', motivo: 'Prova del freno riuscita.', prova: true })}\n`);
 }
 
 test('db dalla sessione del cervello: senza il freno verificato non legge e non si collega; con il freno sì', async (t) => {
   const f = await finto(t);
   const { config, prove } = await collegato(t, f);
-  const ambiente = { JARVIS_SBK_CONFIG: path.join(config.radice, 'config.json') };
+  const ambiente = { ASSISTENTE_CONFIG: path.join(config.radice, 'config.json') };
   const prima = f.chiamate();
   // cervello spento
   for (const argomenti of [['db', 'schema'], ['db', 'SELECT count(*) FROM persone']]) {

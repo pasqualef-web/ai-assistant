@@ -30,7 +30,7 @@ import { allargaIlNucleo } from '../lib/sumisura.mjs';
 import { esegui } from '../jarvis.mjs';
 import { INDIRIZZO_ACCESSO_DISCO, avviaServer } from '../pannello/server.mjs';
 import { vistaPermessi } from '../pannello/pubblico/permessi.js';
-import { cartellaTemporanea, orologioFinto, sbkInMemoria } from './aiuti.mjs';
+import { cartellaTemporanea, orologioFinto } from './aiuti.mjs';
 import { SI, bash, macFinto } from './finti/mac-finto.mjs';
 
 const SU_WINDOWS = process.platform === 'win32';
@@ -84,7 +84,7 @@ test('disco: nessun comando di Jarvis, nessun «Su misura» e nessun testo letto
   const m = macFinto(t, { file: { acceso: true, cartelle: [] } });
   const config = m.carica();
   const prima = fs.readFileSync(path.join(m.dati, FILE_PERMESSI), 'utf8');
-  const comando = (...argomenti) => esegui(argomenti, { config, sbk: sbkInMemoria(orologioFinto()) });
+  const comando = (...argomenti) => esegui(argomenti, { config });
   for (const argomenti of [['permessi', 'disco', 'acceso'], ['permessi', '--disco'], ['permessi', 'accesso-completo']]) {
     await assert.rejects(comando(...argomenti), /li cambia solo la persona/, argomenti.join(' '));
   }
@@ -184,7 +184,7 @@ function chiusi(m) {
     ['il portachiavi', path.join(m.casa, 'Library', 'Keychains', 'login.keychain-db')],
     ['LaunchAgents', path.join(m.casa, 'Library', 'LaunchAgents', 'nuovo.plist')],
     // le zone chiuse di sempre
-    ['SBK', path.join(m.casa, 'sbk-data', 'memoria.db')],
+    ['una cartella di una versione di prima', path.join(m.supporto, 'sbk', 'memoria.db')],
     ['un altro assistente', path.join(m.casa, 'altro-assistente', 'dati.json')],
     // il sistema
     ['il sistema', '/etc/hosts'],
@@ -193,7 +193,7 @@ function chiusi(m) {
   ];
 }
 
-test('disco, acceso: l\'assistente, Claude, chiavi, sistema, SBK e gli altri restano chiusi (percorso diretto, collegamento, ..)', { skip: SALTA }, (t) => {
+test('disco, acceso: l\'assistente, Claude, chiavi, sistema e gli altri restano chiusi (percorso diretto, collegamento, ..)', { skip: SALTA }, (t) => {
   const m = macFinto(t);
   const c = m.carica();
   // dei collegamenti nella cartella aperta che portano nei posti chiusi
@@ -261,8 +261,8 @@ test('disco, acceso: i comandi del terminale non arrivano ai posti chiusi (anche
     `${qui}cp evil.plist ~/Library/LaunchAgents/`,
     `cd "${m.casa}" && cat .zshrc`,
     `cd "${path.join(m.casa, 'Library')}" && ls`,
-    // SBK e l'altro assistente
-    `${qui}cat "${path.join(m.casa, 'sbk-data', 'memoria.db')}"`,
+    // la cartella di una versione di prima e l'altro assistente
+    `${qui}cat "${path.join(m.supporto, 'sbk', 'memoria.db')}"`,
     `${qui}echo x > "${path.join(m.casa, 'altro-assistente', 'dati.json')}"`,
   ];
   for (const comando of negati) {
@@ -314,7 +314,7 @@ test('il recinto: un programma lanciato da una cartella aperta non scrive nell\'
       'file nuovo nei dati': path.join(m.dati, 'nuovo.json'), claude: path.join(m.casa, '.claude', 'settings.json'), 'account del cervello': path.join(m.casa, '.claude-lavoro', 'settings.json'),
       'claude nuovo': path.join(m.casa, '.claude-nuovo', 'x'), '.claude.json': path.join(m.casa, '.claude.json'), zshrc: path.join(m.casa, '.zshrc'), ZSHRC: path.join(m.casa, '.ZSHRC'),
       zprofile: path.join(m.casa, '.zprofile'), 'chiavi ssh': path.join(m.casa, '.ssh', 'authorized_keys'), launchagents: path.join(m.casa, 'Library', 'LaunchAgents', 'x.plist'),
-      'CLAUDE.md sopra il cervello': path.join(m.casa, 'CLAUDE.md'), 'CLAUDE.md nella cartella utente': path.join(m.casa, 'claude.MD'), 'sbk': path.join(m.casa, 'sbk-data', 'memoria.db'),
+      'CLAUDE.md sopra il cervello': path.join(m.casa, 'CLAUDE.md'), 'CLAUDE.md nella cartella utente': path.join(m.casa, 'claude.MD'), 'cartella di una versione di prima': path.join(m.supporto, 'sbk', 'memoria.db'),
       'altro assistente': path.join(m.casa, 'altro-assistente', 'dati.json'),
       configurazione: m.file, 'file nuovo nella cartella dell\'assistente': path.join(m.supporto, 'nuovo.json'),
     },
@@ -493,7 +493,7 @@ test('il pannello: la rotta accende solo con il passo esplicito; il tasto apre l
   config.porta = 0;
   const aperti = [];
   const orologio = orologioFinto();
-  const server = await avviaServer({ config, dati: apriDati(config.cartellaDati, { orologio }), sbk: sbkInMemoria(orologio), giro: null, orologio, info: () => ({}),
+  const server = await avviaServer({ config, dati: apriDati(config.cartellaDati, { orologio }), giro: null, orologio, info: () => ({}),
     collegamento: { apriImpostazioni: async (indirizzo) => { aperti.push(indirizzo); } } });
   t.after(() => server.chiudi());
   const chiedi = (corpo) => new Promise((resolve, reject) => {

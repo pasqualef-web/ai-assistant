@@ -121,7 +121,7 @@ export function bloccoAvanzamento(dati, adesso, u) {
 
 // ───────────────────────────── la scheda, la proposta, il benvenuto ─────────────────────────────
 
-const COSA_GUARDO = 'Guardo sul tuo computer cosa hai già: i tuoi md di Claude Code (regole, memoria, passaggi), i .env dei tuoi progetti (solo i nomi delle variabili), gh e aws, un SBK o un Jarvis, e i connettori del tuo Claude solo se lo spunti qui sotto. Poi ti propongo cosa collegare.';
+const COSA_GUARDO = 'Guardo sul tuo computer cosa hai già: i tuoi md di Claude Code (regole, memoria, passaggi), i .env dei tuoi progetti (solo i nomi delle variabili), gh e aws, un altro assistente (un Jarvis), e i connettori del tuo Claude solo se lo spunti qui sotto. Poi ti propongo cosa collegare.';
 const FRASE_CONNETTORI = 'Per vedere i tuoi connettori chiedo l\'elenco a Claude, che li controlla uno per uno: quelli che sono programmi sul tuo computer partono per un momento.';
 
 /**
@@ -136,7 +136,7 @@ function spuntaConnettori(u, fermo) {
 }
 const COSA_NO = 'Non guardo login, impostazioni e conversazioni di Claude, né il portachiavi. Le chiavi le legge il programma, mai Claude, e non collego niente finché non mi dici di sì.';
 // nel benvenuto i connettori non hanno la spunta (vedi FRASE_CONNETTORI_BENVENUTO): il resto è lo stesso
-const COSA_GUARDO_BENVENUTO = 'Guardo sul tuo computer cosa hai già: i tuoi md di Claude Code (regole, memoria, passaggi), i .env dei tuoi progetti (solo i nomi delle variabili), gh e aws, un SBK o un Jarvis. Poi ti propongo cosa collegare.';
+const COSA_GUARDO_BENVENUTO = 'Guardo sul tuo computer cosa hai già: i tuoi md di Claude Code (regole, memoria, passaggi), i .env dei tuoi progetti (solo i nomi delle variabili), gh e aws, un altro assistente (un Jarvis). Poi ti propongo cosa collegare.';
 const PERMESSO_MAC = 'La prima volta il Mac ti chiede il permesso per Scrivania, Documenti e Scaricati: è normale. Se dici no, salto quella cartella e te lo dico.';
 
 /** La proposta dell'ultima ricerca, oppure null. */
@@ -177,7 +177,6 @@ export function fraseTrovato(p) {
     fonti.length ? `${fonti.length === 1 ? 'una chiave' : 'le chiavi'} per ${elencoParole(fonti)}` : '',
     gh ? 'GitHub già pronto con gh' : '',
     conn ? `${conn} ${plurale(conn, 'connettore', 'connettori')} nel tuo Claude` : '',
-    voci.some((v) => v.tipo === 'sbk') ? 'il tuo SBK' : '',
     voci.find((v) => v.tipo === 'jarvis') ? testo(voci.find((v) => v.tipo === 'jarvis').nome) : '',
     progetti ? `${progetti.quanti} ${plurale(progetti.quanti, 'progetto', 'progetti')}` : '',
   ].filter(Boolean);
@@ -279,7 +278,7 @@ export function quanteScelte(dati, u) {
   return vociDaScegliere(propostaDi(dati)).filter((v) => sceltaDi(v, u)).length;
 }
 
-/** Il resto, chiuso dietro «Altro che ho visto»: già collegate, SBK, Jarvis, progetti, connettori non gestiti, saltato. */
+/** Il resto, chiuso dietro «Altro che ho visto»: già collegate, un Jarvis, progetti, connettori non gestiti, saltato. */
 function altroVisto(p) {
   const voci = lista(p.voci);
   const pezzi = [];
@@ -289,15 +288,10 @@ function altroVisto(p) {
   if (connGia.length) pezzi.push(`<li>${esc(`Già collegati con il tuo Claude: ${connGia.map(nomeVoce).join(', ')}.`)}</li>`);
   const altri = voci.filter((v) => v.tipo === 'connettore' && !v.gestito);
   if (altri.length) pezzi.push(`<li data-k="non-gestiti">${esc(`Connettori che non so ancora usare: ${altri.map((c) => testo(c.nome)).join(', ')}. Non li do al cervello.`)}</li>`);
-  const sbk = voci.find((v) => v.tipo === 'sbk');
-  if (sbk) {
-    pezzi.push(`<li data-k="sbk">${esc(`Hai già SBK su questo computer${testo(sbk.comando) ? ` (${testo(sbk.comando)})` : ''}, con i dati in ${testo(sbk.dati)}.`)} Per usarlo come memoria al posto di quello incluso, metti questo nella configurazione dell'assistente (docs/diario-sviluppo.md, «Collegare SBK vero») e riaccendilo:` +
-      `<pre class="manifest configura-comando" data-k="sbk-blocco">${esc(testo(sbk.blocco))}</pre></li>`);
-  }
   const jarvis = voci.find((v) => v.tipo === 'jarvis');
   if (jarvis) {
     const dove = lista(jarvis.trovati).map((t) => `${testo(t.cosa)} (${testo(t.dove)})`).join(', ');
-    pezzi.push(`<li data-k="jarvis">${esc(`Ho visto ${dove}.`)} Per portare qui quello che ha già collegato: in «Collega», «Il tuo SBK, il tuo Jarvis, i tuoi md», accendi la porta e incolla nel suo Claude il comando che trovi lì.</li>`);
+    pezzi.push(`<li data-k="jarvis">${esc(`Ho visto ${dove}.`)} Per portare qui quello che ha già collegato: in «Collega», «Un altro assistente e i tuoi md», accendi la porta e incolla nel suo Claude il comando che trovi lì.</li>`);
   }
   const progetti = voci.find((v) => v.tipo === 'progetti');
   if (progetti) {
@@ -327,7 +321,7 @@ function contiFine(e) {
   return `<div class="conti-fine" data-k="conti-fine">${numero(e.collegati.length, 'collegato', 'collegati', 'n-collegati')}` +
     `${numero(e.saltati.length, 'saltato', 'saltati', 'n-saltati')}${numero(e.no.length, 'non riuscito', 'non riusciti', 'n-no')}</div>` +
     (e.no.length ? `<ul class="perche-no" data-k="perche-no">${e.no.map((v) => `<li><strong>${esc(nomeVoce(v))}</strong>: ${esc(testo(v.esito?.messaggio))}</li>`).join('')}</ul>` : '') +
-    (e.md ? '<p class="discreto" data-k="fine-tieni">Le regole e i ricordi aspettano il tuo «Tieni» in «Collega», «Il tuo SBK, il tuo Jarvis, i tuoi md».</p>' : '');
+    (e.md ? '<p class="discreto" data-k="fine-tieni">Le regole e i ricordi aspettano il tuo «Tieni» in «Collega», «Un altro assistente e i tuoi md».</p>' : '');
 }
 
 /**

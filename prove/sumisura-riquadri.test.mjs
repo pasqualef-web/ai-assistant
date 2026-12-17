@@ -18,7 +18,6 @@ import { riquadriSuMisura, valoriCorretti, vistaSuMisura } from '../pannello/pub
 import * as V from '../pannello/pubblico/viste.js';
 import { avviaServer } from '../pannello/server.mjs';
 import { accendi, fileDi, idDa } from './aiuti-sumisura.mjs';
-import { sbkInMemoria } from './aiuti.mjs';
 
 /** Un istante locale: lunedì 16 marzo 2026 è un lunedì. */
 const alle = (giorno, ore, minuti = 0) => new Date(2026, 2, giorno, ore, minuti);
@@ -67,8 +66,7 @@ test('un riquadro su misura: proposto, approvato, nel catalogo; il giro lo fa ag
   // la persona è avvisata in chat; prima del sì non c'è nel catalogo e il giro non lo fa aggiornare
   assert.match(a.dati.chat().at(-1).testo, /^Ti propongo un riquadro su misura: «Scadenze della settimana»\. Vale solo se dici sì, in «Su misura»\.$/);
   assert.deepEqual(riquadriSuMisura(datiPagina(a)), []);
-  const sbk = sbkInMemoria(a.orologio);
-  const giro = creaGiro({ config: a.config, dati: a.dati, sbk, orologio: a.orologio });
+  const giro = creaGiro({ config: a.config, dati: a.dati, orologio: a.orologio });
   const daAggiornare = () => a.dati.ordiniPerCervello({ tutti: true }).filter((o) => o.tipo === 'su-misura');
   assert.deepEqual(passoSuMisura({ cartellaDati: a.cartellaDati, dati: a.dati, adesso: a.orologio(), inOrario: true }), { ordini: [], saltati: [], riquadri: [] });
   assert.equal(daAggiornare().length, 0);
@@ -122,7 +120,7 @@ test('un riquadro su misura: proposto, approvato, nel catalogo; il giro lo fa ag
   let [ordine] = daAggiornare();
   assert.deepEqual([ordine.per, ordine.stato, ordine.suMisura], ['cervello', 'nuovo', { id: r.id, cosa: 'riquadro', previsto: alle(16, 9, 5).toISOString() }]);
   // a cervello spento resta in coda (l'esecutore non lo chiude) e la pagina lo dice
-  const esecutore = creaEsecutore({ config: a.config, dati: a.dati, sbk, giro, orologio: a.orologio });
+  const esecutore = creaEsecutore({ config: a.config, dati: a.dati, giro, orologio: a.orologio });
   await esecutore.esegui();
   assert.equal(daAggiornare()[0].stato, 'nuovo');
   assert.match(vistaSuMisura(datiPagina(a), a.orologio()), /<li class="sm-stato-spento">In coda dalle 09:05 del 16 mar 2026: il cervello è spento, lo aggiorno appena si accende\.<\/li>/);
@@ -298,14 +296,13 @@ test('annullato (o «Togli tutto»): esce dalla home, gli altri riquadri restano
   const home = [...base, { tipo: `sm-${uno.id}`, misura: 'largo', colonna: 1, riga: 9, larghezza: 2, altezza: 1 }, { tipo: `sm-${due.id}`, misura: 'largo', colonna: 3, riga: 9, larghezza: 2, altezza: 1 }];
   salvaScelte(a.cartellaDati, { home: { riquadri: home } });
   // il giro ha messo in coda l'aggiornamento di tutti e due
-  const sbk = sbkInMemoria(a.orologio);
-  await creaGiro({ config: a.config, dati: a.dati, sbk, orologio: a.orologio }).gira();
+  await creaGiro({ config: a.config, dati: a.dati, orologio: a.orologio }).gira();
   const inCoda = () => a.dati.ordiniPerCervello({ tutti: false }).filter((o) => o.tipo === 'su-misura').map((o) => o.suMisura.id).sort();
   assert.deepEqual(inCoda(), [uno.id, due.id].sort());
   const ordineDiUno = a.dati.ordiniPerCervello().find((o) => o.suMisura?.id === uno.id).id;
 
   // dalla pagina, con la rotta vera del pannello
-  const server = await avviaServer({ config: a.config, dati: a.dati, sbk: null, giro: null, orologio: a.orologio, info: () => ({}) });
+  const server = await avviaServer({ config: a.config, dati: a.dati, giro: null, orologio: a.orologio, info: () => ({}) });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);

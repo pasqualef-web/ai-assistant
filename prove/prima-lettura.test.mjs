@@ -25,14 +25,13 @@ function installato(t, inizio) {
   const file = path.join(casa, 'config.json');
   fs.writeFileSync(file, JSON.stringify({
     modo: 'vero', installato: true, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati,
-    sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' }, cervello: { comando: ['claude'] },
+    taskManager: { tipo: 'nessuno' }, cervello: { comando: ['claude'] },
     fonti: { minuti: 15, orario: { giorni: [1, 2, 3, 4, 5], dalle: '09:00', alle: '18:30' } },
   }));
   const config = caricaConfig({ file }).config;
   const orologio = orologioFinto(inizio);
   const dati = apriDati(cartellaDati, { orologio });
-  const sbk = new Proxy({}, { get: (_o, nome) => async () => { throw new Error(`in modalità vero SBK non si chiama (${String(nome)})`); } });
-  const giro = creaGiro({ config, dati, sbk, orologio });
+  const giro = creaGiro({ config, dati, orologio });
   const collega = (id) => {
     segnaVerifica(cartellaDati, id, { esito: 'ok', messaggio: 'ok', nome: SERVER[id][0], server: SERVER[id][1] }, orologio());
     applicaConnettori(config);
@@ -41,7 +40,7 @@ function installato(t, inizio) {
   const accendi = () => {
     dati.togliCervello(process.pid);
     dati.scriviCervello(process.pid);
-    aggiungiRiga(path.join(cartellaDati, 'freno.jsonl'), { quando: orologio().toISOString(), esito: 'nega', cosa: 'Bash: echo prova-del-freno-di-jarvis-sbk', motivo: 'Prova del freno riuscita.', prova: true });
+    aggiungiRiga(path.join(cartellaDati, 'freno.jsonl'), { quando: orologio().toISOString(), esito: 'nega', cosa: 'Bash: echo prova-del-freno-dell-assistente', motivo: 'Prova del freno riuscita.', prova: true });
   };
   const aperti = () => dati.ordiniPerCervello({ tutti: true }).filter((o) => o.tipo === 'fonti');
   const chiudi = () => {

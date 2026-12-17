@@ -24,11 +24,11 @@ import { apriDati } from '../lib/dati.mjs';
 import { ErroreJarvis } from '../lib/errori.mjs';
 import { importaScheda } from '../lib/fonti.mjs';
 import { chiavePersona, dimenticaArgomento, dimenticaPersona, dimenticaTutto, leggiDimenticati, memoriaPerLaPagina, senzaDimenticati } from '../lib/memoria.mjs';
-import { aggiungiStorico, leggiRegistro } from '../lib/sbk/ingresso.mjs';
+import { aggiungiStorico, leggiRegistro } from '../lib/registro.mjs';
 import { rigaTerminale, apriTerminale } from '../lib/terminale.mjs';
 import { avviaServer, componiTutto } from '../pannello/server.mjs';
 import * as V from '../pannello/pubblico/viste.js';
-import { cartellaTemporanea } from './aiuti.mjs';
+import { cartellaTemporanea, riempiDiEsempi } from './aiuti.mjs';
 
 const CLAUDE_FINTO = path.join(RADICE, 'prove', 'finti', 'claude-finto.mjs');
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -57,7 +57,7 @@ function configVera(t, extra = {}) {
   const cartella = cartellaTemporanea(t);
   return normalizzaConfig({
     modo: 'vero', persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 }, sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 }, taskManager: { tipo: 'nessuno' },
     protetti: { cartelle: [], porte: [] }, ...extra,
   }, cartella);
 }
@@ -98,7 +98,7 @@ test('«Accendi il cervello»: la finestra lancia la sessione con il Node dell\'
   assert.equal(a.cartella, RADICE);
   assert.equal(a.finale, null, 'niente «premi un tasto»: spenta la sessione, la finestra si chiude');
   assert.match(a.titolo, /cervello$/);
-  assert.equal(a.ambiente.JARVIS_SBK_CONFIG, 'C:\\Casa di prova\\config.json');
+  assert.equal(a.ambiente.ASSISTENTE_CONFIG, 'C:\\Casa di prova\\config.json');
   assert.equal(a.ambiente.ALTRO, 'x');
   const percorso = Object.entries(a.ambiente).filter(([k]) => k.toLowerCase() === 'path');
   assert.equal(percorso.length, 1, 'una voce sola per il PATH');
@@ -126,8 +126,7 @@ test('il terminale: senza frase finale niente «premi un tasto», e la cartella 
 test('«Spegni il cervello»: la sessione vede la richiesta, chiude Claude Code e toglie il segno', async (t) => {
   const cartella = cartellaTemporanea(t);
   const grezzo = {
-    pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'dati'), giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 },
-    sbk: { finto: true, comando: ['node', path.join(cartella, 'sbk-che-non-esiste.mjs')], cartellaDati: path.join(cartella, 'sbk-data'), tempoMassimoSecondi: 20 },
+    pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'dati'), giro: { minuti: 5, minutiPrimaRiunione: 30 },
     taskManager: { tipo: 'nessuno' }, cervello: { comando: ['node', CLAUDE_FINTO], argomenti: [] },
   };
   const file = path.join(cartella, 'config.json');
@@ -162,10 +161,6 @@ test('la memoria: si vede (io no), si dimentica una persona o un argomento, e ch
   // nel registro Giulia non c'è più: né fra i partecipanti, né fra le persone; il messaggio solo suo è andato
   const reg = JSON.stringify(leggiRegistro(config));
   assert.ok(!reg.includes('giulia'), 'Giulia è uscita dal registro');
-  // e subito anche dai file che SBK legge, senza aspettare la lettura dopo
-  for (const nome of ['contatti.json', 'interazioni.json', 'posta.json', 'calendario.json']) {
-    assert.ok(!fs.readFileSync(path.join(config.cartellaDati, 'sbk-ingresso', nome), 'utf8').includes('giulia'), nome);
-  }
   assert.equal(dopo.quante.messaggi, 1);
   // la lettura dopo la riporta: non entra
   aggiungiStorico({ config, json: storico(), adesso: ADESSO });
@@ -174,7 +169,7 @@ test('la memoria: si vede (io no), si dimentica una persona o un argomento, e ch
   // e il cervello non può rimetterla con una scheda
   const dati = apriDati(config.cartellaDati);
   assert.throws(() => importaScheda(dati, { nome: 'Giulia Conti', email: 'giulia.conti@globex.example' }), (e) => e instanceof ErroreJarvis && /dalla sua memoria/.test(e.message));
-  // nemmeno da un'altra strada (le schede chieste a SBK passano da ricordaPersona), e una scheda rimasta non si mostra
+  // nemmeno da un'altra strada (`ricordaPersona`), e una scheda rimasta non si mostra
   dati.ricordaPersona({ nome: 'Giulia Conti', email: 'giulia.conti@globex.example' });
   const schede = path.join(config.cartellaDati, 'persone.json');
   assert.ok(!fs.existsSync(schede) || !fs.readFileSync(schede, 'utf8').includes('giulia'));
@@ -206,12 +201,12 @@ test('la memoria: si vede (io no), si dimentica una persona o un argomento, e ch
 
 /** Il pannello installato, con un terminale finto e un Claude Code finto. */
 async function pannello(t, { installato = true, modo = 'vero', claude = { trovato: true, collegato: true } } = {}) {
-  const config = configVera(t, { modo, installato, ...(modo === 'vero' ? {} : { sbk: { finto: true, comando: ['node', 'non-esiste.mjs'], cartellaDati: 'sbk-data' } }) });
+  const config = configVera(t, { modo, installato });
   const dati = apriDati(config.cartellaDati);
   const aperte = [];
   const stato = { claude };
   const server = await avviaServer({
-    config, dati, sbk: null, giro: null, info: () => ({}),
+    config, dati, giro: null, info: () => ({}),
     collegamento: { apriTerminale: async (cosa) => { aperte.push(cosa); return { comando: 'x' }; }, claudeCode: () => stato.claude, fileConfig: path.join(path.dirname(config.cartellaDati), 'config.json') },
   });
   t.after(() => server.chiudi());
@@ -248,7 +243,7 @@ test('le rotte del cervello: si accende solo nell\'installato, con Claude Code p
   assert.match(r.json.messaggio, /Accendo il cervello/);
   assert.equal(p.aperte.length, 1);
   assert.deepEqual(p.aperte[0].comando.slice(1), [path.join('cervello', 'sessione.mjs')]);
-  assert.equal(p.aperte[0].ambiente.JARVIS_SBK_CONFIG, path.join(path.dirname(p.config.cartellaDati), 'config.json'));
+  assert.equal(p.aperte[0].ambiente.ASSISTENTE_CONFIG, path.join(path.dirname(p.config.cartellaDati), 'config.json'));
   // acceso (il segno della sessione): non se ne accende un altro; «spegni» scrive la richiesta
   p.dati.scriviCervello(process.pid);
   r = await p.chiedi('/api/cervello', { azione: 'accendi' });
@@ -271,7 +266,7 @@ test('le rotte del cervello: si accende solo nell\'installato, con Claude Code p
   assert.equal(kit.aperte.length, 0);
 });
 
-test('le rotte della memoria: la pagina la riceve, e «dimentica» toglie davvero; con i dati di esempio non si tocca', async (t) => {
+test('le rotte della memoria: la pagina la riceve, e «dimentica» toglie davvero; con i dati di esempio funziona allo stesso modo', async (t) => {
   const p = await pannello(t);
   fs.mkdirSync(p.config.cartellaDati, { recursive: true });
   aggiungiStorico({ config: p.config, json: storico(), adesso: ADESSO });
@@ -288,12 +283,17 @@ test('le rotte della memoria: la pagina la riceve, e «dimentica» toglie davver
   assert.equal((await p.chiedi('/api/memoria', { azione: 'dimentica-persona', chiave: '' })).codice, 400);
   assert.equal((await p.chiedi('/api/memoria', { azione: 'butta' })).codice, 400);
   const esempio = await pannello(t, { modo: 'esempio', installato: false });
-  assert.equal((await esempio.chiedi('/api/memoria', { azione: 'dimentica-tutto' })).codice, 400);
-  assert.equal((await esempio.chiedi('/api/tutto')).json.tuaMemoria, null);
+  riempiDiEsempi(esempio.config, () => ADESSO);
+  const nomi = async () => (await esempio.chiedi('/api/tutto')).json.tuaMemoria.persone.map((x) => x.nome);
+  assert.ok((await nomi()).includes('Giulia Conti'));
+  assert.equal((await esempio.chiedi('/api/memoria', { azione: 'dimentica-persona', chiave: 'giulia.conti@globex.example' })).codice, 200);
+  assert.ok(!(await nomi()).includes('Giulia Conti'));
+  assert.equal((await esempio.chiedi('/api/memoria', { azione: 'dimentica-tutto' })).codice, 200);
+  assert.equal((await esempio.chiedi('/api/tutto')).json.tuaMemoria.vuota, true);
 });
 
 test('le viste del cervello: nel benvenuto e in Personalizza, un caso alla volta; dice cosa fa, cosa consuma e come si spegne', () => {
-  const base = { modo: 'vero', sbk: { tipo: 'nessuno' }, installato: { spegniDopoOre: 3 }, aspetto: { benvenuto: { fatto: true } } };
+  const base = { modo: 'vero', installato: { spegniDopoOre: 3 }, aspetto: { benvenuto: { fatto: true } } };
   const altra = 'Fai in modo che l\'Assistente AI usi il Claude che stiamo usando: lancia "/Applications/Assistente AI.app/Contents/MacOS/AssistenteAI" --usa-questo-claude';
   const passo = (d, ui = {}) => leggibile(V.benvenuto(d, ADESSO, { ...ui, benvenuto: { passo: 'claude' } }));
   // non c'è: come averlo, e «Ho fatto, ricontrolla»
@@ -327,18 +327,18 @@ test('le viste del cervello: nel benvenuto e in Personalizza, un caso alla volta
   assert.match(acceso, /data-azione="cervello-spegni"/);
   assert.match(passo({ ...base, claudeCode: { trovato: true, collegato: true }, cervello: { acceso: true } }), /Il cervello è acceso .*Avanti/);
   // fuori dall'installato: dal terminale
-  const kit = { modo: 'vero', sbk: { tipo: 'nessuno' }, claudeCode: { trovato: true, collegato: true }, aspetto: { benvenuto: { fatto: true } } };
+  const kit = { modo: 'vero', claudeCode: { trovato: true, collegato: true }, aspetto: { benvenuto: { fatto: true } } };
   assert.match(passo(kit), /Qui il cervello si accende dal terminale, con «node avvia\.mjs --cervello»\./);
   assert.doesNotMatch(V.benvenuto(kit, ADESSO, { benvenuto: { passo: 'claude' } }), /cervello-accendi/);
   // l'esito e l'errore della pagina
   assert.match(passo({ ...base, claudeCode: { trovato: true, collegato: true } }, { esiti: { cervello: 'Accendo il cervello: si apre la sua finestra.' } }), /Accendo il cervello: si apre la sua finestra\./);
-  // Personalizza porta alla memoria (solo con i dati veri)
+  // Personalizza porta alla memoria, anche con i dati di esempio
   assert.match(acceso, /href="#memoria"/);
-  assert.doesNotMatch(V.vistaPersonalizza({ modo: 'esempio', claudeCode: { trovato: false } }, ADESSO, {}), /href="#memoria"/);
+  assert.match(V.vistaPersonalizza({ modo: 'esempio', claudeCode: { trovato: false } }, ADESSO, {}), /href="#memoria"/);
 });
 
 test('Personalizza: in un posto solo «Claude Code: account X · Cambia»; «Cambia» apre la frase per l\'altra sessione', () => {
-  const base = { modo: 'vero', sbk: { tipo: 'nessuno' }, installato: { spegniDopoOre: 3 }, aspetto: { benvenuto: { fatto: true } } };
+  const base = { modo: 'vero', installato: { spegniDopoOre: 3 }, aspetto: { benvenuto: { fatto: true } } };
   const altra = 'Fai in modo che l\'Assistente AI usi il Claude che stiamo usando: lancia "/x/AssistenteAI" --usa-questo-claude';
   const d = { ...base, claudeCode: { trovato: true, collegato: true, email: 'anna@acme.example', altraSessione: altra } };
   const chiusa = V.vistaPersonalizza(d, ADESSO, {});
@@ -360,9 +360,9 @@ test('Personalizza: in un posto solo «Claude Code: account X · Cambia»; «Cam
   assert.doesNotMatch(V.vistaPersonalizza({ ...d, claudeCode: { trovato: true, collegato: true } }, ADESSO, {}), /claude-cambia/);
 });
 
-test('la vista «La tua memoria»: le persone e gli argomenti con «Dimentica», «Dimentica tutto» con la conferma; vuota e di esempio lo dicono', () => {
+test('la vista «La tua memoria»: le persone e gli argomenti con «Dimentica», «Dimentica tutto» con la conferma; vuota lo dice', () => {
   assert.ok(V.NOMI_VISTE.includes('memoria'));
-  const d = { modo: 'vero', sbk: { tipo: 'nessuno' }, tuaMemoria: {
+  const d = { modo: 'vero', tuaMemoria: {
     persone: [{ chiave: 'giulia.conti@globex.example', nome: 'Giulia <b>Conti</b>', email: 'giulia.conti@globex.example', volte: 3, scheda: true }],
     personeTotali: 1, argomenti: [{ chiave: '#progetto-alfa', testo: '#progetto-alfa', volte: 2 }], argomentiTotali: 1,
     quante: { riunioni: 2, messaggi: 2 }, dimenticati: 1, vuota: false } };
@@ -378,8 +378,9 @@ test('la vista «La tua memoria»: le persone e gli argomenti con «Dimentica»,
   const conferma = V.vista('memoria', d, ADESSO, { memoriaConferma: true });
   assert.match(leggibile(conferma), /Sicuro\? Cancello tutto quello che ho imparato .* Sì, dimentica tutto Annulla/);
   assert.match(conferma, /data-azione="memoria-tutto"/);
-  assert.match(leggibile(V.vista('memoria', { modo: 'vero', sbk: { tipo: 'nessuno' }, tuaMemoria: { vuota: true } }, ADESSO, {})), /Non ho ancora imparato niente\./);
-  assert.match(leggibile(V.vista('memoria', { modo: 'esempio' }, ADESSO, {})), /Con i dati di esempio la memoria è quella di prova/);
+  assert.match(leggibile(V.vista('memoria', { modo: 'vero', tuaMemoria: { vuota: true } }, ADESSO, {})), /Non ho ancora imparato niente\./);
+  // con i dati di esempio è la stessa pagina
+  assert.match(leggibile(V.vista('memoria', { ...d, modo: 'esempio' }, ADESSO, {})), /Le persone \(1\) Giulia/);
   // ogni classe nuova ha la sua regola nel foglio di stile
   const css = fs.readFileSync(path.join(RADICE, 'pannello', 'pubblico', 'stile.css'), 'utf8');
   for (const c of ['memoria-elenco', 'memoria-voce', 'memoria-testo', 'memoria-titolo', 'cervello-cosa', 'cervello-come']) assert.match(css, new RegExp(`\\.${c}[\\s,{]`), c);
@@ -462,7 +463,7 @@ test('la sessione del cervello con Claude Code non collegato non parte: il motiv
   const cartella = cartellaTemporanea(t);
   const grezzo = {
     modo: 'vero', installato: true, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 }, sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 }, taskManager: { tipo: 'nessuno' },
     protetti: { cartelle: [], porte: [] },
     cervello: { comando: ['node', CLAUDE_FINTO], argomenti: [], ambiente: { CLAUDE_CONFIG_DIR: '/Users/anna/.claude-lavoro' } },
   };
@@ -494,7 +495,7 @@ test('Claude Code che si chiude senza un segno di vita («No, exit» alla prima 
   const cartella = cartellaTemporanea(t);
   const grezzo = {
     modo: 'vero', installato: true, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 }, sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 }, taskManager: { tipo: 'nessuno' },
     protetti: { cartelle: [], porte: [] },
     cervello: { comando: ['node', CLAUDE_FINTO], argomenti: [], ambiente: { CLAUDE_CONFIG_DIR: path.join(cartella, 'conti', 'lavoro') } },
   };
@@ -550,7 +551,7 @@ test('il limite d\'uso al primo turno, prima di ogni segno di vita: la pagina di
   const cartella = cartellaTemporanea(t);
   const grezzo = {
     modo: 'vero', installato: true, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 }, sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 }, taskManager: { tipo: 'nessuno' },
     protetti: { cartelle: [], porte: [] },
     cervello: { comando: ['node', CLAUDE_FINTO], argomenti: [], ambiente: { CLAUDE_CONFIG_DIR: path.join(cartella, 'conti', 'lavoro') } },
   };
@@ -559,7 +560,7 @@ test('il limite d\'uso al primo turno, prima di ogni segno di vita: la pagina di
   const config = normalizzaConfig(grezzo, cartella);
   const dati = apriDati(config.cartellaDati);
   const problema = path.join(config.cartellaDati, FILE_PROBLEMA_CERVELLO);
-  const base = { ...process.env, FINTO_CLAUDE_LOGIN: 'si', JARVIS_SBK_CONFIG: file };
+  const base = { ...process.env, FINTO_CLAUDE_LOGIN: 'si', ASSISTENTE_CONFIG: file };
   const finoA = async (condizione) => {
     for (let i = 0; i < 300 && !condizione(); i++) await pausa(50);
     assert.ok(condizione(), 'non è successo in 15 secondi');
@@ -661,7 +662,7 @@ test('la pagina: il cancello chiede il login adesso, il motivo se è scaduto, e 
 });
 
 test('le viste: login scaduto con le stesse due strade, e il problema sopra il «si apre la sua finestra»', () => {
-  const base = { modo: 'vero', sbk: { tipo: 'nessuno' }, installato: { spegniDopoOre: 3 }, aspetto: { benvenuto: { fatto: true } } };
+  const base = { modo: 'vero', installato: { spegniDopoOre: 3 }, aspetto: { benvenuto: { fatto: true } } };
   const passo = (d, ui = {}) => V.benvenuto(d, ADESSO, { ...ui, benvenuto: { passo: 'claude' } });
   const scaduto = passo({ ...base, claudeCode: { trovato: true, collegato: false, motivo: 'scaduto', altraSessione: 'Fai in modo che… --usa-questo-claude' } });
   assert.match(leggibile(scaduto), /Claude Code c'è, ma il login del tuo account è scaduto\. .*entra di nuovo con il tuo account.*Entra adesso .*Usi già Claude Code in un'altra sessione/);

@@ -1,10 +1,10 @@
 {
-  "name": "sbk-assistant",
+  "name": "ai-assistant",
   "version": "0.1.0",
   "private": true,
-  "description": "SBK Assistant by Bhblasted: a local, proactive work assistant, with SBK as the memory of the people you work with and Claude Code as the brain.",
+  "description": "AI Assistant by BH Blasted: a work assistant that runs on your own computer, reads the sources you connect, prepares briefs and drafts, and leaves the sending to you. Its brain is Claude Code, on your own account.",
   "license": "MIT",
-  "author": "Bhblasted",
+  "author": "BH Blasted",
   "type": "module",
   "engines": {
     "node": ">=22"

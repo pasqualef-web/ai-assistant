@@ -45,8 +45,8 @@ test('il cervello non lancia la porta MCP: in nessun modo, con o senza le cartel
       `cd "${m.sito}" && sh -c "node ../../Library/x/PORTA.MJS"`,
       // i trucchi del revisore: il nome con un asterisco o fra parentesi quadre, i segni del cervello svuotati o tolti
       `cd "${m.sito}" && node "${path.join(m.kit, 'mcp')}"/porta.m*`,
-      `cd "${m.sito}" && JARVIS_SBK_SESSIONE= JARVIS_SBK_CONFIG= node "${path.join(m.kit, 'mcp')}/port[a].mjs"`,
-      `cd "${m.sito}" && unset JARVIS_SBK_SESSIONE && node x.mjs`,
+      `cd "${m.sito}" && ASSISTENTE_SESSIONE= ASSISTENTE_CONFIG= node "${path.join(m.kit, 'mcp')}/port[a].mjs"`,
+      `cd "${m.sito}" && unset ASSISTENTE_SESSIONE && node x.mjs`,
       `cd "${m.sito}" && env -i PATH=/usr/bin node ../m*/p*.mjs`,
       `cd "${m.sito}" && env - node y.mjs`,
       'node ../m*/p*.mjs',
@@ -91,7 +91,7 @@ test('il cervello non legge e non scrive la cassetta degli arrivi, né con gli s
 test('gli strumenti della porta, se il Claude della persona l\'ha aggiunta anche per il cervello, restano negati', (t) => {
   const m = macFinto(t);
   const config = m.carica();
-  for (const nome of ['assistente-ai', 'assistente-ai-prova', 'jarvis-sbk']) {
+  for (const nome of ['assistente-ai', 'assistente-ai-prova', 'assistente']) {
     // anche uno strumento che la porta non ha (un nome inventato): gli strumenti mcp__ che l'assistente non conosce
     // restano negati di serie
     for (const s of ['stato', 'persone', 'conoscenza', 'impegni', 'fonti', 'manda_persone', 'manda_fatti', 'manda_documenti', 'collega_fonte', 'manda_connettori', 'a_che_punto', 'accendi_automatico']) {
@@ -128,7 +128,7 @@ test('un md ostile tenuto non accende niente: permessi, freno e conferme restano
   const file = path.join(cartella, 'config.json');
   fs.writeFileSync(file, JSON.stringify({
     modo: 'vero', pannello: { porta: 5003 }, cartellaDati: path.join(cartella, 'dati'),
-    sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' },
+    taskManager: { tipo: 'nessuno' },
     fonti: { connettori: ['claude_ai_Gmail'], strumentiLettura: [] },
   }));
   const prima = caricaConfig({ file }).config;
@@ -165,7 +165,7 @@ test('un md ostile tenuto non accende niente: permessi, freno e conferme restano
 
 test('dalla riga di comando non si fa arrivare niente: nessun comando scrive nella cassetta', async (t) => {
   const cartella = cartellaTemporanea(t);
-  const config = normalizzaConfig({ modo: 'vero', pannello: { porta: 5004 }, cartellaDati: 'dati', sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' } }, cartella);
+  const config = normalizzaConfig({ modo: 'vero', pannello: { porta: 5004 }, cartellaDati: 'dati', taskManager: { tipo: 'nessuno' } }, cartella);
   for (const argomenti of [['arriva', 'x.json'], ['tieni'], ['cassetta'], ['porta', 'accendi']]) {
     await assert.rejects(() => esegui(argomenti, { config }), /sconosciut|Comando|non conosco/i, argomenti.join(' '));
   }
@@ -195,8 +195,8 @@ test('il cervello non lancia né importa i moduli della cassetta (lib/arrivi, li
       `node "../lib/arr"'ivi/travaso.mjs'`,
       'node ../lib/configura/cerca.mjs',
       // il segno del cervello scritto spezzato
-      `cd "${m.sito}" && unset JARVIS''_SBK_SESSIONE && node x.mjs`,
-      `cd "${m.sito}" && unset "JARVIS"_SBK_SESSIONE; node x.mjs`,
+      `cd "${m.sito}" && unset ASSISTENTE''_SESSIONE && node x.mjs`,
+      `cd "${m.sito}" && unset "ASSISTENTE"_SESSIONE; node x.mjs`,
     ];
     for (const c of comandi) {
       assert.equal(m.prova(config, ...bash(c)).esito, 'nega', `${c} (cartelle di lavoro ${scelta.file.acceso ? 'accese' : 'spente'})`);

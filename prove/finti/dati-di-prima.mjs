@@ -1,13 +1,15 @@
-// Una cartella dell'assistente installato fatta da una versione di prima (la 0.1.5 o la 0.1.6), con il codice di
+// Una cartella dell'assistente installato fatta da una versione di prima (dalla 0.1.5 in poi), con il codice di
 // quella versione: lo usa la prova dell'aggiornamento (prove/aggiornamento.test.mjs), che poi la apre con il codice di
 // adesso. La usa anche la prova vera dell'installabile, con il kit della versione installata prima.
 //
-//   node prove/finti/dati-di-prima.mjs <radice della versione di prima> <cartella dell'assistente> [porta del database finto]
+//   node prove/finti/dati-di-prima.mjs <radice della versione di prima> <cartella dell'assistente> [porta del database finto] [--mac]
+//
+// Con --mac la configurazione è quella che la versione di prima scriveva sul Mac, anche se la prova gira altrove.
 //
 // <radice della versione di prima> è il suo codice tirato fuori da git (lib/, pannello/, avvia.mjs, prove/finti/ …).
 // Da lì si prendono SOLO le sue funzioni e i suoi finti: la configurazione come la scrive `--installato`, il nome e la
-// home scelti nel pannello, «Come scrivo», la memoria, le 8 fonti collegate con chiavi finte e la prima lettura di
-// Slack e del calendario. Dalla 0.1.6 anche il task manager collegato e i task fatti entrare dal cervello, senza il
+// home scelti nel pannello, la chat, «Come scrivo», la memoria, le 8 fonti collegate con chiavi finte e la prima lettura
+// di Slack e del calendario. Dalla 0.1.6 anche il task manager collegato e i task fatti entrare dal cervello, senza il
 // suo «com'è andata» (fonti-stato.json): come la cartella vera di chi l'ha già usato. Dalla 0.1.8 anche il database
 // collegato, con l'elenco delle tabelle letto da quella versione: un PostgreSQL FINTO, il suo (250 tabelle, che la
 // 0.1.8 taglia a 200) oppure, con la porta, uno già acceso su 127.0.0.1 da chi lancia (la prova dell'installabile).
@@ -24,9 +26,10 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chiaveFinta } from './chiavi-finte.mjs';
 
-const [radice, casa, portaDb] = process.argv.slice(2);
+const sulMac = process.argv.includes('--mac');
+const [radice, casa, portaDb] = process.argv.slice(2).filter((a) => a !== '--mac');
 if (!radice || !casa || !path.isAbsolute(radice) || !path.isAbsolute(casa) || (portaDb !== undefined && !/^\d{2,5}$/.test(portaDb))) {
-  console.error('Uso: node prove/finti/dati-di-prima.mjs <radice della versione di prima> <cartella dell\'assistente> [porta del database finto] (percorsi completi)');
+  console.error('Uso: node prove/finti/dati-di-prima.mjs <radice della versione di prima> <cartella dell\'assistente> [porta del database finto] [--mac] (percorsi completi)');
   process.exit(2);
 }
 
@@ -92,7 +95,8 @@ async function principale() {
   const { leggiScelte, pngInIco, salvaScelte, scriviIconaDesktop } = await diPrima('lib/aspetto.mjs');
   const { azioneStile, leggiStile, proponiRegola } = await diPrima('lib/stile.mjs');
   const { apriDati } = await diPrima('lib/dati.mjs');
-  const { aggiungiStorico } = await diPrima('lib/sbk/ingresso.mjs');
+  // il registro dei contatti: fino alla 0.6.4 stava in un'altra cartella
+  const { aggiungiStorico } = await diPrima(fs.existsSync(path.join(radice, 'lib', 'registro.mjs')) ? 'lib/registro.mjs' : 'lib/sbk/ingresso.mjs');
   const { dimenticaPersona, memoriaPerLaPagina } = await diPrima('lib/memoria.mjs');
   const { DIRETTE, creaLettoreDiretto, credenzialiDiretta, provaDiretta, statoDirette } = await diPrima('lib/collega/dirette.mjs');
   const { cassaforte } = await diPrima('lib/cassaforte.mjs');
@@ -101,7 +105,14 @@ async function principale() {
   const { PASSWORD, UTENTE, serverImap } = await diPrima('prove/finti/imap-finto.mjs');
 
   // 1. la configurazione, come la scrive `avvia.mjs --installato` della versione di prima al primo avvio
-  const fileConfig = preparaInstallato(casa);
+  const fileConfig = preparaInstallato(casa, sulMac ? { piattaforma: 'darwin' } : {});
+  // le versioni in cui quale task manager lo dice la configurazione («taskManager.connettore»): il blocco lo scrive la persona
+  const moduloTask = path.join(radice, 'lib', 'collega', 'taskmanager.mjs');
+  if (fs.existsSync(moduloTask) && typeof (await diPrima('lib/collega/taskmanager.mjs')).connettoreDaConfig === 'function') {
+    const { CONNETTORE_TASK } = await diPrima('prove/finti/task-manager-finto.mjs');
+    const grezzo = JSON.parse(fs.readFileSync(fileConfig, 'utf8'));
+    fs.writeFileSync(fileConfig, `${JSON.stringify({ ...grezzo, taskManager: { ...grezzo.taskManager, connettore: CONNETTORE_TASK } }, null, 2)}\n`, 'utf8');
+  }
   const { config } = caricaConfig({ file: fileConfig });
   const cartellaDati = config.cartellaDati;
   const dati = apriDati(cartellaDati, { orologio });
@@ -127,6 +138,10 @@ async function principale() {
   });
   // l'icona del collegamento sul Desktop riscritta dal pannello (quella scelta dalla persona)
   scriviIconaDesktop(config, pngInIco(pngFinto()));
+
+  // la chat: una domanda e la sua risposta
+  dati.aggiungiMessaggio({ da: 'tu', testo: 'Che riunioni ho oggi?' });
+  dati.aggiungiMessaggio({ da: 'jarvis', testo: 'Alle 11 hai «Proposta Initech», con Paolo Riva.' });
 
   // 3. «Come scrivo»: le regole per tutti, una persona, una regola imparata e approvata, una proposta che aspetta
   azioneStile(cartellaDati, { azione: 'generali', testo: 'Frasi corte, tono informale, niente emoji.' }, adesso);
@@ -190,7 +205,7 @@ async function principale() {
     if (!letture.database.ok) throw new Error(`l'elenco delle tabelle della versione di prima non è riuscito: ${letture.database.errore}`);
   }
 
-  // 6. la memoria: altre persone dal cervello (registro per SBK), una scheda, una persona dimenticata apposta
+  // 6. la memoria: altre persone dal cervello (registro dei contatti), una scheda, una persona dimenticata apposta
   const giorniFa = (n) => new Date(adesso.getTime() - n * 86400000).toISOString();
   aggiungiStorico({
     config,
@@ -211,7 +226,7 @@ async function principale() {
   // 7. dalla 0.1.6: il task manager collegato dalla pagina (la scelta come la salva il pannello dopo una prova
   //    riuscita del connettore) e i task fatti entrare dal cervello (`fonte task`), senza il suo «com'è andata»
   let task = null;
-  if (fs.existsSync(path.join(radice, 'lib', 'collega', 'taskmanager.mjs'))) {
+  if (fs.existsSync(moduloTask)) {
     const { leggiSceltaTask, salvaSceltaTask } = await diPrima('lib/collega/taskmanager.mjs');
     const { importaTask, leggiTaskFonti } = await diPrima('lib/fonti.mjs');
     const quando = adesso.toISOString();
@@ -251,6 +266,8 @@ async function principale() {
     scelte: leggiScelte(cartellaDati),
     stile: leggiStile(cartellaDati),
     memoria: memoriaPerLaPagina(cartellaDati),
+    chat: dati.chat(),
+    persone: JSON.parse(fs.readFileSync(path.join(cartellaDati, 'persone.json'), 'utf8')),
     task,
     config: { nome: riletta.nome, persona: riletta.persona, porta: riletta.porta, installato: riletta.installato },
   };

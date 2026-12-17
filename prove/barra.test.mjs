@@ -17,7 +17,7 @@ import { sezioneBarraRapida } from '../pannello/pubblico/barra-sezione.js';
 import { REGISTRA_MS, azioneBarra as clicBarra, collegaBarraRapida } from '../pannello/pubblico/barra-impostazioni.js';
 import { pensa, rigaCervello, rigaTasti, scambioDaMostrare, testoDelMessaggio } from '../pannello/pubblico/barra.js';
 import { vistaPersonalizza } from '../pannello/pubblico/viste.js';
-import { cartellaTemporanea, configDiProva, orologioFinto, sbkInMemoria } from './aiuti.mjs';
+import { cartellaTemporanea, configDiProva, orologioFinto } from './aiuti.mjs';
 import { FinestraFinta, eventoFinto } from './finti/dom-finto.mjs';
 
 const leggi = (...p) => fs.readFileSync(path.join(RADICE, ...p), 'utf8');
@@ -123,10 +123,9 @@ async function accendi(t) {
   const cartella = cartellaTemporanea(t);
   const config = configDiProva(cartella);
   const orologio = orologioFinto();
-  const sbk = sbkInMemoria(orologio);
   const dati = apriDati(config.cartellaDati, { orologio });
-  const giro = creaGiro({ config, dati, sbk, orologio });
-  const server = await avviaServer({ config, dati, sbk, giro, orologio, collegamento: {}, info: () => ({ prossimo: null, inCorso: false }), dopoAzione: () => {} });
+  const giro = creaGiro({ config, dati, orologio });
+  const server = await avviaServer({ config, dati, giro, orologio, collegamento: {}, info: () => ({ prossimo: null, inCorso: false }), dopoAzione: () => {} });
   t.after(() => server.chiudi());
   function chiedi(percorso, { metodo = 'GET', corpo, intestazioni = {}, senza = [] } = {}) {
     const base = { Host: `127.0.0.1:${server.porta}`, 'X-Jarvis-Token': server.token };

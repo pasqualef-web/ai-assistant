@@ -26,7 +26,7 @@ import { SANDBOX_EXEC, nelRecinto, recintoDisponibile, regolaDelRecinto } from '
 import { allargaIlNucleo } from '../lib/sumisura.mjs';
 import { esegui } from '../jarvis.mjs';
 import { NEGATO_SEMPRE, vistaPermessi } from '../pannello/pubblico/permessi.js';
-import { cartellaTemporanea, orologioFinto, sbkInMemoria } from './aiuti.mjs';
+import { cartellaTemporanea, orologioFinto } from './aiuti.mjs';
 import { SI, bash, macFinto } from './finti/mac-finto.mjs';
 
 const SALTA = process.platform === 'win32' ? 'su Windows l\'accesso completo al disco non c\'è (manca il recinto del sistema)' : false;
@@ -87,7 +87,7 @@ test('A-BIS buco 1: un collegamento pendente verso un posto chiuso è negato a o
       dati: path.join(m.dati, 'nuovo.json'),
       chiavi: path.join(m.casa, '.ssh', 'authorized_keys'),
       app: path.join(m.app, 'Contents', 'nuovo'),
-      sbk: path.join(m.casa, 'sbk-data', 'nuovo.db'),
+      'una cartella di una versione di prima': path.join(m.supporto, 'sbk', 'nuovo.db'),
       'altro assistente': path.join(m.casa, 'altro-assistente', 'nuovo.json'),
       'cartella nascosta che non c\'è': path.join(m.casa, '.config-che-non-esiste', 'x', 'y.json'),
       configurazione: path.join(m.supporto, 'config-nuova.json'),
@@ -387,7 +387,7 @@ test('A-BIS buco 4: le cartelle chiuse vincono su tutto, anche sulle cartelle di
   const config = m.carica();
   const filePermessi = path.join(m.dati, FILE_PERMESSI);
   const prima = fs.readFileSync(filePermessi, 'utf8');
-  const comando = (...argomenti) => esegui(argomenti, { config, sbk: sbkInMemoria(orologioFinto()) });
+  const comando = (...argomenti) => esegui(argomenti, { config });
   for (const argomenti of [['permessi', 'chiusa-togli', privato], ['permessi', 'riapri', privato], ['permessi', '--chiuse', '[]']]) {
     await assert.rejects(comando(...argomenti), /li cambia solo la persona/, argomenti.join(' '));
   }

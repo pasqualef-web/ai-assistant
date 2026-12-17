@@ -135,8 +135,8 @@ test('a cervello spento una domanda libera in chat riceve i pezzi trovati, con l
   const c = casa(t);
   const orologio = orologioFinto('2026-12-03T09:00:00Z');
   const dati = apriDati(c, { orologio });
-  const config = { modo: 'vero', cartellaDati: c, sbk: { tipo: 'nessuno' }, giro: { giorniSilenzio: 7 } };
-  const esecutore = creaEsecutore({ config, dati, sbk: {}, giro: {}, orologio });
+  const config = { modo: 'vero', cartellaDati: c, giro: {} };
+  const esecutore = creaEsecutore({ config, dati, giro: {}, orologio });
 
   const ordine = dati.creaOrdine({ tipo: 'testo', testo: 'Chi fa i rilasci da develop a main?' });
   await esecutore.esegui();
@@ -149,7 +149,7 @@ test('a cervello spento una domanda libera in chat riceve i pezzi trovati, con l
 
   const niente = dati.creaOrdine({ tipo: 'testo', testo: 'zzzz qwerty' });
   await esecutore.esegui();
-  assert.equal(dati.chat().find((m) => m.ordine === niente.id && m.da === 'jarvis').testo, 'Per questo serve il cervello acceso: senza SBK le risposte le cerca lui nelle fonti. Adesso è spento.');
+  assert.equal(dati.chat().find((m) => m.ordine === niente.id && m.da === 'jarvis').testo, 'Per questo serve il cervello acceso: le risposte le cerca lui nelle fonti. Adesso è spento.');
 });
 
 test('veloce abbastanza: mille pezzi in meno di mezzo secondo', () => {
@@ -228,8 +228,8 @@ test('revisione 2: una domanda senza «?» già fatta non torna come risposta', 
   const c = casa(t);
   const orologio = orologioFinto('2026-12-03T09:00:00Z');
   const dati = apriDati(c, { orologio });
-  const config = { modo: 'vero', cartellaDati: c, sbk: { tipo: 'nessuno' }, giro: { giorniSilenzio: 7 } };
-  const esecutore = creaEsecutore({ config, dati, sbk: {}, giro: {}, orologio });
+  const config = { modo: 'vero', cartellaDati: c, giro: {} };
+  const esecutore = creaEsecutore({ config, dati, giro: {}, orologio });
   for (let i = 0; i < 2; i += 1) {
     dati.creaOrdine({ tipo: 'testo', testo: 'demo Initech pilota' });
     await esecutore.esegui();

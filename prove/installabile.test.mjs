@@ -1,7 +1,8 @@
-// Prove dell'installabile per Windows senza costruirlo: la configurazione che scrive `avvia.mjs --installato`, i passi
-// «Per cominciare» dell'installato, e i file della cartella windows/ coerenti fra loro (porta, cartella, icona, Node
-// controllato con l'impronta, icona di base valida). La prova vera (installa, primo avvio, benvenuto, disinstalla) si
-// fa dopo la costruzione: docs/diario-sviluppo.md, «L'installabile per Windows».
+// Prove degli installabili senza costruirli: la configurazione che scrive `avvia.mjs --installato`, i passi «Per
+// cominciare» dell'installato, i file della cartella windows/ coerenti fra loro (porta, cartella, icona, Node controllato
+// con l'impronta, icona di base valida), gli script del pacchetto per Mac, il nome del progetto preso da lib/nome.mjs e
+// il kit. La prova vera (installa, primo avvio, benvenuto, disinstalla) si fa dopo la costruzione: docs/GUIDA.md,
+// «L'installabile per Windows».
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,27 +11,34 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { PORTA_INSTALLATO, preparaInstallato } from '../avvia.mjs';
 import { RADICE, caricaConfig } from '../lib/config.mjs';
+import { NOME } from '../lib/nome.mjs';
 import { primoAvvio } from '../lib/primoavvio.mjs';
 import { ico } from '../windows/icona.mjs';
 import { nomiNostriIn, cartellaTemporanea } from './aiuti.mjs';
 
 const leggi = (f) => fs.readFileSync(path.join(RADICE, 'windows', f), 'utf8');
+const leggiMac = (f) => fs.readFileSync(path.join(RADICE, 'mac', f), 'utf8');
 
-test('--installato: la configurazione nella cartella dell\'assistente, dati veri, senza SBK, la sua porta e l\'icona; mai riscritta', (t) => {
+test('--installato: la configurazione nella cartella dell\'assistente, dati veri, la sua porta e l\'icona, uguale su ogni sistema; mai riscritta', (t) => {
   const casa = path.join(cartellaTemporanea(t), 'Assistente AI');
-  // Windows detto per nome: sul Mac SBK è incluso, e la stessa prova là troverebbe un'altra configurazione
-  const file = preparaInstallato(casa, { piattaforma: 'win32' });
+  const scritte = ['win32', 'darwin', 'linux'].map((piattaforma) => {
+    fs.rmSync(path.join(casa, 'config.json'), { force: true });
+    return fs.readFileSync(preparaInstallato(casa, { piattaforma }), 'utf8');
+  });
+  assert.equal(new Set(scritte).size, 1, 'Windows, Mac e Linux: la stessa configurazione');
+  assert.deepEqual(Object.keys(JSON.parse(scritte[0])), ['modo', 'installato', 'pannello', 'cartellaDati', 'icona', 'taskManager']);
+  const file = preparaInstallato(casa);
   assert.equal(file, path.join(casa, 'config.json'));
   const { config } = caricaConfig({ file });
-  assert.deepEqual([config.modo, config.installato, config.porta, config.sbk.tipo, config.taskManager.tipo], ['vero', true, PORTA_INSTALLATO, 'nessuno', 'nessuno']);
+  assert.deepEqual([config.modo, config.installato, config.porta, config.taskManager.tipo], ['vero', true, PORTA_INSTALLATO, 'nessuno']);
   assert.equal(config.cartellaDati, path.join(casa, 'dati'));
   assert.equal(config.icona, path.join(casa, 'assistente.ico'));
   assert.equal(config.nome, 'Assistente');
   // la porta non è quella di nessun altro pannello che può girare su questo PC
   assert.ok(![4977, 4990, 4991].includes(PORTA_INSTALLATO));
   // una configurazione che c'è già (magari cambiata a mano) non si tocca
-  fs.writeFileSync(file, JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4986 }, cartellaDati: path.join(casa, 'dati'), sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' } }));
-  preparaInstallato(casa, { piattaforma: 'win32' });
+  fs.writeFileSync(file, JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4986 }, cartellaDati: path.join(casa, 'dati'), taskManager: { tipo: 'nessuno' } }));
+  preparaInstallato(casa);
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).pannello.porta, 4986);
   // senza installabile il segno non c'è
   // (letto con una radice temporanea: la cartella dati dell'esempio, relativa, nasce lì e non nel progetto)
@@ -40,16 +48,16 @@ test('--installato: la configurazione nella cartella dell\'assistente, dati veri
 test('--installato senza la cartella dell\'assistente non parte, e dice perché', () => {
   let uscita = '';
   try {
-    execFileSync(process.execPath, [path.join(RADICE, 'avvia.mjs'), '--installato'], { env: { ...process.env, JARVIS_SBK_CASA: '', TELEGRAM_MCP_AUTOSTART: 'false' }, encoding: 'utf8', stdio: 'pipe', timeout: 20000 });
+    execFileSync(process.execPath, [path.join(RADICE, 'avvia.mjs'), '--installato'], { env: { ...process.env, ASSISTENTE_CASA: '', TELEGRAM_MCP_AUTOSTART: 'false' }, encoding: 'utf8', stdio: 'pipe', timeout: 20000 });
   } catch (e) {
     uscita = `${e.stdout}${e.stderr}`;
     assert.equal(e.status, 2);
   }
-  assert.match(uscita, /«--installato» vuole in JARVIS_SBK_CASA il percorso completo della cartella dell'assistente/);
+  assert.match(uscita, /«--installato» vuole in ASSISTENTE_CASA il percorso completo della cartella dell'assistente/);
 });
 
 test('Per cominciare, nell\'installato: chi sei, una fonte collegata, la prima lettura; niente terminale né file da scrivere', () => {
-  const config = { modo: 'vero', installato: true, persona: 'Tu', fonti: {}, sbk: { tipo: 'nessuno' } };
+  const config = { modo: 'vero', installato: true, persona: 'Tu', fonti: {} };
   const adesso = new Date('2026-03-12T09:00:00Z');
   const vuoto = primoAvvio({ config, dirette: { slack: { collegata: false }, posta: { collegata: false }, calendario: { collegata: false } }, adesso });
   assert.deepEqual(vuoto.passi.map((p) => [p.chiave, p.fatto]), [['persona', false], ['collega', false], ['lettura', false]]);
@@ -133,7 +141,7 @@ test('la finestra: l\'assistente si apre in una finestra sua, mai in una scheda 
   // dopo «Spegni» la pagina chiede di chiudere la finestra (window.close()): si chiude, solo per la pagina dell'assistente
   assert.match(finestra, /core\.WindowCloseRequested \+= ChiusuraChiesta;/);
   // …e siccome il motore della finestra ignora window.close() quando la cronologia è lunga, la pagina va su
-  // «#chiudi-finestra» e la finestra si chiude da sé (provato nella finestra vera: docs/diario-sviluppo.md, «L'installabile per Windows»)
+  // «#chiudi-finestra» e la finestra si chiude da sé (provato nella finestra vera: docs/GUIDA.md, «L'installabile per Windows»)
   assert.match(finestra, /core\.SourceChanged \+= IndirizzoCambiato;/);
   assert.match(finestra, /if \(Nostro\(dove\) && dove\.EndsWith\("#chiudi-finestra", StringComparison\.Ordinal\)\) BeginInvoke\(new Action\(Close\)\);/);
   assert.match(fs.readFileSync(path.join(RADICE, 'pannello', 'pubblico', 'app.js'), 'utf8'), /window\.location\.hash = 'chiudi-finestra';/);
@@ -173,6 +181,77 @@ test('la costruzione: Node solo dal sito ufficiale e con la sua impronta, niente
   assert.match(ps, /\(Join-Path \$qui 'Avviatore\.cs'\) \(Join-Path \$qui 'Finestra\.cs'\)/);
 });
 
+test('il pacchetto per Mac: l\'avviatore, Node con impronta e firma, il kit e nient\'altro; Apple Silicon e Intel cambiano solo per l\'architettura', () => {
+  // qui si leggono gli script: il pacchetto vero si costruisce solo su un Mac
+  const sh = leggiMac('costruisci.sh');
+  // da fuori si scarica solo Node, dal sito ufficiale, con l'impronta fissata e la firma della Node.js Foundation
+  assert.deepEqual([...sh.matchAll(/https?:\/\/[^"'\s]+/g)].map((m) => m[0]).filter((u) => !/^http:\/\/www\.apple\.com\/DTDs\//.test(u)), ['https://nodejs.org/dist/$NODE_VERSIONE/$ARCHIVIO']);
+  assert.match(sh, /^NODE_IMPRONTA_ARM64='[0-9a-f]{64}'$/m);
+  assert.match(sh, /^NODE_IMPRONTA_X64='[0-9a-f]{64}'$/m);
+  assert.match(sh, /^if \[ "\$CALCOLATA" != "\$NODE_IMPRONTA" \]; then$/m);
+  assert.equal((sh.match(/codesign --verify --strict -R="anchor apple generic and certificate leaf\[subject\.OU\] = \\"\$NODE_SQUADRA\\""/g) || []).length, 2, 'la firma di Node, prima e dopo quella dell\'app');
+  // stesso Node della versione per Windows
+  assert.equal(/^NODE_VERSIONE='([^']+)'$/m.exec(sh)[1], /^\$NodeVersione = '([^']+)'\r?$/m.exec(leggi('costruisci.ps1'))[1]);
+  // in Contents/Resources: il kit, la licenza di Node, le due icone
+  assert.deepEqual([...new Set([...sh.matchAll(/Contents\/Resources\/([A-Za-z0-9._-]+)/g)].map((m) => m[1]))].sort(), ['AppIcon.icns', 'Node-LICENSE.txt', 'assistente.ico', 'kit']);
+  // l'opzione --intel sceglie architettura, impronta e nome del file, una volta sola
+  assert.equal((sh.match(/"\$INTEL" = 1/g) || []).length, 1);
+  assert.match(sh, /if \[ "\$INTEL" = 1 \]; then\n {2}ARCH='x64'; ARCH_APPLE='x86_64'; NODE_IMPRONTA="\$NODE_IMPRONTA_X64"; SUFFISSO='-Intel';/);
+  // solo da un commit, e il kit è lo stesso elenco di Windows
+  assert.match(sh, /status --porcelain --untracked-files=all/);
+  assert.match(sh, /show HEAD:windows\/kit\.json/);
+  // la variante di prova ha nome, identificativo e cartella sue
+  assert.match(sh, /NOME='Assistente AI Prova'; ID='local\.assistente-ai\.prova'; BUILD="\$QUI\/build-prova"/);
+  assert.match(sh, /NOME='Assistente AI'; ID='local\.assistente-ai'; BUILD="\$QUI\/build"/);
+});
+
+test('l\'avviatore per Mac: la configurazione della variante di prova ha gli stessi campi di quella vera, e il pannello si spegne con il programma di questa app', (t) => {
+  const swift = leggiMac('Avviatore.swift');
+  const grezzo = /func configurazioneDiProva[\s\S]*?let grezzo: \[String: Any\] = \[([\s\S]*?)\n {2}\]/.exec(swift)?.[1];
+  assert.ok(grezzo, 'la configurazione di prova');
+  const casa = cartellaTemporanea(t);
+  const vera = JSON.parse(fs.readFileSync(preparaInstallato(casa), 'utf8'));
+  assert.deepEqual([...grezzo.matchAll(/"(\w+)": /g)].map((m) => m[1]).filter((c) => c !== 'porta' && c !== 'tipo').sort(), Object.keys(vera).sort());
+  // dopo un aggiornamento la copia del kit è ancora quella di prima, con altri nomi per le variabili d'ambiente: per
+  // spegnere il pannello si usa sempre ferma.mjs dell'app
+  assert.deepEqual([...swift.matchAll(/unisci\((\w+), "ferma\.mjs"\)\], casa: casa, kit: (\w+)\)/g)].map((m) => [m[1], m[2]]), [['KIT_NELL_APP', 'KIT_NELL_APP']]);
+  for (const avviatore of [swift, leggi('Avviatore.cs')]) {
+    assert.match(avviatore, /\["ASSISTENTE_CASA"\] = casa/);
+    assert.match(avviatore, /\["ASSISTENTE_CONFIG"\] = /);
+    // chi è il pannello lo dice solo la prova fatta con il segreto della cartella, non quello che c'è scritto nella risposta
+    assert.match(avviatore, /assistente-ping:/);
+    assert.doesNotMatch(avviatore, /\\"jarvis\\"/);
+  }
+});
+
+test('il nome del progetto sta solo in lib/nome.mjs: i pacchetti lo prendono da lì quando si costruiscono', () => {
+  // i due script si fermano con un nome che rovinerebbe i file dove finisce
+  const ammesso = '^[A-Za-z0-9][A-Za-z0-9 .-]{0,59}$';
+  assert.match(NOME, new RegExp(ammesso));
+  const sh = leggiMac('costruisci.sh');
+  const ps = leggi('costruisci.ps1');
+  const iss = leggi('installabile.iss');
+  for (const script of [sh, ps]) assert.ok(script.includes(ammesso), 'lo stesso controllo');
+  const PACCHETTO = fs.readdirSync(path.join(RADICE, 'mac', 'pacchetto')).map((f) => `pacchetto/${f}`);
+  const testi = [...['costruisci.sh', 'Avviatore.swift', 'Barra.swift', ...PACCHETTO].map((f) => [f, leggiMac(f)]),
+    ...['costruisci.ps1', 'installabile.iss', 'Avviatore.cs', 'Finestra.cs', 'kit.json'].map((f) => [f, leggi(f)])];
+  for (const [file, testo] of testi) assert.ok(!testo.toLowerCase().includes(NOME.toLowerCase()), `${file}: il nome del progetto non si scrive qui`);
+  // Mac: Info.plist, benvenuto e Leggimi
+  assert.match(sh, /MODULO="\$RADICE\/lib\/nome\.mjs" "\$ESEGUI_NODE"/);
+  assert.match(sh, /<key>NSHumanReadableCopyright<\/key><string>\$PROGETTO · Copyright/);
+  for (const f of ['benvenuto.html', 'Leggimi.txt']) assert.match(leggiMac(`pacchetto/${f}`), /@PROGETTO@, a codice aperto con licenza MIT/, f);
+  // ogni segnaposto dei file del pacchetto lo riempie lo script
+  const riempiti = new Set([...sh.matchAll(/-e "s\|(@[A-Z]+@)\|/g)].map((m) => m[1]));
+  for (const f of PACCHETTO) for (const [s] of leggiMac(f).matchAll(/@[A-Z]+@/g)) assert.ok(riempiti.has(s), `${f}: ${s}`);
+  // Windows: le informazioni dell'installabile e del programma installato. Il nome dell'app non cambia
+  assert.match(ps, /lib\\nome\.mjs/);
+  assert.match(ps, /"\/DProgetto=\$progetto"/);
+  assert.match(iss, /^#ifndef Progetto\r?\n\s+#error /m);
+  assert.match(iss, /^AppComments=\{#Progetto\}, a codice aperto con licenza MIT\r?$/m);
+  assert.match(iss, /^VersionInfoCopyright=\{#Progetto\} - /m);
+  assert.match(iss, /^AppName=\{#AppName\}\r?$/m);
+});
+
 test('l\'icona di base: un .ico con tre misure, ognuna un PNG quadrato', () => {
   const b = ico();
   assert.deepEqual([b.readUInt16LE(0), b.readUInt16LE(2), b.readUInt16LE(4)], [0, 1, 3]);
@@ -195,21 +274,21 @@ function fileDelKitInstallato() {
   return versionati.filter((f) => dentro.some((d) => f === d || (d.endsWith('/') && f.startsWith(d))));
 }
 
-test('il kit dell\'installato: solo quello che usa, il cervello compreso; di SBK solo preparazione e recinto del Mac; niente esempi, prove, porte o nomi di chi l\'ha costruito', () => {
+test('il kit dell\'installato: solo quello che usa, il cervello compreso; niente esempi, prove, porte o nomi di chi l\'ha costruito', () => {
   const kit = fileDelKitInstallato();
-  assert.deepEqual(JSON.parse(leggi('kit.json')).dentro, ['avvia.mjs', 'ferma.mjs', 'usa-questo-claude.mjs', 'package.json', 'jarvis.mjs', 'lib/', 'mcp/', 'pannello/', 'cervello/', 'sbk-contenitore/prepara.py', 'sbk-mac/', 'LICENSE', 'THIRD_PARTY_NOTICES.md']);
+  assert.deepEqual(JSON.parse(leggi('kit.json')).dentro, ['avvia.mjs', 'ferma.mjs', 'usa-questo-claude.mjs', 'package.json', 'jarvis.mjs', 'lib/', 'mcp/', 'pannello/', 'cervello/', 'LICENSE', 'THIRD_PARTY_NOTICES.md']);
   // la licenza e quelle dei pezzi di altri viaggiano con l'app, su Mac e su Windows
   assert.ok(kit.includes('LICENSE') && kit.includes('THIRD_PARTY_NOTICES.md'));
-  // di SBK, per SBK incluso nell'app per Mac: lo script della preparazione e il recinto del Mac, nient'altro
-  assert.deepEqual(kit.filter((f) => /^sbk-/.test(f)).sort(), ['sbk-contenitore/prepara.py', 'sbk-mac/recinto.sb']);
+  // solo programmi di Node, pagine, testi e configurazione: niente in altri linguaggi
+  assert.deepEqual(kit.filter((f) => !/\.(mjs|js|css|html|json|md)$/.test(f)), ['LICENSE']);
   for (const f of ['avvia.mjs', 'ferma.mjs', 'package.json', 'jarvis.mjs', 'lib/config.mjs', 'lib/cassaforte.mjs', 'lib/accensione.mjs', 'lib/memoria.mjs', 'pannello/server.mjs', 'pannello/pubblico/index.html',
     'cervello/sessione.mjs', 'cervello/CLAUDE.md', 'cervello/.claude/settings.json', 'cervello/ganci/freno.mjs',
     // la porta MCP che il Claude Code della persona lancia con il Node dell'app, e la cassetta degli arrivi
     'mcp/porta.mjs', 'lib/arrivi/cassetta.mjs', 'lib/configura/da-dove.mjs',
     // «--usa-questo-claude» (l'app per Mac lancia questo script con il suo Node) ed «Entra adesso»
     'usa-questo-claude.mjs', 'lib/account-claude.mjs', 'cervello/entra-in-claude.mjs']) assert.ok(kit.includes(f), f);
-  // fuori: il resto dell'aggancio a SBK (i Dockerfile, sbk-windows) e i suoi dati inventati (sbk-finto), gli esempi, le prove
-  assert.deepEqual(kit.filter((f) => /^(sbk-finto|sbk-windows|docs|esempio|prove|windows)\/|^sbk-contenitore\/Docker|^(installa\.|config\.|organizzazione\.|README)/.test(f)), []);
+  // fuori: i dati inventati della modalità esempio, i documenti, le prove, gli script dei pacchetti
+  assert.deepEqual(kit.filter((f) => /^(docs|esempio|prove|windows|mac)\/|^(installa\.|config\.|organizzazione\.|README)/.test(f)), []);
   // porte degli altri pannelli e nomi di persone vere: in nessun file (le porte scritte a pezzi, così la prova non trova
   // sé stessa). Le righe di copyright delle licenze di altri si riportano come sono.
   const vietati = [new RegExp(`(?<![0-9])(${49}${77}|${49}${91})(?![0-9])`), { test: (testo) => nomiNostriIn(testo).length > 0 }, /C:[\\/]+Users[\\/]+Utente/i];
@@ -221,10 +300,30 @@ test('il kit dell\'installato: solo quello che usa, il cervello compreso; di SBK
   assert.ok(kit.includes('lib/collega/taskmanager.mjs'), 'la ricerca guarda anche il modulo del task manager');
 });
 
+test('nel kit c\'è tutto quello che i suoi programmi importano; resta fuori solo chi scrive i dati inventati, che l\'installato non chiama', () => {
+  const { dentro } = JSON.parse(leggi('kit.json'));
+  const nelKit = (f) => dentro.some((d) => f === d || (d.endsWith('/') && f.startsWith(d)));
+  const visti = new Set();
+  const fuori = [];
+  const segui = (file) => {
+    if (visti.has(file)) return;
+    visti.add(file);
+    const testo = fs.readFileSync(path.join(RADICE, file), 'utf8');
+    for (const m of testo.matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*(?:new URL\(\s*)?|^import\s+)(['"])(\.{1,2}\/[^'"]+)\1/gm)) {
+      const preso = path.posix.normalize(path.posix.join(path.posix.dirname(file), m[2]));
+      if (!nelKit(preso)) fuori.push(`${file} -> ${preso}${m[0].includes('(') ? ' (solo quando serve)' : ''}`);
+      else if (/\.m?js$/.test(preso)) segui(preso);
+    }
+  };
+  for (const f of fileDelKitInstallato().filter((f) => /\.m?js$/.test(f) && fs.existsSync(path.join(RADICE, f)))) segui(f);
+  assert.ok(visti.size > 80, String(visti.size));
+  assert.deepEqual(fuori, ['avvia.mjs -> esempio/prepara.mjs (solo quando serve)']);
+});
+
 test('il kit dell\'installato, da solo in una cartella, si accende: pagina e pannello rispondono, e si spegne', { timeout: 60000 }, async (t) => {
   // il percorso vero: sul Mac la cartella temporanea passa da un collegamento (/var è /private/var), e avvia.mjs parte
   // solo se il percorso con cui lo si lancia è quello del modulo
-  const cartella = fs.realpathSync(cartellaTemporanea(t, 'jarvis-kit-'));
+  const cartella = fs.realpathSync(cartellaTemporanea(t, 'assistente-kit-'));
   const kit = path.join(cartella, 'kit');
   for (const f of fileDelKitInstallato()) {
     fs.mkdirSync(path.dirname(path.join(kit, f)), { recursive: true });
@@ -233,9 +332,9 @@ test('il kit dell\'installato, da solo in una cartella, si accende: pagina e pan
   const casa = path.join(cartella, 'Assistente AI Prova');
   fs.mkdirSync(casa, { recursive: true });
   // la configurazione dell'installato, con una porta scelta dal sistema (mai quella dell'assistente installato)
-  fs.writeFileSync(path.join(casa, 'config.json'), JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 0 }, cartellaDati: path.join(casa, 'dati'), icona: path.join(casa, 'assistente.ico'), sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' } }));
+  fs.writeFileSync(path.join(casa, 'config.json'), JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 0 }, cartellaDati: path.join(casa, 'dati'), icona: path.join(casa, 'assistente.ico'), taskManager: { tipo: 'nessuno' } }));
   const { spawn } = await import('node:child_process');
-  const figlio = spawn(process.execPath, [path.join(kit, 'avvia.mjs'), '--installato'], { cwd: kit, env: { ...process.env, JARVIS_SBK_CASA: casa, JARVIS_SBK_CONFIG: path.join(casa, 'config.json'), TELEGRAM_MCP_AUTOSTART: 'false' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  const figlio = spawn(process.execPath, [path.join(kit, 'avvia.mjs'), '--installato'], { cwd: kit, env: { ...process.env, ASSISTENTE_CASA: casa, ASSISTENTE_CONFIG: path.join(casa, 'config.json'), TELEGRAM_MCP_AUTOSTART: 'false' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   const uscito = new Promise((risolvi) => figlio.once('exit', risolvi));
   t.after(() => figlio.kill());
   let testo = '';
@@ -256,7 +355,7 @@ test('il kit dell\'installato, da solo in una cartella, si accende: pagina e pan
   const pagina = await fetch(`${indirizzo}/`);
   assert.equal(pagina.status, 200);
   assert.match(await pagina.text(), /<meta name="jarvis-token" content="[0-9a-f]{64}">/);
-  assert.equal((await (await fetch(`${indirizzo}/api/ping`)).json()).jarvis, 'sbk');
+  assert.equal((await (await fetch(`${indirizzo}/api/ping`)).json()).jarvis, 'assistente');
   fs.writeFileSync(path.join(casa, 'dati', 'ferma.richiesta'), 'prova\n');
   assert.equal(await uscito, 0, 'si spegne con la richiesta, come da ferma.mjs');
 });

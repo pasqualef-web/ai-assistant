@@ -17,12 +17,12 @@ import { importaStato, importaTask, leggiTaskFonti, statoDelTask } from '../lib/
 import { creaGiro } from '../lib/giro.mjs';
 import { unisciTask } from '../lib/task.mjs';
 import { componiTutto } from '../pannello/server.mjs';
-import { nomiNostriIn, cartellaTemporanea, configDiProva, orologioFinto, sbkInMemoria } from './aiuti.mjs';
+import { nomiNostriIn, cartellaTemporanea, configDiProva, orologioFinto } from './aiuti.mjs';
 
 const NODE = process.execPath;
 const SEGRETO = 'valore-segretissimo-di-prova-1234567890';
 
-/** Dieci fonti come quelle di un PC di lavoro, con nomi e percorsi inventati. */
+/** Nove fonti come quelle di un PC di lavoro, con nomi e percorsi inventati. */
 function elencoDiProva(cartella) {
   return [
     { id: 'task', nome: 'Task manager', tipo: 'cervello', voce: 'task', come: 'Nella sessione del cervello: /mcp e accedi al task manager.' },
@@ -34,7 +34,6 @@ function elencoDiProva(cartella) {
     { id: 'db', nome: 'Database di produzione (sola lettura)', tipo: 'porta', porta: 15999, come: 'Apri il tunnel verso il database.' },
     { id: 'analisi', nome: 'PostHog', tipo: 'chiave', file: path.join(cartella, 'chiavi.env'), variabile: 'ANALISI_API_KEY', come: 'Metti la chiave personale nel file delle chiavi.' },
     { id: 'registrazioni', nome: 'Clarity', tipo: 'chiave', file: path.join(cartella, 'chiavi.env'), variabile: 'REGISTRAZIONI_API_TOKEN' },
-    { id: 'sbk', nome: 'SBK', tipo: 'sbk', come: 'Installa SBK e collega le sue sorgenti.' },
   ];
 }
 
@@ -42,7 +41,7 @@ test('l\'elenco delle fonti viene dalla configurazione: forma controllata, e sen
   const cartella = cartellaTemporanea(t);
   assert.deepEqual(normalizzaConfig({}, cartella).fonti.elenco, []);
   const config = normalizzaConfig({ fonti: { elenco: elencoDiProva(cartella) } }, cartella);
-  assert.equal(config.fonti.elenco.length, 10);
+  assert.equal(config.fonti.elenco.length, 9);
   const senzaGuida = { avvia: null, serve: null, passi: [], pagina: null };
   assert.deepEqual(config.fonti.elenco[0], { id: 'task', nome: 'Task manager', tipo: 'cervello', come: 'Nella sessione del cervello: /mcp e accedi al task manager.', voce: 'task', ...senzaGuida });
   assert.equal(config.fonti.elenco[2].come, null);
@@ -50,8 +49,8 @@ test('l\'elenco delle fonti viene dalla configurazione: forma controllata, e sen
   assert.equal(config.fonti.elenco[7].file, path.join(cartella, 'chiavi.env'));
 
   const sbagliate = [
-    [{ id: 'Con Spazi', nome: 'x', tipo: 'sbk' }, /fonti\.elenco\[0\]\.id/],
-    [{ id: 'x', nome: '', tipo: 'sbk' }, /fonti\.elenco\[0\]\.nome/],
+    [{ id: 'Con Spazi', nome: 'x', tipo: 'fisso', stato: 'da-collegare' }, /fonti\.elenco\[0\]\.id/],
+    [{ id: 'x', nome: '', tipo: 'fisso', stato: 'da-collegare' }, /fonti\.elenco\[0\]\.nome/],
     [{ id: 'x', nome: 'x', tipo: 'inventato' }, /fonti\.elenco\[0\]\.tipo/],
     [{ id: 'x', nome: 'x', tipo: 'comando', comando: [] }, /fonti\.elenco\[0\]\.comando/],
     [{ id: 'x', nome: 'x', tipo: 'comando', comando: 'gh auth status' }, /fonti\.elenco\[0\]\.comando/],
@@ -63,9 +62,9 @@ test('l\'elenco delle fonti viene dalla configurazione: forma controllata, e sen
   for (const [fonte, schema] of sbagliate) {
     assert.throws(() => normalizzaConfig({ fonti: { elenco: [fonte] } }, cartella), (e) => e instanceof ErroreJarvis && schema.test(e.message), JSON.stringify(fonte));
   }
-  assert.throws(() => normalizzaConfig({ fonti: { elenco: [{ id: 'x', nome: 'x', tipo: 'sbk' }, { id: 'x', nome: 'y', tipo: 'sbk' }] } }, cartella), /diverso dagli altri/);
+  assert.throws(() => normalizzaConfig({ fonti: { elenco: [{ id: 'x', nome: 'x', tipo: 'fisso', stato: 'da-collegare' }, { id: 'x', nome: 'y', tipo: 'fisso', stato: 'da-collegare' }] } }, cartella), /diverso dagli altri/);
   assert.throws(() => normalizzaConfig({ fonti: { elenco: 'no' } }, cartella), /fonti\.elenco/);
-  assert.throws(() => normalizzaConfig({ fonti: { elenco: Array.from({ length: 31 }, (_, i) => ({ id: `f${i}`, nome: 'x', tipo: 'sbk' })) } }, cartella), /al massimo 30/);
+  assert.throws(() => normalizzaConfig({ fonti: { elenco: Array.from({ length: 31 }, (_, i) => ({ id: `f${i}`, nome: 'x', tipo: 'fisso', stato: 'da-collegare' })) } }, cartella), /al massimo 30/);
 });
 
 test('le porte di un altro assistente e la nostra non si controllano, e le chiavi non si leggono dalle cartelle protette', (t) => {
@@ -80,11 +79,11 @@ test('le porte di un altro assistente e la nostra non si controllano, e le chiav
 test('i soldi restano fuori: pagamenti, banche e account pubblicitari non stanno fra le fonti', (t) => {
   const cartella = cartellaTemporanea(t);
   const vietate = [
-    { id: 'stripe', nome: 'Pagamenti', tipo: 'sbk' },
+    { id: 'stripe', nome: 'Pagamenti', tipo: 'fisso', stato: 'da-collegare' },
     { id: 'incassi', nome: 'Stripe', tipo: 'fisso', stato: 'collegata' },
-    { id: 'annunci', nome: 'Meta Ads', tipo: 'sbk' },
-    { id: 'annunci', nome: 'Account pubblicitari', tipo: 'sbk' },
-    { id: 'conto', nome: 'La banca', tipo: 'sbk' },
+    { id: 'annunci', nome: 'Meta Ads', tipo: 'fisso', stato: 'da-collegare' },
+    { id: 'annunci', nome: 'Account pubblicitari', tipo: 'fisso', stato: 'da-collegare' },
+    { id: 'conto', nome: 'La banca', tipo: 'fisso', stato: 'da-collegare' },
     { id: 'x', nome: 'Innocuo', tipo: 'comando', comando: ['stripe', 'status'] },
     { id: 'x', nome: 'Innocuo', tipo: 'comando', comando: ['curl', 'https://api.esempio.example/v1/payments'] },
     { id: 'x', nome: 'Innocuo', tipo: 'chiave', file: 'chiavi.env', variabile: 'STRIPE_SECRET_KEY' },
@@ -95,7 +94,7 @@ test('i soldi restano fuori: pagamenti, banche e account pubblicitari non stanno
     assert.throws(() => normalizzaConfig({ fonti: { elenco: [fonte] } }, cartella), (e) => e instanceof ErroreJarvis && /pagamenti, banche e account pubblicitari non stanno fra le fonti/.test(e.message), JSON.stringify(fonte));
   }
   // parole che contengono «ad» o «ads» per caso non c'entrano
-  const innocue = [{ id: 'log', nome: 'CloudWatch (log AWS)', tipo: 'comando', comando: ['aws', 'sts', 'get-caller-identity', '--profile', 'adriatico'] }, { id: 'caricamenti', nome: 'Uploads e downloads', tipo: 'sbk' }];
+  const innocue = [{ id: 'log', nome: 'CloudWatch (log AWS)', tipo: 'comando', comando: ['aws', 'sts', 'get-caller-identity', '--profile', 'adriatico'] }, { id: 'caricamenti', nome: 'Uploads e downloads', tipo: 'fisso', stato: 'da-collegare' }];
   assert.equal(normalizzaConfig({ fonti: { elenco: innocue } }, cartella).fonti.elenco.length, 2);
 });
 
@@ -163,7 +162,7 @@ test('lo stato di tutte le fonti: collegata, da collegare, errore, e quando è s
 
   // prima di ogni controllo: tutto in attesa, niente inventato
   let voci = leggiCollegamenti({ config, dati }).voci;
-  assert.deepEqual(voci.map((v) => v.stato), Array(10).fill('in-attesa'));
+  assert.deepEqual(voci.map((v) => v.stato), Array(9).fill('in-attesa'));
   assert.deepEqual(Object.keys(voci[0]), ['id', 'nome', 'stato', 'letta', 'dettaglio', 'come', 'tipo', 'serve', 'passi', 'avvia', 'pagina', 'verifica']);
 
   const lanciati = [];
@@ -177,7 +176,7 @@ test('lo stato di tutte le fonti: collegata, da collegare, errore, e quando è s
   assert.deepEqual(await controllaCollegamenti({ config, dati, adesso: orologio(), prove }), { controllate: 5 });
   // il cervello ha letto: task e calendario bene, la posta no, della chat non dice niente
   importaStato(dati, { fonti: [{ nome: 'Task', esito: 'ok' }, { nome: 'calendario', esito: 'ok' }, { nome: 'posta', esito: 'errore', dettaglio: 'il connettore ha risposto 401' }] }, orologio());
-  dati.salvaStato({ giro: { fine: orologio().toISOString(), esito: 'ok' }, sbk: { ok: true } });
+  dati.salvaStato({ giro: { fine: orologio().toISOString(), esito: 'ok' } });
 
   const tutto = leggiCollegamenti({ config, dati });
   const ora = orologio().toISOString();
@@ -185,13 +184,12 @@ test('lo stato di tutte le fonti: collegata, da collegare, errore, e quando è s
   assert.deepEqual(tutto.voci.map((v) => [v.id, v.stato, v.letta]), [
     ['task', 'collegata', ora], ['calendario', 'collegata', ora], ['posta', 'errore', null], ['chat', 'in-attesa', null],
     ['codice', 'collegata', ora], ['log', 'da-collegare', null], ['db', 'da-collegare', null],
-    ['analisi', 'collegata', ora], ['registrazioni', 'da-collegare', null], ['sbk', 'collegata', ora],
+    ['analisi', 'collegata', ora], ['registrazioni', 'da-collegare', null],
   ]);
   const per = Object.fromEntries(tutto.voci.map((v) => [v.id, v]));
   assert.equal(per.posta.dettaglio, 'il connettore ha risposto 401');
   assert.equal(per.log.come, 'In un terminale: aws sso login');
   assert.equal(per.registrazioni.dettaglio, 'Nel file delle chiavi manca «REGISTRAZIONI_API_TOKEN».');
-  assert.equal(per.sbk.dettaglio, 'È il sostituto di prova, non SBK vero.');
   assert.equal(JSON.stringify(tutto).includes(SEGRETO), false);
   assert.equal(fs.readFileSync(path.join(dati.cartella, 'collegamenti.json'), 'utf8').includes(SEGRETO), false, 'nemmeno nel file salvato');
 
@@ -209,11 +207,6 @@ test('lo stato di tutte le fonti: collegata, da collegare, errore, e quando è s
   await controllaCollegamenti({ config, dati, adesso: orologio(), prove });
   const dopo = Object.fromEntries(leggiCollegamenti({ config, dati }).voci.map((v) => [v.id, v]));
   assert.deepEqual([dopo.codice.stato, dopo.codice.letta, dopo.codice.dettaglio], ['errore', ora, 'Il controllo non ha risposto in 15 secondi.']);
-  // SBK che smette di rispondere, e SBK non collegato
-  dati.salvaStato({ giro: { fine: orologio().toISOString() }, sbk: { ok: false, errore: 'SBK non risponde: tempo scaduto.' } });
-  assert.deepEqual(leggiCollegamenti({ config, dati }).voci.at(-1).stato, 'errore');
-  const senza = normalizzaConfig({ modo: 'vero', sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'fonti' }, cartellaDati: 'dati', fonti: { elenco: elencoDiProva(cartella) } }, cartella);
-  assert.deepEqual([leggiCollegamenti({ config: senza, dati }).voci.at(-1).stato, leggiCollegamenti({ config: senza, dati }).voci.at(-1).dettaglio], ['da-collegare', 'SBK non è collegato a questo pannello.']);
   // un controllo che risponde una cosa strana conta come errore, non come collegata
   prove.porta = async () => ({ stato: 'tutto-bene', dettaglio: 42 });
   await controllaCollegamenti({ config, dati, adesso: orologio(), prove });
@@ -357,24 +350,24 @@ test('nel giro e nel pannello: il passo c\'è solo se la configurazione elenca d
   const orologio = orologioFinto();
   const senza = configDiProva(cartella);
   const datiSenza = apriDati(senza.cartellaDati, { orologio });
-  const giroSenza = await creaGiro({ config: senza, dati: datiSenza, sbk: sbkInMemoria(orologio), orologio }).gira();
+  const giroSenza = await creaGiro({ config: senza, dati: datiSenza, orologio }).gira();
   assert.equal(giroSenza.passi.some((p) => p.nome === 'fonti collegate'), false);
   assert.equal(componiTutto({ config: senza, dati: datiSenza, orologio }).collegamenti, null);
 
   const altra = cartellaTemporanea(t);
   const con = configDiProva(altra, {
-    fonti: { elenco: [{ id: 'codice', nome: 'GitHub', tipo: 'comando', comando: ['gh', 'auth', 'status'], come: 'gh auth login' }, { id: 'sbk', nome: 'SBK', tipo: 'sbk' }, { id: 'esempio', nome: 'Una fonte di esempio', tipo: 'fisso', stato: 'da-collegare', come: 'È solo un esempio.' }] },
+    fonti: { elenco: [{ id: 'codice', nome: 'GitHub', tipo: 'comando', comando: ['gh', 'auth', 'status'], come: 'gh auth login' }, { id: 'esempio', nome: 'Una fonte di esempio', tipo: 'fisso', stato: 'da-collegare', come: 'È solo un esempio.' }] },
   });
   const dati = apriDati(con.cartellaDati, { orologio });
   const visti = [];
-  const giro = creaGiro({ config: con, dati, sbk: sbkInMemoria(orologio), orologio, lettori: { collegamenti: { comando: async (comando) => (visti.push(comando.join(' ')), { stato: 'collegata', dettaglio: null }) } } });
+  const giro = creaGiro({ config: con, dati, orologio, lettori: { collegamenti: { comando: async (comando) => (visti.push(comando.join(' ')), { stato: 'collegata', dettaglio: null }) } } });
   const esito = await giro.gira();
   assert.deepEqual(esito.passi.find((p) => p.nome === 'fonti collegate')?.esito, 'ok');
   assert.deepEqual(visti, ['gh auth status']);
   const tutto = componiTutto({ config: con, dati, orologio });
-  assert.deepEqual(tutto.collegamenti.voci.map((v) => [v.id, v.stato, v.come]), [['codice', 'collegata', 'gh auth login'], ['sbk', 'collegata', null], ['esempio', 'da-collegare', 'È solo un esempio.']]);
+  assert.deepEqual(tutto.collegamenti.voci.map((v) => [v.id, v.stato, v.come]), [['codice', 'collegata', 'gh auth login'], ['esempio', 'da-collegare', 'È solo un esempio.']]);
   // un controllo che si rompe non ferma il giro: resta l'errore nel passo
-  const rotto = creaGiro({ config: con, dati: apriDati(path.join(altra, 'altri-dati'), { orologio }), sbk: sbkInMemoria(orologio), orologio, lettori: { collegamenti: { comando: async () => { throw new Error('boom'); } } } });
+  const rotto = creaGiro({ config: con, dati: apriDati(path.join(altra, 'altri-dati'), { orologio }), orologio, lettori: { collegamenti: { comando: async () => { throw new Error('boom'); } } } });
   const esitoRotto = await rotto.gira();
   assert.equal(esitoRotto.passi.find((p) => p.nome === 'fonti collegate').esito, 'errore');
   assert.equal(esitoRotto.passi.find((p) => p.nome === 'elenco dei task').esito, 'ok');
@@ -428,7 +421,7 @@ test('i task raggruppati: prima quelli che aspettano te, e un task tuo in scaden
     { codice: 'ES-7', titolo: 'Aspetta te per una revisione', stato: 'aspetta te', mossa: 'Ti hanno chiesto la revisione', scopo: 's', metodo: 'm', scadenza: null, persona: null },
     { codice: 'ES-8', titolo: 'Da fare, scade oggi', stato: 'da fare', scopo: 's', metodo: 'm', scadenza: '2026-03-12', persona: null },
   ];
-  const vero = normalizzaConfig({ modo: 'vero', sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'fonti' } }, cartella);
+  const vero = normalizzaConfig({ modo: 'vero', taskManager: { tipo: 'fonti' } }, cartella);
   const task = unisciTask({ manager, config: vero, adesso });
   assert.deepEqual(task.map((x) => [x.codice, x.stato, x.mossa ?? null]), [
     ['ES-7', 'aspetta te', 'Ti hanno chiesto la revisione'],

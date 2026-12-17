@@ -43,7 +43,7 @@ if (ambiente.FINTO_CLAUDE_REGISTRO) {
     argomenti: process.argv.slice(2),
     cartella: process.cwd(),
     // le variabili che contano per sapere con quale account e sotto quale programma nascerebbe la sessione
-    ambiente: Object.fromEntries(Object.entries(ambiente).filter(([nome]) => /^(CLAUDE|ANTHROPIC|ORCA|JARVIS|TELEGRAM)/i.test(nome))),
+    ambiente: Object.fromEntries(Object.entries(ambiente).filter(([nome]) => /^(CLAUDE|ANTHROPIC|ORCA|JARVIS|ASSISTENTE|TELEGRAM)/i.test(nome))),
   };
   fs.appendFileSync(ambiente.FINTO_CLAUDE_REGISTRO, `${JSON.stringify(riga)}\n`, 'utf8');
 }
@@ -88,7 +88,7 @@ if (ambiente.FINTO_CLAUDE_COPIONE && ambiente.FINTO_CLAUDE_FRENO !== '1') {
 // lancia a mano, con lo stesso ingresso). Serve dove gli ordini arrivano solo con il freno verificato (modalità vero).
 if (ambiente.FINTO_CLAUDE_FRENO === '1') {
   const prova = spawnSync(process.execPath, [path.join('ganci', 'freno.mjs')], {
-    input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: process.cwd(), tool_name: 'Bash', tool_input: { command: 'echo prova-del-freno-di-jarvis-sbk' } }),
+    input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: process.cwd(), tool_name: 'Bash', tool_input: { command: 'echo prova-del-freno-dell-assistente' } }),
     encoding: 'utf8',
   });
   if (JSON.parse(prova.stdout).hookSpecificOutput.permissionDecision !== 'deny') throw new Error('il gancio non ha negato la prova del freno');
@@ -112,7 +112,7 @@ if (ambiente.FINTO_CLAUDE_COPIONE === 'fonti') {
   // la prova del freno, come dice /avvio: Claude Code vero chiamerebbe il gancio prima di lanciare il comando;
   // qui il gancio si lancia a mano con lo stesso ingresso, e deve negare
   const prova = spawnSync(process.execPath, [path.join('ganci', 'freno.mjs')], {
-    input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: process.cwd(), tool_name: 'Bash', tool_input: { command: 'echo prova-del-freno-di-jarvis-sbk' } }),
+    input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: process.cwd(), tool_name: 'Bash', tool_input: { command: 'echo prova-del-freno-dell-assistente' } }),
     encoding: 'utf8',
   });
   if (JSON.parse(prova.stdout).hookSpecificOutput.permissionDecision !== 'deny') throw new Error('il gancio non ha negato la prova del freno');
@@ -198,12 +198,12 @@ if (ambiente.FINTO_CLAUDE_COPIONE === 'taskmanager') {
   }
 }
 
-// La parte del cervello che legge lo storico per SBK (procedura /storico): fa la prova del freno, aspetta l'ordine,
+// La parte del cervello che legge lo storico dei contatti (procedura /storico): fa la prova del freno, aspetta l'ordine,
 // «legge» calendario e posta (dati inventati, in questo file) e li passa con il comando vero `fonte storico`, a due
 // pezzi. Nei file mette apposta anche dei testi che NON devono arrivare da nessuna parte.
 if (ambiente.FINTO_CLAUDE_COPIONE === 'storico') {
   const prova = spawnSync(process.execPath, [path.join('ganci', 'freno.mjs')], {
-    input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: process.cwd(), tool_name: 'Bash', tool_input: { command: 'echo prova-del-freno-di-jarvis-sbk' } }),
+    input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: process.cwd(), tool_name: 'Bash', tool_input: { command: 'echo prova-del-freno-dell-assistente' } }),
     encoding: 'utf8',
   });
   if (JSON.parse(prova.stdout).hookSpecificOutput.permissionDecision !== 'deny') throw new Error('il gancio non ha negato la prova del freno');
@@ -233,7 +233,7 @@ if (ambiente.FINTO_CLAUDE_COPIONE === 'storico') {
     ],
     persone: [{ nome: 'Chiara Fontana', email: 'chiara.fontana@initech.example', azienda: 'Initech', ruolo: 'CEO' }],
   }));
-  jarvis('ordine', id, 'fatto', '--esito', 'Storico per SBK (cervello finto): 2 riunioni, 3 messaggi, 1 persona.');
+  jarvis('ordine', id, 'fatto', '--esito', 'Storico letto (cervello finto): 2 riunioni, 3 messaggi, 1 persona.');
 }
 
 // La parte del cervello che incontra un comando delicato: il gancio lo ferma e gli dà un numero, lui chiede il sì
@@ -270,7 +270,7 @@ if (ambiente.FINTO_CLAUDE_COPIONE === 'conferma') {
 if (ambiente.FINTO_CLAUDE_COPIONE === 'stile') {
   // prima la prova del freno, come dice /avvio: senza, i messaggi della persona non si leggono
   const prova = spawnSync(process.execPath, [path.join('ganci', 'freno.mjs')], {
-    input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: process.cwd(), tool_name: 'Bash', tool_input: { command: 'echo prova-del-freno-di-jarvis-sbk' } }),
+    input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: process.cwd(), tool_name: 'Bash', tool_input: { command: 'echo prova-del-freno-dell-assistente' } }),
     encoding: 'utf8',
   });
   if (JSON.parse(prova.stdout).hookSpecificOutput.permissionDecision !== 'deny') throw new Error('il gancio non ha negato la prova del freno');

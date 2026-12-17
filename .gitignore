@@ -1,8 +1,6 @@
 # Dipendenze e build
 node_modules/
 dist/
-.venv/
-__pycache__/
 
 # L'elenco delle parole che le prove cercano: chi lo tiene lo mette qui, e in una copia del repo pubblico non si committa
 prove/parole-vietate.txt
@@ -23,7 +21,6 @@ cervello/lavori/
 cervello/.claude/settings.local.json
 conferme/
 segreti/
-.sbk-data/
 *.log
 
 # Chiavi e accessi

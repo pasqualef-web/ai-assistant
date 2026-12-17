@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { normalizzaConfig, RADICE } from '../lib/config.mjs';
 import { configurazioneIniziale, controlli, installa, nomePulito } from '../lib/installa.mjs';
+import { NOME } from '../lib/nome.mjs';
 import { trovaProgramma } from '../lib/programmi.mjs';
 import { esegui } from '../jarvis.mjs';
 import { cartellaTemporanea } from './aiuti.mjs';
@@ -15,6 +16,7 @@ import { cartellaTemporanea } from './aiuti.mjs';
 const ESEMPIO = JSON.parse(fs.readFileSync(path.join(RADICE, 'config.vero.esempio.json'), 'utf8'));
 const tutti = () => '/finto/programma';
 const nessuno = () => null;
+const CONTROLLI = `Controlli per ${NOME} su questo computer (non installo niente: i comandi li lanci tu, se vuoi):\n`;
 
 test('il modulo non può eseguire niente: non importa child_process; cerca i programmi come il cervello', () => {
   const testo = fs.readFileSync(path.join(RADICE, 'lib', 'installa.mjs'), 'utf8');
@@ -27,27 +29,27 @@ test('cercare con la ricerca del cervello: su Windows solo gli .exe veri, e Clau
   const npm = path.join(cartella, 'npm');
   const finti = path.join(cartella, 'finti');
   fs.mkdirSync(path.join(npm, 'node_modules', '@anthropic-ai', 'claude-code', 'bin'), { recursive: true });
-  fs.mkdirSync(path.join(finti, 'docker'), { recursive: true });
+  fs.mkdirSync(path.join(finti, 'gh.exe'), { recursive: true });
   fs.writeFileSync(path.join(npm, 'claude.cmd'), '@echo non deve partire');
   fs.writeFileSync(path.join(npm, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'), '');
   fs.writeFileSync(path.join(finti, 'gh.cmd'), '@echo un cmd da solo non basta');
   const cerca = (nome) => trovaProgramma(nome, { ambiente: { PATH: `${finti};${npm}` }, piattaforma: 'win32' });
   const c = controlli({ versioneNode: 'v22.0.0', cerca, sistema: 'win32' });
-  assert.deepEqual(c.map((x) => [x.chiave, x.ok]), [['node', true], ['claude', true], ['gh', false], ['docker', false], ['uv', false]],
-    'un .cmd senza l\'eseguibile e una cartella che si chiama «docker» non contano');
+  assert.deepEqual(c.map((x) => [x.chiave, x.ok]), [['node', true], ['claude', true], ['gh', false]],
+    'un .cmd senza l\'eseguibile e una cartella che si chiama «gh.exe» non contano');
 });
 
-test('i controlli: Node 22 o più; Claude Code obbligatorio; gh, Docker e uv facoltativi; come installarli, per sistema', () => {
+test('i controlli: Node 22 o più; Claude Code obbligatorio; gh facoltativo; niente altro; come installarli, per sistema', () => {
   const ok = controlli({ versioneNode: 'v22.1.0', cerca: tutti, sistema: 'win32' });
   assert.deepEqual(ok.map((c) => [c.chiave, c.ok, c.obbligatorio, c.comeFare]), [
-    ['node', true, true, null], ['claude', true, true, null], ['gh', true, false, null], ['docker', true, false, null], ['uv', true, false, null],
+    ['node', true, true, null], ['claude', true, true, null], ['gh', true, false, null],
   ]);
   const comeFare = (sistema) => Object.fromEntries(controlli({ versioneNode: 'v20.0.0', cerca: nessuno, sistema }).map((c) => [c.chiave, c.comeFare]));
   assert.deepEqual(comeFare('win32'), {
     node: 'winget install OpenJS.NodeJS.LTS', claude: 'installa Claude Code dalla sua guida per il tuo sistema, poi fai il login con il tuo account',
-    gh: 'winget install GitHub.cli', docker: 'installa Docker Desktop dalla sua guida per il tuo sistema', uv: 'winget install astral-sh.uv',
+    gh: 'winget install GitHub.cli',
   });
-  assert.deepEqual([comeFare('darwin').node, comeFare('darwin').gh, comeFare('darwin').uv], ['brew install node', 'brew install gh', 'brew install uv']);
+  assert.deepEqual([comeFare('darwin').node, comeFare('darwin').gh], ['brew install node', 'brew install gh']);
   // su Linux niente comandi di Windows o di Mac: la guida
   assert.ok(Object.values(comeFare('linux')).every((x) => /dalla sua guida/.test(x) && !/winget|brew/.test(x)), JSON.stringify(comeFare('linux')));
   assert.equal(controlli({ versioneNode: 'boh', cerca: tutti })[0].ok, false);
@@ -59,7 +61,7 @@ test('il nome e la configurazione di partenza: l\'esempio della modalità vero c
     assert.throws(() => nomePulito(nome), /--nome "Nome Cognome"/, JSON.stringify(nome));
   }
   const c = configurazioneIniziale(ESEMPIO, { nome: 'Ada Nuova' });
-  assert.deepEqual([c.modo, c.persona, c.sbk.tipo], ['vero', 'Ada Nuova', 'nessuno']);
+  assert.deepEqual(c, { ...ESEMPIO, persona: 'Ada Nuova' });
   assert.equal(normalizzaConfig(c, RADICE).persona, 'Ada Nuova', 'si carica com\'è');
   assert.throws(() => configurazioneIniziale({ modo: 'esempio' }, { nome: 'Ada' }), /non è nella forma attesa/);
 });
@@ -74,7 +76,8 @@ test('installa: dice cosa c\'è e cosa manca; con --crea prepara config.vero.jso
   assert.deepEqual(fs.readdirSync(radice), ['config.vero.esempio.json']);
   assert.deepEqual([secco.creata, secco.manca], [false, ['Claude Code']]);
   const testo = secco.righe.join('\n');
-  assert.match(testo, /^Controlli per SBK Assistant su questo computer \(non installo niente: i comandi li lanci tu, se vuoi\):\n- ok · Node: 22\.0\.0 \(serve almeno la 22\)\n- MANCA · Claude Code: non trovato \(serve per il cervello: legge le fonti e prepara brief e bozze\)\. Per installarlo: installa Claude Code dalla sua guida/);
+  assert.ok(testo.startsWith(CONTROLLI), testo);
+  assert.match(testo, /\n- ok · Node: 22\.0\.0 \(serve almeno la 22\)\n- MANCA · Claude Code: non trovato \(serve per il cervello: legge le fonti e prepara brief e bozze\)\. Per installarlo: installa Claude Code dalla sua guida/);
   assert.match(testo, /config\.vero\.json non c'è\. Con «node jarvis\.mjs installa --nome "Nome Cognome" --crea» la preparo/);
   assert.match(testo, /- prima installa Claude Code;\n/);
   assert.match(testo, /Niente parte all'avvio del computer, se non lo chiedi tu\.$/);
@@ -102,11 +105,11 @@ test('il comando «installa»: dalla persona, non dal cervello; il nome si contr
   fs.copyFileSync(path.join(RADICE, 'config.vero.esempio.json'), path.join(radice, 'config.vero.esempio.json'));
   const config = normalizzaConfig({ cartellaDati: 'dati' }, radice);
   const comando = (argomenti, ambiente = {}) => esegui(argomenti, { config, ambiente });
-  await assert.rejects(() => comando(['installa'], { JARVIS_SBK_CONFIG: 'x' }), (e) => e.codice === 3 && /non il cervello/.test(e.message));
+  await assert.rejects(() => comando(['installa'], { ASSISTENTE_CONFIG: 'x' }), (e) => e.codice === 3 && /non il cervello/.test(e.message));
   await assert.rejects(() => comando(['installa', '--crea']), (e) => e.codice === 2 && /serve il nome/.test(e.message));
   await assert.rejects(() => comando(['installa', '--nome', '--crea']), (e) => e.codice === 2 && /--nome "Nome Cognome"/.test(e.message), '«--crea» non è un nome');
   await assert.rejects(() => comando(['installa', 'subito']), (e) => e.codice === 2 && /Non so cosa vuol dire «subito»/.test(e.message));
-  assert.match(await comando(['installa']), /^Controlli per SBK Assistant su questo computer/);
+  assert.ok((await comando(['installa'])).startsWith(CONTROLLI));
   assert.deepEqual(fs.readdirSync(radice), ['config.vero.esempio.json'], 'nemmeno la cartella dei dati');
   assert.match(await comando(['installa', '--nome', 'Ada Nuova', '--crea']), /config\.vero\.json preparata da config\.vero\.esempio\.json, a nome di «Ada Nuova»/);
   assert.equal(JSON.parse(fs.readFileSync(path.join(radice, 'config.vero.json'), 'utf8')).persona, 'Ada Nuova');

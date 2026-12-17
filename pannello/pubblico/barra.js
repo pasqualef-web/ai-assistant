@@ -15,7 +15,7 @@
 import { collegaVoce } from './voce.js';
 import { etichetta } from './barra-regole.js';
 import { t } from './lingua.js';
-import { appenaAcceso, coloreSicuro, modoDi, nomeAssistente, oraMessaggio, senzaSbk } from './viste.js';
+import { appenaAcceso, coloreSicuro, modoDi, nomeAssistente, oraMessaggio } from './viste.js';
 
 /** Ogni quanto si richiedono i dati mentre si aspetta una risposta. */
 export const OGNI_IN_ATTESA = 1200;
@@ -80,9 +80,7 @@ export function rigaCervello(dati, adesso = Date.now()) {
     return null;
   }
   const installato = Boolean(dati?.installato && typeof dati.installato === 'object');
-  const cosa = senzaSbk(dati)
-    ? 'Il cervello è spento: è lui che risponde, accendilo e ti rispondo qui.'
-    : 'Il cervello è spento: rispondo solo dalla memoria (chi è…, chi sa cosa su…). Per il resto accendilo.';
+  const cosa = 'Il cervello è spento: rispondo solo dalla memoria (chi è…, chi sa cosa su…). Per il resto accendilo.';
   const come = installato ? '' : ' Si accende dal terminale: «node avvia.mjs --cervello».';
   const problema = testo(c.problema?.testo);
   return { testo: cosa + come + (problema ? ` L'ultima volta: ${problema}` : ''), accendi: installato };
@@ -218,7 +216,7 @@ export function avviaBarra({ finestra = globalThis.window, documento = globalThi
     fumetto.className = chi === 'sistema' ? 'br-sistema' : 'fumetto';
     const p = documento.createElement('p');
     p.className = 'messaggio-testo';
-    // quello che ha scritto la persona, e le risposte di SBK con le loro fonti, restano come sono
+    // quello che ha scritto la persona, e le risposte con le loro fonti, restano come sono
     p.textContent = chi === 'tu' || m.fonti?.length ? testoDelMessaggio(m) : t(testoDelMessaggio(m));
     fumetto.appendChild(p);
     li.append(lettori, fumetto);

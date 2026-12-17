@@ -6,7 +6,7 @@
       "titolo": "Prepare the proposal for the Acme pilot",
       "stato": "in corso",
       "scopo": "Give Acme a clear proposal for the six-week pilot on two sites.",
-      "metodo": "I start from what SBK knows about the agreements made, write the proposal and have you review it before it goes out.",
+      "metodo": "I start from the agreements already made, write the proposal and have you review it before it goes out.",
       "scadenza": null,
       "persona": "Mario Rossi"
     },
@@ -15,7 +15,7 @@
       "titolo": "Answer the two open points in Globex's term sheet",
       "stato": "da fare",
       "scopo": "Close the renewal with Globex with nothing left open.",
-      "metodo": "I collect what was said about the two points from SBK, then prepare our position and a draft reply.",
+      "metodo": "I collect what was said about the two points, then prepare our position and a draft reply.",
       "scadenza": null,
       "persona": "Giulia Conti"
     },
@@ -27,6 +27,33 @@
       "metodo": "Outline, first draft, then a trial with someone who doesn't know the product.",
       "scadenza": null,
       "persona": null
+    },
+    {
+      "codice": "ES-19",
+      "titolo": "Send the pricing table to Marco Ferri",
+      "stato": "aspetta te",
+      "scopo": "Give Globex's legal team the updated numbers before signing.",
+      "metodo": "The table is ready: you check it and send it.",
+      "scadenza": null,
+      "persona": "Marco Ferri"
+    },
+    {
+      "codice": "ES-21",
+      "titolo": "Written security answers for Noah Fischer",
+      "stato": "in attesa",
+      "scopo": "Get the go-ahead from Initech's CTO before the first wave.",
+      "metodo": "The answers are written: I'm waiting for a check from whoever runs the servers.",
+      "scadenza": null,
+      "persona": "Noah Fischer"
+    },
+    {
+      "codice": "ES-9",
+      "titolo": "Recap of the webinar with Contoso",
+      "stato": "fatto",
+      "scopo": "Know what people asked during the webinar.",
+      "metodo": "I collected the questions and grouped them by topic.",
+      "scadenza": null,
+      "persona": "Sara Gallo"
     }
   ]
 }

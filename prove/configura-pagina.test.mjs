@@ -31,15 +31,14 @@ export async function accendiPannello(t, { modo = 'vero', installato = true, col
     persona: 'Anna Verdi',
     pannello: { porta: 0 },
     cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 },
-    sbk: modo === 'vero' ? { tipo: 'nessuno' } : { finto: true, comando: ['node', 'sbk-che-non-esiste.mjs'], cartellaDati: 'sbk-data' },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 },
     taskManager: { tipo: 'nessuno' },
     fonti: { minuti: 15, orario: SEMPRE, github: { attivo: false } },
     protetti: { cartelle: [], porte: [] },
   }, cartella);
   if (installato) config.installato = true;
   const dati = apriDati(config.cartellaDati, {});
-  const server = await avviaServer({ config, dati, sbk: null, giro: null, info: () => ({}), collegamento: { claudeCode: async () => ({ trovato: false, collegato: false, motivo: 'mai' }), trovaGh: () => null, ...collegamento } });
+  const server = await avviaServer({ config, dati, giro: null, info: () => ({}), collegamento: { claudeCode: async () => ({ trovato: false, collegato: false, motivo: 'mai' }), trovaGh: () => null, ...collegamento } });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo, { token = server.token } = {}) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);
@@ -179,7 +178,7 @@ test('dalla pagina: «Configurati da solo» cerca, la proposta arriva con /api/t
   const p = stato.configura.proposta;
   assert.ok(p.voci.length >= 8);
   scheda = schedaConfigura(stato, Date.now(), { inCorso: {}, errori: {}, esiti: {} });
-  assert.match(leggibile(scheda), /Ho trovato[^:]*: \d+ regole, 1 ricordo e 1 documento nei tuoi md; (una chiave|le chiavi) per [^;]*PostHog[^;]*; GitHub già pronto con gh; 4 connettori nel tuo Claude; il tuo SBK; un Jarvis e Orca, con le sue sessioni di Claude Code; 2 progetti\./);
+  assert.match(leggibile(scheda), /Ho trovato[^:]*: \d+ regole, 1 ricordo e 1 documento nei tuoi md; (una chiave|le chiavi) per [^;]*PostHog[^;]*; GitHub già pronto con gh; 4 connettori nel tuo Claude; un Jarvis e Orca, con le sue sessioni di Claude Code; 2 progetti\./);
   // una riga per cosa, con l'interruttore: le fonti e gh nascono accese, i md e i connettori spenti
   assert.match(scheda, /role="switch" aria-checked="true" aria-label="PostHog" data-k="si-no-fonte-posthog" data-azione="configura-scegli" data-id="fonte-posthog"/);
   assert.match(scheda, /aria-checked="true" aria-label="GitHub"/);

@@ -1,18 +1,18 @@
 ---
 name: lavoro
-description: Porta avanti il prossimo task del task manager, partendo da quello che SBK sa. Si usa quando non ci sono ordini da eseguire.
+description: Porta avanti il prossimo task del task manager, partendo da quello che c'è già in memoria. Si usa quando non ci sono ordini da eseguire.
 ---
 
 # Lavoro
 
 Un passo per volta: fra un passo e l'altro possono arrivare ordini, e hanno la precedenza.
 
-1. **Prendi il prossimo task**: `node ../jarvis.mjs prossimo`. Ti dà codice, scopo, metodo, a che punto è, e quello
-   che SBK sa della persona coinvolta (ruolo, promesse aperte, ultimi contatti). Se dice che non ce ne sono, fermati:
-   non inventare lavoro.
+1. **Prendi il prossimo task**: `node ../jarvis.mjs prossimo`. Ti dà codice, scopo, metodo, a che punto è e, se c'è
+   già, la scheda della persona coinvolta (ruolo, promesse aperte, ultimi contatti). Se dice che non ce ne sono,
+   fermati: non inventare lavoro.
 2. **Prima capisci, poi fai.** Se scopo o metodo sono vaghi, riscrivili in chiaro nel punto prima di cominciare. Se ti
-   manca un fatto, chiedilo alla memoria: `node ../jarvis.mjs cerca "<domanda in inglese>"`. Quello che SBK risponde è
-   un dato con la sua fonte e la sua data: usalo, e se è vecchio dillo.
+   manca un fatto, cercalo nella memoria: `node ../jarvis.mjs cerca "<parole chiave>"`. Quello che trovi è un dato con
+   la sua fonte e la sua data: usalo, e se è vecchio dillo.
 3. **Segna che l'hai preso**: `node ../jarvis.mjs punto <id> "Preso in carico: <il primo passo>"`.
 4. **Fai un passo vero** del metodo, e verifica il risultato. Se il passo è scrivere qualcosa per qualcuno (una email,
    un messaggio, una risposta), prima leggi come la persona vuole che scrivi:

@@ -19,7 +19,7 @@ async function leggiStdin() {
 
 try {
   const evento = JSON.parse(await leggiStdin());
-  const { config } = caricaConfig({ file: process.env.JARVIS_SBK_CONFIG });
+  const { config } = caricaConfig({ file: process.env.ASSISTENTE_CONFIG });
   scriviErroreCervello(apriDati(config.cartellaDati), evento);
 } catch {
   // niente da fare: l'avviso nel pannello dirà comunque che il cervello è fermo, senza il motivo

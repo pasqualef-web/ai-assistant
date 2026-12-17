@@ -12,7 +12,7 @@ export const PORTA = path.join(RADICE, 'mcp', 'porta.mjs');
 /** L'ambiente di questo processo senza i segni del cervello (la porta lancia da lì rifiuterebbe di partire). */
 export function ambienteSenzaCervello(extra = {}) {
   const e = {};
-  for (const [k, v] of Object.entries(process.env)) if (!/^JARVIS_SBK_(SESSIONE|CONFIG)$/i.test(k)) e[k] = v;
+  for (const [k, v] of Object.entries(process.env)) if (!/^ASSISTENTE_(SESSIONE|CONFIG)$/i.test(k)) e[k] = v;
   return { ...e, ...extra };
 }
 

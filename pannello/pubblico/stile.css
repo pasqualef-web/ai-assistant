@@ -287,7 +287,7 @@ body[data-vista="chat"] .contenuto > .posto-pagina {
   letter-spacing: -0.01em;
 }
 
-/* L'etichetta piccola sopra un gruppo («Chi c'è, secondo SBK», «Punti aperti»): scritta come si scrive, senza
+/* L'etichetta piccola sopra un gruppo («Promesse aperte», «Punti aperti»): scritta come si scrive, senza
    maiuscole che urlano, e grigia come le altre note. */
 .mini-titolo {
   display: block;
@@ -996,7 +996,7 @@ a.fonte-link[aria-current="true"] {
   vertical-align: middle;
 }
 
-/* «Provvisorio, senza SBK»: si deve leggere, ma non gridare. */
+/* «Provvisorio»: si deve leggere, ma non gridare. */
 .etichetta-provvisoria {
   background: transparent;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ambra) 30%, transparent);
@@ -1056,14 +1056,12 @@ a.fonte-link[aria-current="true"] {
   white-space: nowrap;
 }
 
-.pillola-freddo,
 .pillola-rossa {
   background: color-mix(in srgb, var(--rosso) 10%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rosso) 25%, transparent);
   color: var(--rosso);
 }
 
-.pillola-tiepido,
 .pillola-ambra {
   background: color-mix(in srgb, var(--ambra) 10%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ambra) 22%, transparent);
@@ -1122,7 +1120,7 @@ a.fonte-link[aria-current="true"] {
   margin-top: 10px;
 }
 
-.testo-sbk {
+.testo-voce {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -1153,44 +1151,6 @@ a.fonte-link[aria-current="true"] {
   border-radius: 50%;
   background: var(--testo-3);
 }
-
-.misura {
-  display: block;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--sup-3);
-}
-
-.misura-piena {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--accento);
-  transition: width 0.3s ease;
-}
-
-.w-0 { width: 0; }
-.w-5 { width: 5%; }
-.w-10 { width: 10%; }
-.w-15 { width: 15%; }
-.w-20 { width: 20%; }
-.w-25 { width: 25%; }
-.w-30 { width: 30%; }
-.w-35 { width: 35%; }
-.w-40 { width: 40%; }
-.w-45 { width: 45%; }
-.w-50 { width: 50%; }
-.w-55 { width: 55%; }
-.w-60 { width: 60%; }
-.w-65 { width: 65%; }
-.w-70 { width: 70%; }
-.w-75 { width: 75%; }
-.w-80 { width: 80%; }
-.w-85 { width: 85%; }
-.w-90 { width: 90%; }
-.w-95 { width: 95%; }
-.w-100 { width: 100%; }
 
 .puntini {
   display: inline-flex;
@@ -1470,50 +1430,6 @@ a.fonte-link[aria-current="true"] {
 
 .piega-brief > .piega-corpo {
   padding: 14px 0 0;
-}
-
-/* ───────────── i numeri in cima alla Rete ───────────── */
-
-.numeri {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 24px;
-}
-
-.numero {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  height: 100%;
-  min-height: 88px;
-  padding: 12px 15px 11px;
-  border: 1px solid var(--bordo);
-  border-radius: var(--raggio);
-  background: color-mix(in srgb, var(--sup-1) 92%, transparent);
-}
-
-.numero-cifra {
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-
-.numero-nome {
-  color: var(--testo-2);
-  font-size: 12.5px;
-  line-height: 1.4;
-}
-
-.numero-sotto {
-  color: var(--testo-3);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.numero-zero .numero-cifra {
-  color: var(--testo-3);
 }
 
 /* ───────────── la frase in cima a Oggi ───────────── */
@@ -2068,20 +1984,6 @@ a.fonte-link[aria-current="true"] {
 .q-nota-fissa {
   margin-top: 8px;
   font-size: 12px;
-}
-
-.q-numeri {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-bottom: 10px;
-  color: var(--testo-2);
-  font-size: 13px;
-}
-
-.q-numeri strong {
-  color: var(--testo);
-  font-size: 18px;
 }
 
 .q-dopo {
@@ -3139,7 +3041,7 @@ body:has(.benvenuto-striscia) .contenuto {
   margin-left: auto;
 }
 
-.punti .testo-sbk {
+.punti .testo-voce {
   color: var(--testo-2);
   font-size: 13.5px;
   line-height: 1.55;
@@ -3398,7 +3300,7 @@ a.pr-mini:hover {
   overflow-wrap: anywhere;
 }
 
-.voce-giorno .testo-sbk {
+.voce-giorno .testo-voce {
   color: var(--testo-2);
   font-size: 13.5px;
   line-height: 1.55;
@@ -3417,68 +3319,6 @@ a.pr-mini:hover {
 .da-fare-etichetta {
   color: var(--accento);
   font-weight: 600;
-}
-
-.raffredda {
-  display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(170px, 1.5fr) minmax(70px, auto);
-  align-items: center;
-  gap: 8px 18px;
-  padding: 10px 0;
-}
-
-.raffredda + .raffredda {
-  border-top: 1px solid var(--filo);
-}
-
-.raffredda-chi {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.4;
-}
-
-.raffredda-misura {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.raffredda-testo {
-  color: var(--testo-2);
-  font-size: 12.5px;
-  line-height: 1.3;
-}
-
-.raffredda .pillola {
-  justify-self: end;
-}
-
-.misura-ritmo {
-  position: relative;
-}
-
-.misura-ritmo::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 33.333%;
-  width: 2px;
-  background: var(--sup-1);
-}
-
-.livello-freddo .misura-piena {
-  background: var(--rosso);
-}
-
-.livello-tiepido .misura-piena {
-  background: var(--ambra);
-}
-
-.livello-stabile .misura-piena {
-  background: var(--verde);
 }
 
 /* ───────────── Da rispondere ───────────── */
@@ -3766,47 +3606,6 @@ a.pr-mini:hover {
   color: var(--testo-3);
 }
 
-.filtri {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
-}
-
-.filtro {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 6px 0 12px;
-  border: 0;
-  border-radius: 15px;
-  background: transparent;
-  box-shadow: inset 0 0 0 1px rgb(var(--inchiostro) / 0.12);
-  color: var(--testo-2);
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 0.15s, box-shadow 0.15s, color 0.15s;
-}
-
-.filtro:hover {
-  background: rgb(var(--inchiostro) / 0.05);
-  color: var(--testo);
-}
-
-.filtro[aria-pressed="true"] {
-  background: var(--accento-tenue);
-  box-shadow: inset 0 0 0 1px var(--accento-bordo);
-  color: var(--accento);
-}
-
-.filtro[aria-pressed="true"] .conta {
-  background: transparent;
-  color: var(--accento);
-}
-
 .gruppi {
   display: flex;
   flex-direction: column;
@@ -3992,20 +3791,9 @@ a.pr-mini:hover {
   white-space: nowrap;
 }
 
-.fonte-sbk {
-  background: var(--accento-tenue);
-  box-shadow: inset 0 0 0 1px var(--accento-bordo);
-  color: var(--accento);
-}
-
 .fonte-manager {
   background: transparent;
   color: var(--testo-2);
-}
-
-.quadrante-q1 {
-  color: var(--testo);
-  font-weight: 600;
 }
 
 /* Il nome della persona resta su una riga sola: se non ci sta va a capo intero, senza separatori davanti. */
@@ -4096,7 +3884,7 @@ a.pr-mini:hover {
 
 .persone {
   display: grid;
-  grid-template-columns: 230px minmax(0, 1fr);
+  grid-template-columns: 264px minmax(0, 1fr);
   align-items: start;
   gap: 20px;
 }
@@ -4199,7 +3987,7 @@ a.pr-mini:hover {
   white-space: nowrap;
 }
 
-/* Sotto il nome: azienda, cerchia e ultimo contatto, su una riga sola (per intero si legge nella scheda). */
+/* Sotto il nome: l'azienda o la email, su una riga sola (per intero si legge nella scheda). */
 .persona-riga-sotto {
   overflow: hidden;
   font-size: 12px;
@@ -4207,13 +3995,13 @@ a.pr-mini:hover {
   white-space: nowrap;
 }
 
-/* Cerchia e ultimo contatto: è la riga che conta, quindi va a capo invece di tagliarsi. */
+/* L'ultimo contatto e quante volte: è la riga che conta, quindi va a capo invece di tagliarsi. */
 .persona-riga-sotto.persona-riga-come {
   overflow: visible;
   white-space: normal;
 }
 
-/* In cima all'elenco: quante persone conosce SBK e da quando è aggiornata la sua memoria. */
+/* In cima all'elenco: quante persone conosce l'assistente e dove si vede la sua memoria. */
 .memoria-conto {
   display: flex;
   flex-direction: column;
@@ -4228,17 +4016,6 @@ a.pr-mini:hover {
   color: var(--testo);
   font-size: 15px;
   font-weight: 600;
-}
-
-.memoria-nota {
-  padding-top: 2px;
-}
-
-.punteggio {
-  flex: none;
-  color: var(--testo-2);
-  font-family: var(--mono);
-  font-size: 12px;
 }
 
 .persona-scheda {
@@ -4267,28 +4044,6 @@ a.pr-mini:hover {
   line-height: 1.3;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
-}
-
-.punteggio-grande {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  width: 160px;
-  margin-left: auto;
-}
-
-.punteggio-numero {
-  font-size: 36px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-
-.punteggio-grande .misura {
-  width: 100%;
-  margin-top: 8px;
 }
 
 .persona-ultimo {
@@ -4418,206 +4173,6 @@ a.pr-mini:hover {
   overflow-wrap: anywhere;
 }
 
-/* «Cosa sa SBK»: i fatti della sua conoscenza, i canali, gli impegni */
-.fatti-sbk {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 14px;
-  margin-top: 10px;
-}
-
-.fatto-sbk {
-  display: contents;
-}
-
-.fatto-sbk dt {
-  color: var(--testo-2);
-  font-size: 13px;
-}
-
-.fatto-sbk dd {
-  overflow-wrap: anywhere;
-}
-
-.canali-sbk {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.canale-sbk {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-  align-items: baseline;
-  gap: 10px;
-}
-
-.canale-sbk .etichetta {
-  justify-self: start;
-}
-
-.conoscenza-testa {
-  margin-bottom: 2px;
-}
-
-.canali-titolo,
-.impegni-sbk {
-  margin-top: 14px;
-}
-
-/* «Rete»: i gruppi, chi fa da ponte, i legami; nella scheda, chi può presentartela */
-.iniziali-piccole {
-  width: 24px;
-  height: 24px;
-  font-size: 10.5px;
-}
-
-.persona-rete {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-
-.persona-rete:hover .persona-rete-nome {
-  text-decoration: underline;
-}
-
-.persona-rete-nome {
-  overflow-wrap: anywhere;
-}
-
-.rete-gruppi {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 10px;
-}
-
-.rete-gruppo {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--raggio-medio);
-  background: rgb(var(--inchiostro) / 0.025);
-  box-shadow: inset 0 0 0 1px rgb(var(--inchiostro) / 0.08);
-}
-
-.rete-gruppo-testa {
-  font-weight: 600;
-}
-
-.rete-gruppo-persone {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-}
-
-.righe-rete,
-.strade {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.riga-rete {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-}
-
-.legame-segno {
-  color: var(--testo-3);
-}
-
-.nota-rete {
-  margin-bottom: 12px;
-}
-
-.strada {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-left: 14px;
-  border-left: 2px solid var(--bordo-forte);
-  overflow-wrap: anywhere;
-}
-
-.strada-prima {
-  border-left-color: var(--accento);
-}
-
-.strada-tu {
-  font-weight: 600;
-}
-
-.strada-catena {
-  line-height: 1.55;
-}
-
-/* «Cosa sa SBK di chi c'è» nella scheda di una riunione */
-.sbk-riunione {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 10px 0 12px;
-  padding: 10px 14px;
-  border-radius: var(--raggio-medio);
-  background: rgb(var(--inchiostro) / 0.025);
-  box-shadow: inset 0 0 0 1px rgb(var(--inchiostro) / 0.08);
-}
-
-.sbk-partecipanti {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.sbk-partecipante {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-}
-
-.sbk-fra {
-  overflow-wrap: anywhere;
-}
-
-/* «Il mattino secondo SBK» in «Il giorno», finché il riassunto non c'è */
-.mattino {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-
-.mattino-voci {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.mattino-voce {
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-/* «Avvisi di SBK» in Oggi: i gravi come le urgenze, gli altri in ambra */
-.avvisi-sbk .avviso-lieve {
-  padding: 12px 15px;
-  border: 1px solid color-mix(in srgb, var(--ambra) 30%, transparent);
-  border-radius: var(--raggio-medio);
-  background: color-mix(in srgb, var(--ambra) 6%, var(--sup-1));
-}
-
-.avviso-lieve .segno-urgente {
-  color: var(--ambra);
-}
-
 /* «Per cominciare» in Oggi: i passi del primo avvio che mancano */
 .passi-avvio {
   display: flex;
@@ -4655,18 +4210,6 @@ a.pr-mini:hover {
   font-size: 13.5px;
   line-height: 1.5;
   overflow-wrap: anywhere;
-}
-
-.avviso-testo {
-  margin-top: 3px;
-  color: var(--testo-2);
-  font-size: 13.5px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.strada-freccia {
-  color: var(--testo-3);
 }
 
 .settimane {
@@ -5605,10 +5148,6 @@ a.pr-mini:hover {
 }
 
 @container contenuto (max-width: 519.98px) {
-  .numeri {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .piega-nota {
     display: none;
   }
@@ -5630,15 +5169,6 @@ a.pr-mini:hover {
 
   .task-dettagli > div {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .raffredda {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .raffredda-misura {
-    grid-row: 2;
-    grid-column: 1 / -1;
   }
 
   .bozza-testa {
@@ -5693,15 +5223,6 @@ a.pr-mini:hover {
 
   .contatto-titolo {
     grid-column: 1 / -1;
-  }
-
-  .fatti-sbk {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
-  }
-
-  .fatto-sbk dd {
-    margin-bottom: 6px;
   }
 }
 
@@ -6310,7 +5831,7 @@ a.pr-mini:hover {
   font-weight: 600;
 }
 
-/* «Il tuo SBK, il tuo Jarvis, i tuoi md» (arrivi.js): la porta per il tuo Claude, la zona dove si lasciano i md, la
+/* «Un altro assistente e i tuoi md» (arrivi.js): la porta per il tuo Claude, la zona dove si lasciano i md, la
    cassetta degli arrivi con l'anteprima voce per voce, e i portati in «La tua memoria» */
 .diretta-arrivi + .diretta-arrivi-md,
 .diretta-arrivi-md + .diretta-cassetta {

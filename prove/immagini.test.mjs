@@ -28,7 +28,7 @@ import {
   MASSIMO_IMMAGINI, fraseNonImmagine, immaginiNelMessaggio, motivoDelNo, mb, tipoDaiByte,
 } from '../pannello/pubblico/immagini-regole.js';
 import { vistaChat } from '../pannello/pubblico/viste.js';
-import { cartellaTemporanea, configDiProva, orologioFinto, sbkInMemoria } from './aiuti.mjs';
+import { cartellaTemporanea, configDiProva, orologioFinto } from './aiuti.mjs';
 import { macFinto } from './finti/mac-finto.mjs';
 
 const RADICE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -50,10 +50,9 @@ async function accendi(t, extra = {}) {
   const cartella = cartellaTemporanea(t);
   const config = configDiProva(cartella, extra);
   const orologio = orologioFinto();
-  const sbk = sbkInMemoria(orologio);
   const dati = apriDati(config.cartellaDati, { orologio });
-  const giro = creaGiro({ config, dati, sbk, orologio });
-  const server = await avviaServer({ config, dati, sbk, giro, orologio, info: () => ({ prossimo: null, inCorso: false }) });
+  const giro = creaGiro({ config, dati, orologio });
+  const server = await avviaServer({ config, dati, giro, orologio, info: () => ({ prossimo: null, inCorso: false }) });
   t.after(() => server.chiudi());
   function chiedi(percorso, { metodo = 'GET', corpo, intestazioni = {}, senza = [] } = {}) {
     const base = { Host: `127.0.0.1:${server.porta}`, 'X-Jarvis-Token': server.token };
@@ -89,7 +88,7 @@ async function accendi(t, extra = {}) {
       return [];
     }
   };
-  return { config, dati, sbk, giro, server, orologio, chiedi, manda, nomiSalvati };
+  return { config, dati, giro, server, orologio, chiedi, manda, nomiSalvati };
 }
 
 // ───────────────────────────── le regole ─────────────────────────────
@@ -295,19 +294,17 @@ test('ordine: con le immagini va sempre al cervello; spento, l\'assistente dice 
   const cartella = cartellaTemporanea(t);
   const config = configDiProva(cartella);
   const orologio = orologioFinto();
-  const sbk = sbkInMemoria(orologio);
   const dati = apriDati(config.cartellaDati, { orologio });
-  const giro = creaGiro({ config, dati, sbk, orologio });
-  const esecutore = creaEsecutore({ config, dati, sbk, giro, orologio });
+  const giro = creaGiro({ config, dati, orologio });
+  const esecutore = creaEsecutore({ config, dati, giro, orologio });
   const [img] = salvaImmagini(config.cartellaDati, leggiImmaginiDallaPagina([{ dati: b64(PNG) }]));
 
-  // cervello spento: un «chi è» con un'immagine non va a SBK, si dice che le immagini le guarda il cervello
+  // cervello spento: un «chi è» con un'immagine non cerca la scheda, si dice che le immagini le guarda il cervello
   const spento = dati.creaOrdine({ tipo: 'testo', testo: 'chi è Mario Rossi?', immagini: [img] });
   await esecutore.esegui();
   const chiuso = dati.leggiOrdine(spento.id);
   assert.deepEqual([chiuso.stato, chiuso.per], ['fatto', undefined]);
   assert.equal(dati.chat().at(-1).testo, 'Le immagini le guarda il cervello, e adesso è spento: accendilo e rimandamele.');
-  assert.equal(sbk.chiamate.length, 0, 'SBK non è stato chiamato');
 
   // cervello acceso (modalità esempio): l'ordine è suo, anche di sole immagini
   dati.scriviCervello(process.pid);
@@ -351,7 +348,7 @@ test('cervello finto: `ordini` gli dà il percorso intero, il freno gli lascia a
 });
 
 async function accendiConDati(t, config, dati) {
-  const server = await avviaServer({ config, dati, sbk: null, giro: null, info: () => ({}) });
+  const server = await avviaServer({ config, dati, giro: null, info: () => ({}) });
   t.after(() => server.chiudi());
   const manda = (corpo) => new Promise((resolve, reject) => {
     const dato = JSON.stringify(corpo);
@@ -515,7 +512,7 @@ test('pulizia: le immagini più vecchie di 30 giorni si tolgono, le altre restan
   // dalla pagina, in modalità vero: «Dimentica tutto» toglie anche le immagini della chat
   const config = normalizzaConfig({
     modo: 'vero', persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'vero'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 }, sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' }, protetti: { cartelle: [], porte: [] },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 }, taskManager: { tipo: 'nessuno' }, protetti: { cartelle: [], porte: [] },
   }, cartella);
   const p = await accendiConDati(t, config, apriDati(config.cartellaDati));
   assert.equal((await p.manda({ testo: 'ecco', immagini: [{ dati: b64(PNG) }] })).codice, 200);

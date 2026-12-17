@@ -45,7 +45,7 @@ function configVera(t, extra = {}) {
   const cartella = cartellaTemporanea(t, 'jarvis-tunnel-');
   return normalizzaConfig({
     modo: 'vero', persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 }, sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 }, taskManager: { tipo: 'nessuno' },
     protetti: { cartelle: [], porte: [] }, installato: true, ...extra,
   }, cartella);
 }
@@ -287,7 +287,7 @@ test('il tunnel che non apre la porta in tempo si chiude e lo dice; quello che s
 async function pannello(t, config, collegamento = {}) {
   const orologio = orologioFinto(ADESSO);
   const dati = apriDati(config.cartellaDati, { orologio });
-  const server = await avviaServer({ config, dati, sbk: null, giro: null, orologio, info: () => ({}), collegamento });
+  const server = await avviaServer({ config, dati, giro: null, orologio, info: () => ({}), collegamento });
   let chiuso = false;
   const chiudi = async () => {
     if (chiuso) return;

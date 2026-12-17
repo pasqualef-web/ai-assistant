@@ -1,4 +1,4 @@
-// I clic, i file scelti e i file trascinati della scheda «Il tuo SBK, il tuo Jarvis, i tuoi md» (arrivi.js disegna e
+// I clic, i file scelti e i file trascinati della scheda «Un altro assistente e i tuoi md» (arrivi.js disegna e
 // basta). La pagina legge solo il TESTO dei file (File.text()), nei limiti detti in pagina, e lo manda a POST
 // /api/arrivi con la rete di app.js (`api`): nessun permesso sul disco, e il cervello non apre cartelle.
 // Le cartelle arrivano dal selettore (`webkitdirectory`: i file con il loro percorso dentro la cartella) o dal

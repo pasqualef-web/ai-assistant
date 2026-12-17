@@ -21,7 +21,7 @@
 //                      frase da dire a un'altra sessione di Claude Code, con questo comando dentro): risponde in una riga
 //
 // Configurazione e dati stanno in ~/Library/Application Support/Assistente AI (oppure nella cartella in
-// JARVIS_SBK_CASA, se c'è): l'app non ci scrive dentro e un'app nuova sopra la vecchia non li tocca. Il kit si copia da
+// ASSISTENTE_CASA, se c'è): l'app non ci scrive dentro e un'app nuova sopra la vecchia non li tocca. Il kit si copia da
 // dentro l'app in <cartella dell'assistente>/programma/kit alla prima accensione di ogni versione: il cervello lavora
 // in cervello/lavori, e il pacchetto firmato dell'app non si deve mai cambiare. Con il simbolo PROVA
 // (mac/costruisci.sh --prova) cartella, porta e nome sono quelli di prova: una prova vera non tocca mai un assistente
@@ -54,7 +54,7 @@ func unisci(_ base: String, _ pezzi: String...) -> String {
 
 /** La cartella dell'assistente: configurazione, dati, icona, la copia del kit. */
 func cartellaAssistente() -> String {
-  if let scelta = ProcessInfo.processInfo.environment["JARVIS_SBK_CASA"], scelta.hasPrefix("/") { return scelta }
+  if let scelta = ProcessInfo.processInfo.environment["ASSISTENTE_CASA"], scelta.hasPrefix("/") { return scelta }
   let supporto = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.path
     ?? unisci(NSHomeDirectory(), "Library", "Application Support")
   return unisci(supporto, NOME_CARTELLA)
@@ -228,8 +228,8 @@ func ripulisciAmbienteDellApp() {
 func lanciaNode(_ argomenti: [String], casa: String, kit: String) -> pid_t? {
   var ambiente = ambienteSenzaInstallatore(ProcessInfo.processInfo.environment)
   ambiente["PATH"] = percorsoProgrammi(ambiente["PATH"])
-  ambiente["JARVIS_SBK_CASA"] = casa
-  ambiente["JARVIS_SBK_CONFIG"] = unisci(casa, "config.json")
+  ambiente["ASSISTENTE_CASA"] = casa
+  ambiente["ASSISTENTE_CONFIG"] = unisci(casa, "config.json")
   let righe = ambiente.map { "\($0.key)=\($0.value)" }
   let tutti = [NODE] + argomenti
 
@@ -265,7 +265,7 @@ func lanciaNode(_ argomenti: [String], casa: String, kit: String) -> pid_t? {
 func usaQuestoClaude(_ casa: String) -> Int32 {
   var ambiente = ambienteSenzaInstallatore(ProcessInfo.processInfo.environment)
   ambiente["PATH"] = percorsoProgrammi(ambiente["PATH"])
-  ambiente["JARVIS_SBK_CASA"] = casa
+  ambiente["ASSISTENTE_CASA"] = casa
   let p = Process()
   p.executableURL = URL(fileURLWithPath: NODE)
   p.arguments = [unisci(KIT_NELL_APP, "usa-questo-claude.mjs")]
@@ -303,10 +303,14 @@ func aspetta(_ volte: Int, ogni: Double, finché ancora: () -> Bool) {
   }
 }
 
-/** Spegne il pannello con `ferma.mjs` (che fa lo stesso controllo della sfida) e aspetta che sulla porta non ci sia più. */
-func spegniPannello(_ casa: String, kit: String) {
+/**
+ * Spegne il pannello con `ferma.mjs` (che fa lo stesso controllo della sfida) e aspetta che sulla porta non ci sia più.
+ * Sempre quello dentro l'app, mai la copia in `programma/kit`: dopo un aggiornamento la copia è ancora della versione di
+ * prima, e può aspettarsi variabili d'ambiente con altri nomi.
+ */
+func spegniPannello(_ casa: String) {
   guard fm.fileExists(atPath: unisci(casa, "config.json")) else { return }
-  if let pid = lanciaNode([unisci(kit, "ferma.mjs")], casa: casa, kit: kit) {
+  if let pid = lanciaNode([unisci(KIT_NELL_APP, "ferma.mjs")], casa: casa, kit: KIT_NELL_APP) {
     aspetta(200, ogni: 0.1) { !finito(pid) }
   }
   aspetta(40, ogni: 0.25) { chiRisponde(porta(casa), casa) == .assistente }
@@ -328,9 +332,7 @@ func preparaKit(_ casa: String) -> String? {
   if leggi(fileTimbro)?.trimmingCharacters(in: .whitespacesAndNewlines) == mio, fm.fileExists(atPath: unisci(kit, "avvia.mjs")) {
     return kit
   }
-  if fm.fileExists(atPath: unisci(kit, "ferma.mjs")), chiRisponde(porta(casa), casa) == .assistente {
-    spegniPannello(casa, kit: kit)
-  }
+  if fm.fileExists(atPath: unisci(kit, "ferma.mjs")), chiRisponde(porta(casa), casa) == .assistente { spegniPannello(casa) }
   do {
     try fm.createDirectory(atPath: programma, withIntermediateDirectories: true)
     let nuovo = unisci(programma, "kit.nuovo")
@@ -355,8 +357,7 @@ func configurazioneDiProva(_ casa: String) {
   if fm.fileExists(atPath: file) { return }
   let grezzo: [String: Any] = [
     "modo": "vero", "installato": true, "pannello": ["porta": PORTA_DI_BASE], "cartellaDati": unisci(casa, "dati"),
-    "icona": unisci(casa, "assistente.ico"), "sbk": ["incluso": true, "cartellaDati": unisci(casa, "sbk")],
-    "taskManager": ["tipo": "nessuno"],
+    "icona": unisci(casa, "assistente.ico"), "taskManager": ["tipo": "nessuno"],
   ]
   if let dati = try? JSONSerialization.data(withJSONObject: grezzo, options: [.prettyPrinted, .sortedKeys]) {
     try? dati.write(to: URL(fileURLWithPath: file))
@@ -1115,10 +1116,9 @@ let argomenti = Array(CommandLine.arguments.dropFirst())
 let casa = cartellaAssistente()
 
 if argomenti.contains("--ferma") {
-  // prima la finestra, poi il pannello (con il kit copiato; se non c'è, quello dentro l'app)
+  // prima la finestra, poi il pannello
   chiudiFinestra(casa)
-  let copia = unisci(casa, "programma", "kit")
-  spegniPannello(casa, kit: fm.fileExists(atPath: unisci(copia, "ferma.mjs")) ? copia : KIT_NELL_APP)
+  spegniPannello(casa)
   exit(0)
 }
 

@@ -35,7 +35,7 @@ function installato(t, permessi = null) {
   const dati = path.join(casa, 'dati');
   fs.mkdirSync(dati, { recursive: true });
   const file = path.join(casa, 'config.json');
-  fs.writeFileSync(file, JSON.stringify({ modo: 'vero', installato: true, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: dati, sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' } }));
+  fs.writeFileSync(file, JSON.stringify({ modo: 'vero', installato: true, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: dati, taskManager: { tipo: 'nessuno' } }));
   segnaVerifica(dati, 'slack', { esito: 'ok', messaggio: 'ok', nome: 'claude.ai Slack', server: 'claude_ai_Slack' });
   segnaVerifica(dati, 'posta', { esito: 'ok', messaggio: 'ok', nome: 'claude.ai Gmail', server: 'claude_ai_Gmail' });
   if (permessi) fs.writeFileSync(path.join(dati, FILE_PERMESSI), JSON.stringify(permessi));
@@ -52,7 +52,7 @@ function installato(t, permessi = null) {
 function gancio(file, evento, { grezzo = false, ambiente = {} } = {}) {
   const esito = spawnSync(process.execPath, [GANCIO], {
     input: grezzo ? evento : JSON.stringify(evento),
-    env: { ...process.env, JARVIS_SBK_CONFIG: file, ...ambiente },
+    env: { ...process.env, ASSISTENTE_CONFIG: file, ...ambiente },
     encoding: 'utf8',
     timeout: 20000,
   });
@@ -186,7 +186,7 @@ test('anche dal codice sorgente si comincia con i freni accesi: dati di esempio 
   const cartella = cartellaTemporanea(t);
   for (const [nome, grezzo] of [
     ['esempio', { cartellaDati: path.join(cartella, 'dati') }],
-    ['vero', { modo: 'vero', cartellaDati: path.join(cartella, 'dati-vero'), sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' } }],
+    ['vero', { modo: 'vero', cartellaDati: path.join(cartella, 'dati-vero'), taskManager: { tipo: 'nessuno' } }],
   ]) {
     const file = path.join(cartella, `config-${nome}.json`);
     fs.writeFileSync(file, JSON.stringify({ pannello: { porta: 0 }, ...grezzo }));
@@ -316,10 +316,10 @@ test('un errore del gancio con i freni spenti non ferma il cervello; con i freni
   const rotta = path.join(cartellaTemporanea(t), 'config.json');
   fs.writeFileSync(rotta, '{rotta');
   const evento = { tool_name: 'Bash', tool_input: { command: 'ls' }, cwd: CERVELLO };
-  assert.equal(gancio(rotta, evento, { ambiente: { JARVIS_SBK_FRENI: 'spenti' } }).decisione, 'allow');
-  const r3 = gancio(rotta, evento, { ambiente: { JARVIS_SBK_FRENI: 'accesi' } });
+  assert.equal(gancio(rotta, evento, { ambiente: { ASSISTENTE_FRENI: 'spenti' } }).decisione, 'allow');
+  const r3 = gancio(rotta, evento, { ambiente: { ASSISTENTE_FRENI: 'accesi' } });
   assert.equal(r3.codice, 2);
-  assert.equal(gancio(rotta, evento, { ambiente: { JARVIS_SBK_FRENI: '' } }).codice, 2, 'nel dubbio si ferma');
+  assert.equal(gancio(rotta, evento, { ambiente: { ASSISTENTE_FRENI: '' } }).codice, 2, 'nel dubbio si ferma');
 });
 
 test('i freni arrivano con la 0.6.1, le scritte giuste con la 0.6.2: la versione è almeno quella', () => {
@@ -342,7 +342,7 @@ test('0.6.2: con i freni spenti la targhetta sotto «dati veri» e le frasi fiss
   assert.doesNotMatch(barra({ ...con(false), modo: 'esempio' }), /freni spenti/, 'con i dati di esempio la targhetta è un\'altra');
 
   // le frasi fisse che con i freni spenti sarebbero false
-  const base = { modo: 'vero', sbk: { tipo: 'nessuno' }, installato: { spegniDopoOre: 3 }, aspetto: { benvenuto: { fatto: true } } };
+  const base = { modo: 'vero', installato: { spegniDopoOre: 3 }, aspetto: { benvenuto: { fatto: true } } };
   const pagine = (acceso) => {
     const d = con(acceso);
     return {

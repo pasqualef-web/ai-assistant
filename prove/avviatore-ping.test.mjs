@@ -16,6 +16,7 @@ import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { RADICE, normalizzaConfig } from '../lib/config.mjs';
 import { apriDati } from '../lib/dati.mjs';
+import { NOME } from '../lib/nome.mjs';
 import { avviaServer } from '../pannello/server.mjs';
 import { cartellaTemporanea } from './aiuti.mjs';
 import { compilaAvviatore, siCompila } from './finti/avviatore.mjs';
@@ -26,10 +27,10 @@ async function pannello(t) {
   const cartella = cartellaTemporanea(t, 'jarvis-ping-');
   const config = normalizzaConfig({
     modo: 'vero', installato: true, pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'dati'),
-    sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' },
+    taskManager: { tipo: 'nessuno' },
   }, cartella);
   const dati = apriDati(config.cartellaDati);
-  const server = await avviaServer({ config, dati, sbk: null, giro: null, info: () => ({}) });
+  const server = await avviaServer({ config, dati, giro: null, info: () => ({}) });
   let chiuso = false;
   const chiudi = async () => {
     if (chiuso) return;
@@ -62,21 +63,21 @@ async function finto(t, corpo) {
 test('il ping: senza pid; con una sfida, la prova fatta con il segreto della cartella; una sfida storta non ha prova', async (t) => {
   const { server } = await pannello(t);
   const senza = await leggi(server.porta, '/api/ping');
-  assert.deepEqual(senza, { codice: 200, json: { jarvis: 'sbk' } }, 'il pid non si dice a chi chiede');
+  assert.deepEqual(senza, { codice: 200, json: { jarvis: 'assistente' } }, 'il pid non si dice a chi chiede');
   const sfida = crypto.randomBytes(24).toString('hex');
   const con = await leggi(server.porta, `/api/ping?sfida=${sfida}`);
-  assert.deepEqual(con.json, { jarvis: 'sbk', prova: prova(server.token, sfida) });
+  assert.deepEqual(con.json, { jarvis: 'assistente', prova: prova(server.token, sfida) });
   assert.ok(!JSON.stringify(con.json).includes(server.token), 'il segreto non esce');
   for (const storta of ['corta', 'x'.repeat(48), 'a'.repeat(300), `${sfida}&sfida=altro`]) {
-    assert.deepEqual((await leggi(server.porta, `/api/ping?sfida=${encodeURIComponent(storta)}`)).json, { jarvis: 'sbk' }, storta);
+    assert.deepEqual((await leggi(server.porta, `/api/ping?sfida=${encodeURIComponent(storta)}`)).json, { jarvis: 'assistente' }, storta);
   }
 });
 
 function ferma(config) {
   const file = path.join(path.dirname(config.cartellaDati), 'config-ferma.json');
-  fs.writeFileSync(file, JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: config.porta }, cartellaDati: config.cartellaDati, sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' } }));
+  fs.writeFileSync(file, JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: config.porta }, cartellaDati: config.cartellaDati, taskManager: { tipo: 'nessuno' } }));
   return new Promise((risolvi) => {
-    execFile(process.execPath, [path.join(RADICE, 'ferma.mjs')], { env: { ...process.env, JARVIS_SBK_CONFIG: file, TELEGRAM_MCP_AUTOSTART: 'false' }, timeout: 40000, windowsHide: true }, (errore, stdout) => {
+    execFile(process.execPath, [path.join(RADICE, 'ferma.mjs')], { env: { ...process.env, ASSISTENTE_CONFIG: file, TELEGRAM_MCP_AUTOSTART: 'false' }, timeout: 40000, windowsHide: true }, (errore, stdout) => {
       risolvi({ codice: errore ? errore.code : 0, testo: String(stdout) });
     });
   });
@@ -92,10 +93,10 @@ test('ferma.mjs spegne il pannello che risponde alla sfida, e un programma che s
   t.after(() => clearInterval(guarda));
   const esito = await ferma({ ...config, porta: server.porta });
   assert.equal(esito.codice, 0, esito.testo);
-  assert.match(esito.testo, /SBK Assistant spento\./);
+  assert.ok(esito.testo.includes(`${NOME} spento.`), esito.testo);
 
-  // un altro programma sulla stessa porta che dice «sono sbk», con una prova sbagliata o senza: non lo tocca
-  for (const corpo of [{ jarvis: 'sbk', prova: 'f'.repeat(64) }, (u) => ({ jarvis: 'sbk', prova: prova('0'.repeat(64), u.searchParams.get('sfida')) }), { jarvis: 'sbk' }]) {
+  // un altro programma sulla stessa porta che dice «sono l'assistente», con una prova sbagliata o senza: non lo tocca
+  for (const corpo of [{ jarvis: 'assistente', prova: 'f'.repeat(64) }, (u) => ({ jarvis: 'assistente', prova: prova('0'.repeat(64), u.searchParams.get('sfida')) }), { jarvis: 'assistente' }]) {
     fs.rmSync(richiesta, { force: true });
     const porta = await finto(t, corpo);
     const altro = await ferma({ ...config, porta });
@@ -113,7 +114,7 @@ test('l\'avviatore: apre solo se sulla porta risponde il pannello della sua cart
   const casa = path.dirname(config.cartellaDati);
   const scrivi = (porta) => fs.writeFileSync(path.join(casa, 'config.json'), JSON.stringify({ pannello: { porta } }));
   const lancia = () => new Promise((risolvi) => {
-    const p = spawn(exe, ['/senza-browser'], { env: { ...process.env, JARVIS_SBK_CASA: casa }, windowsHide: true, stdio: 'ignore' });
+    const p = spawn(exe, ['/senza-browser'], { env: { ...process.env, ASSISTENTE_CASA: casa }, windowsHide: true, stdio: 'ignore' });
     const tempo = setTimeout(() => p.kill(), 60000);
     p.once('exit', (codice) => {
       clearTimeout(tempo);
@@ -122,7 +123,7 @@ test('l\'avviatore: apre solo se sulla porta risponde il pannello della sua cart
   });
   scrivi(server.porta);
   assert.equal(await lancia(), 0, 'il pannello vero: è lui');
-  for (const corpo of [{ jarvis: 'sbk' }, { jarvis: 'sbk', pid: 1 }, (u) => ({ jarvis: 'sbk', prova: prova('0'.repeat(64), u.searchParams.get('sfida')) })]) {
+  for (const corpo of [{ jarvis: 'assistente' }, { jarvis: 'assistente', pid: 1 }, (u) => ({ jarvis: 'assistente', prova: prova('0'.repeat(64), u.searchParams.get('sfida')) })]) {
     scrivi(await finto(t, corpo));
     assert.equal(await lancia(), 1, 'un programma che si finge il pannello: non apre niente');
   }
@@ -160,7 +161,7 @@ test('l\'avviatore con un programma muto sulla porta: non resta appeso, non apre
   fs.writeFileSync(path.join(casa, 'config.json'), JSON.stringify({ pannello: { porta: muto.address().port } }));
   const inizio = Date.now();
   const codice = await new Promise((risolvi) => {
-    const p = spawn(exe, ['/senza-browser'], { env: { ...process.env, JARVIS_SBK_CASA: casa }, windowsHide: true, stdio: 'ignore' });
+    const p = spawn(exe, ['/senza-browser'], { env: { ...process.env, ASSISTENTE_CASA: casa }, windowsHide: true, stdio: 'ignore' });
     const tempo = setTimeout(() => p.kill(), 90000);
     p.once('exit', (c) => {
       clearTimeout(tempo);

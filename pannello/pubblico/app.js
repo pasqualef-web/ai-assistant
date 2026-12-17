@@ -1,4 +1,4 @@
-// La pagina del pannello di SBK Assistant: legge il token, chiede i dati, disegna, manda le azioni.
+// La pagina del pannello dell'assistente: legge il token, chiede i dati, disegna, manda le azioni.
 //
 // L'HTML lo fanno le funzioni pure di viste.js (già protetto con esc). Qui lo si mette nel DOM
 // «allineando» i nodi vecchi a quelli nuovi invece di buttarli: così lo scorrimento non salta, il
@@ -8,7 +8,6 @@ import * as V from './viste.js';
 import * as A from './aspetto.js';
 // Slack «con Claude»: i clic delle due strade stanno in un file suo
 import { azioneConnettore } from './connettori-azioni.js';
-import { azioneSbk } from './sbk.js';
 import { azioneArrivi, collegaTrascinamento, sceltaArrivi } from './arrivi-azioni.js';
 // «Configurati da solo» (configura.js): i clic stanno in un file suo
 import { avanzamentoDi, azioneConfigura } from './configura.js';
@@ -207,7 +206,7 @@ function accogli(dati) {
   if (dati.cervello?.acceso === true || dati.cervello?.problema) lasciaAccendo();
   riordinaUi();
   applicaAspetto(dati);
-  // La modalità sul <body> (per la riga colorata in cima) e la riga d'aiuto della chat, che cambia senza SBK.
+  // La modalità sul <body> (per la riga colorata in cima) e la riga d'aiuto della chat, che cambia con lei.
   document.body.dataset.modo = V.modoDi(dati);
   if (nodi.chatAiuto) {
     const aiuto = t(V.aiutoChat(dati));
@@ -1059,12 +1058,11 @@ function cambiaVista(primaVolta = false) {
     }
   } else if (vista === 'task' && parametro) {
     stato.ui.aperti.add(parametro);
-    stato.ui.filtro = 'tutti';
     stato.bersaglio = V.idDom('task', parametro);
   } else if (vista === 'rispondere' && parametro) {
     stato.bersaglio = V.idDom('bozza', parametro);
   } else if (vista === 'oggi' && parametro) {
-    // una riunione, oppure una delle ancore a cui porta la frase in cima (urgenze, domande, avvisi…)
+    // una riunione, oppure una delle ancore a cui porta la frase in cima (urgenze, domande…)
     stato.bersaglio = V.bersaglioOggi(parametro);
   }
   // un riquadro della home aperto per intero (#dettaglio/<riquadro>); uscendo dalla home si esce dalla modifica
@@ -1108,7 +1106,7 @@ async function apriScheda(nome, modo = '') {
       ? { stato: 'ok', nome, persona: risposta.persona, collegati: risposta.collegati || null }
       : { stato: 'errore', nome, errore: 'La risposta del pannello non contiene la scheda.' };
   } catch (e) {
-    const tipo = e.codice === 404 ? 'non-trovata' : e.codice === 503 ? 'sbk' : 'errore';
+    const tipo = e.codice === 404 ? 'non-trovata' : 'errore';
     // Per una scheda che non c'è arriva alla vista solo la frase scritta dal server (in modalità «vero»
     // dice come chiederla), mai quella generica del pannello.
     scheda = { stato: tipo, nome, errore: tipo === 'non-trovata' && !e.delServer ? '' : e.message };
@@ -1803,7 +1801,7 @@ function alClic(evento) {
     azioneTaskManager(azione.slice('task-manager-'.length));
     return;
   }
-  // «Il tuo SBK, il tuo Jarvis, i tuoi md» in Collega e i portati in «La tua memoria» (arrivi.js)
+  // «Un altro assistente e i tuoi md» in Collega e i portati in «La tua memoria» (arrivi.js)
   if (azione.startsWith('arrivi-')) {
     azioneArrivi(azione, bersaglio, { stato, api, esegui, disegna });
     return;
@@ -1816,11 +1814,6 @@ function alClic(evento) {
   // «La barra rapida» in Personalizza (barra-impostazioni.js)
   if (azione.startsWith('barra-')) {
     azioneBarra(azione, bersaglio, { stato, api, esegui, disegna });
-    return;
-  }
-  // «Memoria SBK» in Collega e nel benvenuto (sbk.js)
-  if (azione.startsWith('sbk-')) {
-    azioneSbk(azione, bersaglio, { stato, api, esegui, disegna });
     return;
   }
   switch (azione) {
@@ -1877,10 +1870,6 @@ function alClic(evento) {
     case 'task-apri':
       if (stato.ui.aperti.has(id)) stato.ui.aperti.delete(id);
       else stato.ui.aperti.add(id);
-      disegna();
-      break;
-    case 'task-filtro':
-      stato.ui.filtro = bersaglio.dataset.filtro || 'tutti';
       disegna();
       break;
     case 'task-fatto':

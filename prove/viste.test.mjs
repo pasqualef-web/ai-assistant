@@ -13,7 +13,7 @@ process.env.TZ = 'Europe/Rome';
 const percorso = (relativo) => fileURLToPath(new URL(relativo, import.meta.url));
 const leggi = (relativo) => readFileSync(percorso(relativo), 'utf8');
 const tutto = () => JSON.parse(leggi('./finti/tutto.json'));
-// Lo stato in modalità «vero»: dati dalle fonti della persona (qui tutti inventati), senza SBK.
+// Lo stato in modalità «vero»: dati dalle fonti della persona (qui tutti inventati).
 const vero = () => JSON.parse(leggi('./finti/tutto-vero.json'));
 
 const ADESSO = '2026-03-12T09:18:00.000Z';
@@ -100,16 +100,17 @@ const PERSONA_MARIO = {
   nome: 'Mario Rossi',
   azienda: 'Acme',
   email: 'mario.rossi@acme.example',
-  punteggio: 72.4,
   ultimoContatto: '2026-03-10',
   conteggi: [
-    { etichetta: 'Email', numero: 41, unita: 'threads' },
-    { etichetta: 'Meetings', numero: 6, unita: 'events' },
-    { etichetta: 'Attio notes', numero: 3, unita: '' },
+    { etichetta: 'Email', numero: 41, unita: 'conversazioni' },
+    { etichetta: 'Riunioni', numero: 6, unita: '' },
   ],
   alias: ['mario.rossi@acme.example', 'm.rossi@acme.example'],
+  provvisoria: true,
+  ruolo: 'Head of Partnerships',
+  note: 'Segue il pilot di Acme.',
+  fonti: [],
   storia: {
-    cerchia: 'active',
     ruoli: [
       { valore: 'Head of Partnerships', azienda: 'Acme', fonte: 'email signature', affidabilita: 0.88, da: '2026-01-01' },
       { valore: 'Sales lead', azienda: 'Acme', fonte: 'crm', affidabilita: 0.85, da: '2024-03-01', a: '2025-12-31',
@@ -128,7 +129,7 @@ const PERSONA_MARIO = {
   },
 };
 
-const COLLEGATI_MARIO = { bozze: ['bz_mario'], task: ['task_31d7c2', 'ES-15'], riunioni: [] };
+const COLLEGATI_MARIO = { bozze: ['bz_mario'], task: ['ES-24', 'ES-15'], riunioni: [] };
 
 function tutteLeViste(dati, adesso, ui = {}) {
   const idTask = (dati.task || []).map((t) => t && t.id);
@@ -167,7 +168,7 @@ test('coloreSicuro accetta solo #rrggbb', () => {
   assert.equal(V.testoSu('non un colore'), '#06130b');
 });
 
-test('iniziali, numeri, larghezze e livelli', () => {
+test('iniziali, numeri e livelli', () => {
   assert.equal(V.iniziali('Mario Rossi'), 'MR');
   assert.equal(V.iniziali('giulia'), 'G');
   assert.equal(V.iniziali('Anna Maria De Santis'), 'AS');
@@ -177,11 +178,6 @@ test('iniziali, numeri, larghezze e livelli', () => {
   assert.equal(V.numero(81), '81');
   assert.equal(V.numero(72.4, 0), '72');
   assert.equal(V.numero('x'), '');
-  assert.equal(V.classeLarghezza(72.4), 'w-70');
-  assert.equal(V.classeLarghezza(0), 'w-0');
-  assert.equal(V.classeLarghezza(180), 'w-100');
-  assert.equal(V.classeLarghezza(-3), 'w-0');
-  assert.equal(V.classeLarghezza(NaN), 'w-0');
   assert.deepEqual([0, 1, 2, 3, 4, 9].map(V.livelloSettimana), [0, 1, 2, 2, 3, 3]);
   assert.equal(V.idDom('bozza', 'bz 1"><x'), 'bozza-bz_1___x');
 });
@@ -286,10 +282,11 @@ test('gli indirizzi interni portano alla vista giusta', () => {
 test('tutto.json ha la forma di /api/tutto e solo persone e aziende inventate', () => {
   const d = tutto();
   assert.equal(d.adesso, ADESSO);
-  for (const chiave of ['nome', 'persona', 'accento', 'sbk', 'giro', 'giorno', 'riunioni', 'bozze', 'task', 'decisioni',
-    'raffreddamento', 'persone', 'chat', 'ordini', 'collegamenti']) {
+  for (const chiave of ['modo', 'nome', 'persona', 'accento', 'giro', 'giorno', 'riunioni', 'bozze', 'task', 'decisioni',
+    'persone', 'chat', 'ordini', 'collegamenti']) {
     assert.ok(chiave in d, `manca ${chiave}`);
   }
+  assert.equal(d.modo, 'esempio');
   // Le fonti a cui collegarsi: almeno una per stato, ognuna con tutti i suoi campi (anche quando sono vuoti).
   assert.deepEqual([...new Set(d.collegamenti.voci.map((v) => v.stato))].sort(), ['collegata', 'da-collegare', 'errore', 'in-attesa']);
   for (const v of d.collegamenti.voci) assert.deepEqual(Object.keys(v), ['id', 'nome', 'stato', 'letta', 'dettaglio', 'come'], v.id);
@@ -300,13 +297,10 @@ test('tutto.json ha la forma di /api/tutto e solo persone e aziende inventate', 
   assert.deepEqual(d.riunioni.map((r) => r.traMinuti), [12, 50]);
   assert.ok(d.riunioni[0].brief && !d.riunioni[1].brief);
   const pronte = d.bozze.filter((b) => b.stato === 'pronta');
-  assert.equal(pronte.filter((b) => b.motivo === 'risposta').length, 3);
-  assert.equal(pronte.filter((b) => b.motivo === 'riallaccio').length, 1);
+  assert.equal(pronte.length, 4);
+  for (const b of d.bozze) assert.ok(b.motivo === 'risposta' && b.testoProposto, b.id);
   assert.ok(d.task.length >= 10);
-  for (const tipo of ['meeting_prep', 'email_reply', 'slack_thread', 'action_item', 'reconnect', 'entity_review', 'milestone']) {
-    assert.ok(d.task.some((t) => t.fonte === 'sbk' && t.tipo === tipo), `manca il tipo ${tipo}`);
-  }
-  assert.ok(d.task.filter((t) => t.fonte === 'manager').every((t) => /^ES-\d+$/.test(t.codice)));
+  assert.ok(d.task.every((t) => t.fonte === 'manager' && t.tipo === 'manager' && /^ES-\d+$/.test(t.codice)));
   assert.deepEqual([...new Set(d.task.map((t) => t.stato))].sort(), ['aspetta te', 'da fare', 'fatto', 'in attesa', 'in corso']);
   // Arrivano già nell'ordine dei gruppi, e la mossa ce l'ha solo un task che aspetta la persona.
   assert.deepEqual(d.task.map((t) => V.gruppoDi(t)), [...d.task.map((t) => V.gruppoDi(t))].sort((a, b) =>
@@ -315,8 +309,8 @@ test('tutto.json ha la forma di /api/tutto e solo persone e aziende inventate', 
   assert.ok(d.task.every((t) => t.scopo && t.metodo && 'punto' in t));
   assert.equal(d.decisioni.length, 1);
   assert.equal(d.decisioni[0].persona, 'Chiara Fontana');
+  assert.equal(d.decisioni[0].tipo, 'cervello');
   assert.equal(d.decisioni[0].stato, 'aperta');
-  assert.equal(d.raffreddamento.righe.length, 3);
   assert.ok(d.persone.length >= 5 && d.persone.length <= 6);
   assert.ok(d.chat.length >= 6 && d.chat.length <= 7);
   assert.ok(d.chat.some((m) => m.da === 'jarvis' && Array.isArray(m.fonti) && m.fonti.length));
@@ -328,7 +322,7 @@ test('tutto.json ha la forma di /api/tutto e solo persone e aziende inventate', 
   const nomi = new Set(['Mario Rossi', 'Tom Baker', 'Giulia Conti', 'Marco Ferri', 'Paolo Riva', 'Anna Greco',
     'Lucia Bianchi', 'Chiara Fontana']);
   const usati = [...d.persone.map((p) => p.nome), ...d.bozze.map((b) => b.persona.nome),
-    ...d.riunioni.flatMap((r) => r.partecipanti.map((p) => p.nome)), ...d.raffreddamento.righe.map((r) => r.nome),
+    ...d.riunioni.flatMap((r) => r.partecipanti.map((p) => p.nome)),
     ...d.task.map((t) => t.persona).filter(Boolean)];
   for (const n of usati) assert.ok(nomi.has(n), `nome non previsto: ${n}`);
 });
@@ -350,7 +344,7 @@ test('la barra mostra nome, viste con contatore e stato del giro', () => {
   const d = tutto();
   const html = V.barra(d, ADESSO, 'oggi');
   const t = leggibile(html);
-  assert.match(t, /SBK Assistant/);
+  assert.match(t, /Assistente/);
   assert.match(t, /dati di esempio/);
   assert.match(t, /ultimo giro 2 min fa · prossimo tra 3 min/);
   assert.match(t, /Fai un giro adesso/);
@@ -376,20 +370,15 @@ test('la barra mostra nome, viste con contatore e stato del giro', () => {
   assert.ok(html.endsWith('</section>'), 'il riquadro delle fonti è l\'ultima cosa della barra');
 });
 
-test('la barra avvisa in rosso se SBK non risponde o il giro ha errori', () => {
+test('la barra avvisa in rosso se il giro ha errori', () => {
   const d = tutto();
-  d.sbk = { finto: false, ok: false, errore: 'comando sbk non trovato' };
-  d.giro.errori = ['brief: tempo scaduto dopo 30 secondi'];
+  d.giro.errori = ['task manager: file non leggibile', 'riunioni: data non valida'];
   const html = V.barra(d, ADESSO, 'oggi');
   const t = leggibile(html);
   assert.match(html, /class="avviso" role="alert"/);
-  assert.match(t, /SBK non risponde: comando sbk non trovato/);
-  assert.match(t, /brief: tempo scaduto dopo 30 secondi/);
-  assert.doesNotMatch(t, /dati di esempio/);
-
-  const solo = tutto();
-  solo.giro.errori = ['task: file non leggibile'];
-  assert.match(leggibile(V.barra(solo, ADESSO, 'oggi')), /task: file non leggibile/);
+  assert.match(t, /task manager: file non leggibile/);
+  assert.match(t, /riunioni: data non valida/);
+  assert.doesNotMatch(V.barra(tutto(), ADESSO, 'oggi'), /class="avviso"/);
 });
 
 test('la barra dice quando il giro è in corso o non è mai partito', () => {
@@ -410,9 +399,9 @@ test('la barra dice quando il giro è in corso o non è mai partito', () => {
 // ───────────── Oggi: la home a riquadri ─────────────
 
 // La home con tutti i riquadri che una volta erano le sezioni di Oggi, grandi, nello stesso ordine: la frase, le
-// domande, le riunioni, le urgenze, gli avvisi, il giorno, chi si raffredda, le PR; poi le risposte e i task, che la
+// domande, le riunioni, le urgenze, il giorno, le PR; poi le risposte e i task, che la
 // frase conta. Le prove di Oggi guardano il contenuto dei riquadri così, come guardavano le sezioni.
-const RIQUADRI_DI_OGGI = ['frase', 'decidere', 'riunioni', 'urgenze', 'avvisi', 'giorno', 'raffreddano', 'pr', 'risposte', 'task'];
+const RIQUADRI_DI_OGGI = ['frase', 'decidere', 'riunioni', 'urgenze', 'giorno', 'pr', 'risposte', 'task'];
 
 function conHome(d, tipi = RIQUADRI_DI_OGGI, misura = 'grande') {
   return { ...(d ?? {}), aspetto: { ...(d?.aspetto ?? {}), home: { riquadri: tipi.map((tipo) => ({ tipo, misura })) } } };
@@ -458,9 +447,9 @@ test('Oggi: la home a riquadri, con dentro la frase e tutto quello che chiede un
 
   // I riquadri stanno nell'ordine scelto, ognuno al suo posto sulla griglia (grandi: due colonne e due righe).
   assert.deepEqual([...html.matchAll(/<section class="riquadro q-([a-z]+) m-grande (r-\d+ c-\d+)/g)].map((m) => `${m[1]} ${m[2]}`),
-    ['frase r-1 c-1', 'decidere r-1 c-3', 'riunioni r-3 c-1', 'urgenze r-3 c-3', 'avvisi r-5 c-1', 'giorno r-5 c-3', 'raffreddano r-7 c-1', 'risposte r-9 c-1', 'task r-9 c-3']);
+    ['frase r-1 c-1', 'decidere r-1 c-3', 'riunioni r-3 c-1', 'urgenze r-3 c-3', 'giorno r-5 c-1', 'risposte r-7 c-1', 'task r-7 c-3']);
   // (una home salvata dalla 0.1.1, solo tipo e misura in ordine, si mette sulla griglia come la mostrava la 0.1.1)
-  // il riquadro delle PR c'era nella scelta (in r-7 c-3), ma in modalità esempio senza PR non c'è da dove leggerle: non
+  // il riquadro delle PR c'era nella scelta (in r-5 c-3), ma in modalità esempio senza PR non c'è da dove leggerle: non
   // si mostra, e il suo posto resta suo, vuoto, pronto per quando le PR si leggono
   assert.doesNotMatch(html, /q-pr|Le tue PR/);
   // Niente nasce aperto: il brief e le altre voci del giorno si aprono con un clic.
@@ -475,16 +464,18 @@ test('Oggi: la home a riquadri, con dentro la frase e tutto quello che chiede un
   assert.ok(t.includes(`tra 12 minuti · ${V.fascia(d.riunioni[0].inizio, 30)}`));
   if (ORA_ITALIANA) assert.match(t, /tra 12 minuti · 10:30-11:00/);
   assert.match(t, /Globex · VP Finance/);
-  assert.match(t, /punteggio 81,2 · ultimo contatto ieri/);
+  assert.match(t, /ultimo contatto ieri/);
+  assert.match(html, /<span class="etichetta etichetta-provvisoria">provvisorio<\/span>/);
   assert.match(t, /Promesse aperte Send the signed NDA back by Friday/);
   assert.match(t, /Punti aperti Two points are still open on the term sheet/);
   assert.match(t, /email · 11 mar 2026 · Term sheet markup/);
   assert.match(html, /<a class="partecipante" href="#persone\/Giulia%20Conti"/);
   assert.ok(t.includes(V.ora(d.riunioni[1].inizio)));
-  assert.match(t, /il brief arriva 20 minuti prima/);
+  // con i dati di esempio nessuno prepara il brief che manca: non si promette
+  assert.doesNotMatch(t, /il brief arriva/);
 
-  assert.match(t, /Preparo una bozza per riallacciare con Chiara Fontana\?/);
-  assert.match(t, /non vi sentite da 2,1 volte il suo ritmo abituale/);
+  assert.match(t, /Preparo una bozza per Chiara Fontana\?/);
+  assert.match(t, /Non vi sentite da gennaio/);
   assert.match(html, /data-azione="decisione-si" data-id="dec_41c9" data-risposta="si"/);
   assert.match(html, /data-azione="decisione-no" data-id="dec_41c9" data-risposta="no"/);
 
@@ -496,19 +487,9 @@ test('Oggi: la home a riquadri, con dentro la frase e tutto quello che chiede un
   assert.equal(conta(html, 'class="voce-giorno urgente"'), 1);
   assert.equal(conta(html, 'class="segno-urgente"'), 1);
 
-  assert.match(t, /Si raffreddano Apri Si raffreddano Chiara Fontana cerchia stretta 2,1 volte il suo ritmo freddo/);
-  assert.match(t, /1,6 volte il suo ritmo/);
-  assert.match(html, /<a class="nome" href="#persone\/Chiara%20Fontana">Chiara Fontana<\/a>/);
-  assert.match(html, /class="raffredda livello-freddo"/);
-  for (const w of ['w-70', 'w-55', 'w-45']) assert.match(html, new RegExp(`misura-piena ${w}`));
-  assert.match(html, /pillola pillola-freddo">freddo</);
-  assert.equal(conta(html, 'pillola pillola-tiepido">tiepido<'), 2);
-  assert.match(t, /3 avvisi oggi su 5 al massimo/);
-  // Un riquadro senza niente da dire lo dice, senza blocchi vuoti.
-  assert.match(t, /Avvisi Apri Avvisi Nessun avviso\./);
   // Ogni riquadro si apre: quelli con una vista loro ci portano, gli altri si aprono per intero.
   assert.deepEqual([...html.matchAll(/<a class="riquadro-apri" href="([^"]*)">/g)].map((m) => m[1]),
-    ['#dettaglio/decidere', '#dettaglio/riunioni', '#dettaglio/urgenze', '#dettaglio/avvisi', '#dettaglio/giorno', '#dettaglio/raffreddano', '#rispondere', '#task']);
+    ['#dettaglio/decidere', '#dettaglio/riunioni', '#dettaglio/urgenze', '#dettaglio/giorno', '#rispondere', '#task']);
 });
 
 test('Oggi: i testi lunghi si tagliano a poche righe con «mostra tutto», quelli corti restano come sono', () => {
@@ -520,9 +501,9 @@ test('Oggi: i testi lunghi si tagliano a poche righe con «mostra tutto», quell
   d.giorno.sezioni[1].voci[0].testo = 'riga uno\nriga due\nriga tre';
   const html = oggi(d);
   const mostra = '<details class="tutto"><summary><span class="tutto-apri">mostra tutto</span><span class="tutto-chiudi">mostra meno</span></summary></details>';
-  assert.ok(html.includes(`<p class="sintesi taglia" lang="en">${lungo}</p>${mostra}`));
-  assert.ok(html.includes(`<p class="testo-sbk taglia" lang="en">${lungo}</p>${mostra}`));
-  assert.ok(html.includes(`<p class="testo-sbk taglia" lang="en">riga uno\nriga due\nriga tre</p>${mostra}`), 'anche tre righe corte sono troppe');
+  assert.ok(html.includes(`<p class="sintesi taglia" translate="no">${lungo}</p>${mostra}`));
+  assert.ok(html.includes(`<p class="testo-voce taglia" translate="no">${lungo}</p>${mostra}`));
+  assert.ok(html.includes(`<p class="testo-voce taglia" translate="no">riga uno\nriga due\nriga tre</p>${mostra}`), 'anche tre righe corte sono troppe');
   assert.equal(conta(html, mostra), 3);
   // Il testo è lì una volta sola e intero: tagliarlo e riaprirlo è solo stile, senza codice.
   assert.equal(conta(html, lungo), 2);
@@ -532,7 +513,7 @@ test('Oggi: i testi lunghi si tagliano a poche righe con «mostra tutto», quell
   // Con i testi dell'esempio, che sono corti, non c'è niente da tagliare.
   const corto = oggi(tutto());
   assert.doesNotMatch(corto, /taglia|mostra tutto/);
-  assert.ok(corto.includes('<p class="sintesi" lang="en">Globex sent a markup'));
+  assert.ok(corto.includes('<p class="sintesi" translate="no">Globex sent a markup'));
   // Il messaggio ricevuto in una bozza si taglia a tre righe.
   const v = vero();
   v.bozze[0].estratto = lungo + '\n' + lungo;
@@ -546,14 +527,11 @@ test('Oggi: i casi vuoti', () => {
   primo.giro.ultimo = null;
   primo.riunioni = [];
   primo.decisioni = [];
-  primo.raffreddamento = null;
   const t1 = leggibile(oggi(primo));
-  assert.match(t1, /Sto facendo il primo giro…/);
   // Senza riunioni né domande né urgenze la frase comincia da quello che aspetta te nelle altre viste; i riquadri
   // scelti restano e dicono che non c'è niente, senza blocchi vuoti.
   assert.match(t1, /^ Oggi giovedì 12 marzo Modifica la home Cosa tocca a te Ti aspettano 4 risposte da dare \. Poi 3 task che aspettano te \. Da decidere Apri Da decidere Nessuna domanda aperta\./);
   assert.match(t1, /Riunioni Apri Riunioni Nessuna riunione oggi né domani\. Urgenze Apri Urgenze Nessuna urgenza\./);
-  assert.match(t1, /Si raffreddano Apri Si raffreddano Nessuna relazione si sta raffreddando\./);
   assert.doesNotMatch(oggi(primo), /<details|class="pieghe"/);
   assert.doesNotMatch(leggibile(oggi(tutto())), /niente chiede una tua mossa/);
   // Niente che aspetta te, da nessuna parte: lo dice la frase. Prima del primo giro dice che lo sta facendo.
@@ -597,34 +575,36 @@ test('Oggi: i casi vuoti', () => {
   assert.match(leggibile(V.fraseOggi(senzaTitolo, ADESSO).frase), /^Tra 12 minuti c'è una riunione : il brief è pronto\.$/);
   senzaTitolo.riunioni[0].inizio = new Date(Date.parse(ADESSO) - 60000).toISOString();
   assert.match(leggibile(V.fraseOggi(senzaTitolo, ADESSO).frase), /^ La riunione è cominciata da 1 minuto\.$/);
-  // Più domande, più riunioni più tardi; senza il brief, lo dice.
+  // Più domande, più riunioni più tardi; il brief che manca si promette solo con i dati veri (lo prepara il cervello).
   const tante = tutto();
   tante.decisioni = [tante.decisioni[0], { ...tante.decisioni[0], id: 'dec_2' }];
   tante.riunioni.push({ ...tante.riunioni[1], id: 'evt_9', inizio: new Date(Date.parse(tante.riunioni[1].inizio) + 3600000).toISOString() });
   tante.riunioni[0].brief = null;
   const f = V.fraseOggi(tante, ADESSO);
-  assert.match(leggibile(f.frase), /: sto preparando il brief\.$/);
+  assert.match(leggibile(f.frase), /^Tra 12 minuti c'è « Globex call »\.$/);
+  assert.match(leggibile(V.fraseOggi({ ...tante, modo: 'vero' }, ADESSO).frase), /: sto preparando il brief\.$/);
   assert.match(leggibile(f.poi), new RegExp(`^Prima rispondi a 2 domande \\. Poi .* Più tardi altre 2 riunioni , la prima alle ${V.ora(tante.riunioni[1].inizio)}\\.$`));
 
   const senza = tutto();
   senza.giorno = null;
   const t2 = leggibile(oggi(senza));
-  assert.match(t2, /Il brief di oggi non è ancora arrivato\./);
+  assert.match(t2, /Il riassunto del giorno lo prepara il cervello alla prima lettura delle fonti\./);
   assert.doesNotMatch(t2, /primo giro/);
 
   const attesa = tutto();
   attesa.riunioni[0].brief = null;
   const t3 = leggibile(oggi(attesa));
-  assert.match(t3, /Sto preparando il brief…/);
+  assert.doesNotMatch(t3, /preparando il brief/);
+  assert.match(leggibile(oggi({ ...attesa, modo: 'vero' })), /Sto preparando il brief…/);
   assert.match(t3, /Con Giulia Conti ?, Marco Ferri/);
   assert.doesNotMatch(t3, /Punti aperti/);
 
   const senzaPunti = tutto();
   senzaPunti.riunioni[0].brief.punti = null;
-  assert.match(leggibile(oggi(senzaPunti)), /non ci sono punti aperti/);
+  assert.match(leggibile(oggi(senzaPunti)), /Non ci sono punti aperti per questa riunione\./);
 
   // Stato del tutto vuoto: non deve rompersi.
-  assert.match(leggibile(oggi({})), /Sto facendo il primo giro…/);
+  assert.match(leggibile(oggi({})), /Sto facendo il primo giro\./);
   assert.match(leggibile(oggi(null)), /Sto facendo il primo giro\./);
 });
 
@@ -632,18 +612,11 @@ test('Oggi: riunione già cominciata, sezione «altro», riga stabile', () => {
   const d = tutto();
   d.riunioni[0].inizio = '2026-03-12T09:13:00.000Z';
   d.giorno.sezioni.push({ chiave: 'altro', titolo: 'Open Loops', voci: [{ titolo: 'Budget', testo: 'Still pending.' }] });
-  d.raffreddamento.righe.push({ nome: 'Tom Baker', cerchia: 'active', rapporto: 0.8, stato: 'steady', livello: 'stabile' });
-  d.raffreddamento.righe.push({ nome: 'Anna Greco', cerchia: 'board', rapporto: 9, stato: 'unknown state', livello: 'boh' });
   const html = oggi(d);
   const t = leggibile(html);
   assert.match(t, /cominciata da 5 minuti/);
   assert.match(html, /class="riunione-tra in-corso"/);
   assert.match(t, /Open Loops/);
-  assert.match(html, /pillola pillola-stabile">stabile</);
-  assert.match(html, /class="raffredda livello-stabile"/);
-  assert.match(t, /unknown state/);
-  assert.match(t, /board/);
-  assert.match(html, /misura-piena w-100/);
 
   const domani = tutto();
   domani.riunioni[1].inizio = '2026-03-13T08:00:00.000Z';
@@ -652,18 +625,18 @@ test('Oggi: riunione già cominciata, sezione «altro», riga stabile', () => {
 
 test('la home a misura piccola: in ogni riquadro il numero e la cosa più importante, mai un testo tagliato', () => {
   // la frase, il giorno e la chat hanno un minimo più grande di una casella: si provano a parte, qui sotto
-  const tipi = ['decidere', 'riunioni', 'urgenze', 'raffreddano', 'risposte', 'task', 'persone', 'fonti', 'slack'];
+  const tipi = ['decidere', 'riunioni', 'urgenze', 'risposte', 'task', 'persone', 'fonti', 'slack'];
   const html = V.vistaOggi(conHome(tutto(), tipi, 'piccolo'), ADESSO);
   const t = leggibile(html);
   for (const atteso of [
     'Da decidere 1 domanda per te su Chiara Fontana Rispondi',
     'Riunioni tra 12 min Globex call poi un\'altra',
     'Urgenze 1 urgenza Globex terms',
-    'Si raffreddano 3 si raffreddano 1 freddo: Chiara Fontana',
     'Risposte da dare 4 risposte da dare Giulia Conti e altri 3',
     'Task 3 task aspettano te il primo: scade oggi',
+    'Persone 6 persone che conosco',
     'Le tue fonti 2/5 fonti collegate',
-    'Messaggi di Slack Slack non è ancora collegato.',
+    'Messaggi di Slack Nessun messaggio di Slack aspetta una tua risposta.',
   ]) assert.ok(t.includes(atteso), atteso);
   // niente testi tagliati da «mostra tutto»
   assert.doesNotMatch(html, /taglia|mostra tutto/);
@@ -683,6 +656,23 @@ test('la home a misura piccola: in ogni riquadro il numero e la cosa più import
   const conSlack = tutto();
   conSlack.bozze[0] = { ...conSlack.bozze[0], fonte: 'slack', dove: '#acme-pilot' };
   assert.match(leggibile(V.vistaOggi(conHome(conSlack, ['slack'], 'largo'), ADESSO)), /Messaggi di Slack Apri Messaggi di Slack GC Giulia Conti #acme-pilot/);
+});
+
+test('una home salvata con un riquadro che non esiste salta quel riquadro, e gli altri restano al loro posto', () => {
+  const home = (riquadri) => ({ ...tutto(), aspetto: { home: { composta: true, riquadri } } });
+  const decidere = { tipo: 'decidere', colonna: 1, riga: 1, larghezza: 2, altezza: 1 };
+  const task = { tipo: 'task', colonna: 3, riga: 2, larghezza: 2, altezza: 2 };
+  const ignoti = [
+    { tipo: 'unaltro', colonna: 3, riga: 1, larghezza: 2, altezza: 1 },
+    { tipo: 'constructor', colonna: 1, riga: 2, larghezza: 1, altezza: 1 },
+    null, 'task', { colonna: 1 },
+  ];
+  const html = V.vistaOggi(home([decidere, ...ignoti, task]), ADESSO);
+  assert.equal(html, V.vistaOggi(home([decidere, task]), ADESSO));
+  assert.deepEqual([...html.matchAll(/<section class="riquadro q-([a-z]+) /g)].map((m) => m[1]), ['decidere', 'task']);
+  // anche mentre la si modifica; con soli riquadri che non esistono la home è vuota, e chiede cosa mettere
+  assert.equal(conta(V.vistaOggi(home([decidere, ...ignoti, task]), ADESSO, { modifica: true }), '<section class="riquadro '), 2);
+  assert.match(leggibile(V.vistaOggi(home(ignoti.slice(0, 1)), ADESSO)), /Cosa vuoi avere sotto controllo nella home\?/);
 });
 
 test('la home vuota chiede cosa mettere, con le zone e la proposta; in modifica ogni riquadro ha i suoi comandi', () => {
@@ -733,7 +723,7 @@ test('la home vuota chiede cosa mettere, con le zone e la proposta; in modifica 
   assert.ok(voci.includes('chat') && voci.includes('slack') && voci.includes('persone'));
   assert.ok(!voci.includes('pr'), 'le PR solo dove c\'è da dove leggerle');
   assert.match(cat, /<div class="anteprima m-[a-z]+" aria-hidden="true" inert>/);
-  assert.match(leggibile(cat), /Chat con SBK Assistant Scrivi un ordine o una domanda, leggi le risposte\. Aggiungi/);
+  assert.match(leggibile(cat), /Chat con Assistente Scrivi un ordine o una domanda, leggi le risposte\. Aggiungi/);
 });
 
 test('la frase conta solo i riquadri che ci sono nella home', () => {
@@ -763,19 +753,18 @@ test('Da rispondere: le bozze pronte con i loro pulsanti', () => {
   const d = tutto();
   const html = V.vistaRispondere(d, ADESSO);
   const t = leggibile(html);
-  // il nome è quello dell'assistente (nei dati di prova «SBK Assistant»)
-  assert.match(t, /SBK Assistant non invia mai niente: le bozze le mandi tu\./);
+  // il nome è quello dell'assistente (nei dati di prova «Assistente»)
+  assert.match(t, /Assistente non invia mai niente: le bozze le mandi tu\./);
   assert.equal(conta(html, '<textarea'), 4);
   assert.match(t, /4 bozze pronte/);
 
-  assert.match(t, /Giulia Conti Globex · punteggio 81,2 · ultimo contatto ieri/);
+  assert.match(t, /Giulia Conti Globex · ultimo contatto ieri/);
   assert.match(t, /Risponde a Term sheet markup · ricevuta ieri/);
   assert.match(t, /Risponde a Pilot, next steps · ricevuta 3 giorni fa/);
   assert.match(t, /Risponde a Intro to our CTO · ricevuta 2 giorni fa/);
-  assert.equal(conta(t, 'Per riallacciare'), 1);
+  assert.match(t, /Risponde a Coffee next week\? · ricevuta 5 settimane fa/);
   assert.match(t, /A giulia\.conti@globex\.example Oggetto Re: Term sheet markup/);
-  assert.match(t, /fondata su 14 messaggi/);
-  assert.match(t, /fondata su 5 messaggi/);
+  assert.equal(conta(t, 'bozza proposta dal cervello'), 4);
   assert.match(html, /<textarea class="bozza-testo" id="testo-bz_giulia" data-bozza="bz_giulia"[^>]*>\nHi Giulia, thanks for the markup\./);
   assert.match(html, /id="bozza-bz_lucia"/);
 
@@ -785,7 +774,7 @@ test('Da rispondere: le bozze pronte con i loro pulsanti', () => {
   for (const azione of ['bozza-copia', 'bozza-inviata', 'bozza-scarta']) {
     assert.equal(conta(html, `data-azione="${azione}"`), 4, azione);
   }
-  // Solo la bozza di Mario è già stata cambiata rispetto a quella di SBK.
+  // Solo la bozza di Mario è già stata cambiata rispetto a quella proposta.
   assert.equal(conta(html, 'data-azione="bozza-ripristina"'), 1);
   assert.match(html, /data-azione="bozza-ripristina" data-id="bz_mario"/);
   assert.equal(conta(html, 'data-azione="bozza-salva"'), 0);
@@ -804,7 +793,7 @@ test('Da rispondere: le bozze pronte con i loro pulsanti', () => {
   assert.match(giulia, /^<article class="scheda bozza" id="bozza-bz_giulia" data-k="bz_giulia"><details class="bozza-apri" data-k="apri" open><summary class="bozza-testa">/);
   // Nella riga che si vede sempre: chi, perché, e una riga della bozza (o del messaggio ricevuto, quando c'è).
   assert.match(leggibile(/<summary class="bozza-testa">.*?<\/summary>/s.exec(giulia)[0]),
-    /^ GC Giulia Conti Globex · punteggio 81,2 · ultimo contatto ieri Risponde a Term sheet markup · ricevuta ieri Bozza: Hi Giulia, thanks for the markup\. .*… $/);
+    /^ GC Giulia Conti Globex · ultimo contatto ieri Risponde a Term sheet markup · ricevuta ieri Bozza: Hi Giulia, thanks for the markup\. .*… $/);
   assert.equal(conta(html, '<span class="anteprima-cosa">Bozza:</span>'), 4);
   // Tutto il resto (campi, casella, pulsanti) sta dentro, dopo la riga.
   for (const dentro of ['<dl class="campi"', '<textarea', 'data-azione="bozza-copia"']) {
@@ -827,7 +816,7 @@ test('Da rispondere: il mailto porta destinatario, oggetto e testo della bozza',
   for (const c of collegamenti) assert.doesNotMatch(c, /[\s<>"]/);
 });
 
-test('Da rispondere: scrivendo compaiono Salva e Torna alla bozza di SBK, e il testo scritto resta', () => {
+test('Da rispondere: scrivendo compaiono Salva e Torna alla bozza proposta, e il testo scritto resta', () => {
   const d = tutto();
   const scritto = "Hi Giulia,\nlet's talk at 10:30 & close it.";
   const ui = { testi: { bz_giulia: scritto } };
@@ -845,7 +834,7 @@ test('Da rispondere: scrivendo compaiono Salva e Torna alla bozza di SBK, e il t
   // Gli a capo di Windows non contano come una modifica.
   const windows = tutto();
   windows.bozze[0].testo = windows.bozze[0].testo.replace(/\n/g, '\r\n');
-  windows.bozze[0].testoSbk = windows.bozze[0].testo;
+  windows.bozze[0].testoProposto = windows.bozze[0].testo;
   const uguale = V.vistaRispondere(windows, ADESSO, { testi: { bz_giulia: V.aCapo(windows.bozze[0].testo) } });
   assert.doesNotMatch(uguale, /data-azione="bozza-salva" data-id="bz_giulia"/);
   assert.doesNotMatch(uguale, /data-azione="bozza-ripristina" data-id="bz_giulia"/);
@@ -874,7 +863,7 @@ test('Da rispondere: nessuna bozza', () => {
   const html = V.vistaRispondere(d, ADESSO);
   const t = leggibile(html);
   assert.match(t, /Nessuna risposta in sospeso\./);
-  assert.match(t, /SBK Assistant non invia mai niente/);
+  assert.match(t, /Assistente non invia mai niente/);
   assert.equal(conta(html, '<textarea'), 0);
   assert.doesNotMatch(html, /<details/);
 
@@ -891,7 +880,7 @@ test('Task: i gruppi nell\'ordine giusto, ognuno con il suo numero; «Fatti» ch
   const d = tutto();
   const chiuso = V.vistaTask(d, ADESSO);
   const t = leggibile(chiuso);
-  assert.match(t, /^ Task 11 aperti su 13 3 aspettano te 3 in corso 2 in attesa di altri 3 da fare 2 fatti Tutti 13 Da SBK 8 Dal task manager 5 Aspettano te 3 /);
+  assert.match(t, /^ Task 11 aperti su 13 3 aspettano te 3 in corso 2 in attesa di altri 3 da fare 2 fatti Aspettano te 3 /);
   // I gruppi: stato → nome, nell'ordine in cui si leggono, ognuno con quanti task ha.
   assert.deepEqual(V.GRUPPI_TASK.map((g) => [g.stato, g.nome]), [['aspetta te', 'Aspettano te'], ['in corso', 'In corso'],
     ['in attesa', 'In attesa di altri'], ['da fare', 'Da fare'], ['fatto', 'Fatti']]);
@@ -903,9 +892,9 @@ test('Task: i gruppi nell\'ordine giusto, ognuno con il suo numero; «Fatti» ch
   // Ogni task sta nel gruppo del suo stato, e dentro il gruppo resta l'ordine del server.
   const righeDi = (html, gruppo) => [...new RegExp(`<details class="gruppo gruppo-${gruppo}"[\\s\\S]*?</details>`).exec(html)[0]
     .matchAll(/<li class="task stato-([a-z]+)[^"]*" id="task-([^"]*)"/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(righeDi(chiuso, 'aspetta'), [['aspetta', 'task_4be2d0'], ['aspetta', 'task_77a3f9'], ['aspetta', 'ES-15']]);
-  assert.deepEqual(righeDi(chiuso, 'attesa'), [['attesa', 'task_6ad19e'], ['attesa', 'ES-16']]);
-  assert.deepEqual(righeDi(chiuso, 'fatto'), [['fatto', 'task_c2f605'], ['fatto', 'ES-9']]);
+  assert.deepEqual(righeDi(chiuso, 'aspetta'), [['aspetta', 'ES-21'], ['aspetta', 'ES-22'], ['aspetta', 'ES-15']]);
+  assert.deepEqual(righeDi(chiuso, 'attesa'), [['attesa', 'ES-25'], ['attesa', 'ES-16']]);
+  assert.deepEqual(righeDi(chiuso, 'fatto'), [['fatto', 'ES-28'], ['fatto', 'ES-9']]);
   assert.equal(conta(chiuso, 'class="task-riga"'), 13);
   assert.equal(conta(chiuso, 'aria-expanded="false"'), 13);
   assert.doesNotMatch(t, /Scopo/);
@@ -916,31 +905,32 @@ test('Task: i gruppi nell\'ordine giusto, ognuno con il suo numero; «Fatti» ch
   assert.doesNotMatch(chiuso, /class="task-stato"/);
   assert.match(chiuso, /class="task stato-fatto" id="task-ES-9"/);
 
-  // Dentro la riga: la mossa che tocca alla persona, poi tipo, fonte, persona; a destra la scadenza.
-  assert.match(t, /Reply · Giulia Conti, term sheet Email SBK Q1 · 88 Giulia Conti scade oggi Reconnect/);
-  assert.match(t, /Approvare il preventivo del pilot Acme Manca solo il tuo sì al preventivo\. ES-15 Task manager Mario Rossi scade domani In corso 3/);
-  assert.match(t, /Preparare la demo per Initech ES-12 Task manager Paolo Riva tra 5 giorni In attesa di altri 2/);
-  assert.match(t, /Waiting · signed NDA from Globex Impegno SBK Q2 · 54 Giulia Conti scade domani Far firmare l'ordine ad Acme ES-16 Task manager Tom Baker tra 6 giorni Da fare 3/);
+  // Dentro la riga: la mossa che tocca alla persona, poi il codice e la persona; a destra la scadenza. Da dove arriva un
+  // task non si scrive: arrivano tutti dal task manager.
+  assert.match(t, /Rispondere a Giulia Conti sul term sheet ES-21 Giulia Conti scade oggi Risentire Chiara Fontana/);
+  assert.match(t, /Approvare il preventivo del pilot Acme Manca solo il tuo sì al preventivo\. ES-15 Mario Rossi scade domani In corso 3/);
+  assert.match(t, /Preparare la demo per Initech ES-12 Paolo Riva tra 5 giorni In attesa di altri 2/);
+  assert.match(t, /Avere da Globex l'accordo di riservatezza firmato ES-25 Giulia Conti scade domani Far firmare l'ordine ad Acme ES-16 Tom Baker tra 6 giorni Da fare 3/);
+  assert.equal(conta(chiuso, '<span class="task-codice num">ES-'), 13);
+  assert.doesNotMatch(chiuso, /Task manager/);
   assert.ok(chiuso.includes('<span class="task-titolo">Approvare il preventivo del pilot Acme</span><span class="task-mossa">'));
   assert.equal(conta(chiuso, 'class="task-mossa"'), 1);
   // Un task fatto non ha più una scadenza da guardare.
   assert.doesNotMatch(/<details class="gruppo gruppo-fatto"[\s\S]*?<\/details>/.exec(chiuso)[0], /task-scadenza|scadut/);
 
-  const aperto = V.vistaTask(d, ADESSO, { aperti: ['task_4be2d0', 'task_58e0b4', 'ES-9', 'task_9c41aa'] });
+  const aperto = V.vistaTask(d, ADESSO, { aperti: ['ES-21', 'ES-26', 'ES-9', 'ES-23'] });
   const ta = leggibile(aperto);
   assert.equal(conta(aperto, 'aria-expanded="true"'), 4);
   assert.match(ta, /Scopo Rispondere a Giulia Conti sui due punti aperti/);
-  assert.match(ta, /Metodo Ho chiesto a SBK la bozza/);
+  assert.match(ta, /Metodo Ho preparato la bozza partendo dai messaggi con lei/);
   assert.match(ta, /A che punto è Bozza pronta in «Da rispondere»: aspetta che tu la legga\. · aggiornato 1 ora fa/);
-  assert.match(ta, /Perché, secondo SBK Markup received last night, answer expected before today's call Scadenza giovedì 12 marzo 2026 Fatto Vai alla bozza/);
-  assert.match(aperto, /href="#rispondere\/bz_giulia"[^>]*>.*?Vai alla bozza/);
-  assert.match(aperto, /href="#oggi\/evt_5521"[^>]*>.*?Vai al brief/);
-  assert.match(aperto, /data-azione="task-fatto" data-id="task_4be2d0"/);
+  assert.match(ta, /aggiornato 1 ora fa Scadenza giovedì 12 marzo 2026 Fatto Apri la scheda di Giulia Conti/);
+  assert.match(aperto, /data-azione="task-fatto" data-id="ES-21"/);
   assert.match(ta, /A che punto è Non ancora iniziato/);
   assert.match(aperto, /data-azione="task-riapri" data-id="ES-9"/);
   assert.doesNotMatch(aperto, /data-azione="task-fatto" data-id="ES-9"/);
-  assert.match(aperto, /aria-controls="task-corpo-task_4be2d0"/);
-  assert.match(aperto, /id="task-corpo-task_4be2d0"/);
+  assert.match(aperto, /aria-controls="task-corpo-ES-21"/);
+  assert.match(aperto, /id="task-corpo-ES-21"/);
   // Se la persona ha aperto un task fatto, il gruppo «Fatti» nasce aperto: altrimenti non lo vedrebbe.
   assert.match(aperto, /<details class="gruppo gruppo-fatto" data-k="fatto" open>/);
 
@@ -988,48 +978,8 @@ test('Task: un gruppo vuoto non si mostra, tranne «Aspettano te»; lo stato «i
   const vuoto = tutto();
   vuoto.task = [];
   const hv = V.vistaTask(vuoto, ADESSO);
-  assert.match(leggibile(hv), /^ Task Nessun task per ora\. I task arrivano da SBK e dal task manager a ogni giro\. ?$/);
-  assert.doesNotMatch(hv, /gruppo|conti|filtri/);
-});
-
-test('Task: il filtro per fonte c\'è solo con più fonti, e la fonte si legge sulle righe solo quando serve', () => {
-  const d = tutto();
-  const tutti = V.vistaTask(d, ADESSO);
-  assert.deepEqual(V.FILTRI_TASK.map((f) => f.id), ['tutti', 'sbk', 'manager']);
-  assert.equal(conta(tutti, 'data-azione="task-filtro"'), 3);
-  assert.match(tutti, /data-filtro="tutti" aria-pressed="true"/);
-  // Con due fonti nell'elenco ogni riga dice la sua.
-  assert.equal(conta(tutti, '<span class="etichetta etichetta-fonte fonte-sbk">SBK</span>'), 8);
-  assert.equal(conta(tutti, '<span class="etichetta etichetta-fonte fonte-manager">Task manager</span>'), 5);
-  assert.equal(conta(leggibile(tutti), 'Task manager '), 5, 'il nome della fonte una volta sola per riga (più il filtro, in minuscolo)');
-  // Il codice del task manager c'è sempre: è il nome del task, non la sua fonte.
-  assert.equal(conta(tutti, '<span class="task-codice num">ES-'), 5);
-
-  // Filtrando resta una fonte sola: sulle righe non si ripete più.
-  const manager = V.vistaTask(d, ADESSO, { filtro: 'manager' });
-  assert.match(manager, /data-filtro="manager" aria-pressed="true"/);
-  assert.equal(conta(manager, 'class="task-riga"'), 5);
-  assert.doesNotMatch(manager, /etichetta-fonte|>Task manager</);
-  assert.match(leggibile(manager), /Aspettano te 1 Approvare il preventivo del pilot Acme Manca solo il tuo sì al preventivo\. ES-15 Mario Rossi scade domani In corso 1/);
-  assert.match(leggibile(manager), /1 aspettano te 1 in corso 1 in attesa di altri 1 da fare 1 fatti/);
-  const sbk = V.vistaTask(d, ADESSO, { filtro: 'sbk' });
-  assert.equal(conta(sbk, 'class="task-riga"'), 8);
-  assert.doesNotMatch(sbk, /etichetta-fonte|task-codice/);
-  // Un filtro che non esiste (anche quelli di una volta) vale «Tutti».
-  for (const filtro of ['inventato', 'aspettano', 'fatti', '', null]) {
-    assert.equal(V.vistaTask(d, ADESSO, { filtro }), tutti, String(filtro));
-  }
-
-  // Con una fonte sola (il caso dei dati veri: tutto dal task manager) niente filtro e niente fonte sulle righe.
-  const una = tutto();
-  una.task = una.task.filter((x) => x.fonte === 'manager');
-  const hu = V.vistaTask(una, ADESSO, { filtro: 'manager' });
-  assert.doesNotMatch(hu, /class="filtri"|data-azione="task-filtro"|etichetta-fonte|Task manager/);
-  assert.equal(conta(hu, 'class="task-riga"'), 5);
-
-  const mescolati = [{ id: 'a', stato: 'fatto' }, { id: 'b', stato: 'da fare' }, { id: 'c', stato: 'fatto' }, { id: 'd', stato: 'in corso' }];
-  assert.deepEqual(V.filtraTask(mescolati, 'tutti').map((x) => x.id), ['b', 'd', 'a', 'c']);
-  assert.deepEqual(V.filtraTask(null, 'tutti'), []);
+  assert.match(leggibile(hv), /^ Task Nessun task per ora\. I task arrivano dal task manager: li legge il cervello insieme alle altre fonti\. ?$/);
+  assert.doesNotMatch(hv, /gruppo|conti/);
 });
 
 test('Task: la scadenza si legge a colpo d\'occhio, in colore; la mossa sta sulla riga; errore e attesa sul pulsante', () => {
@@ -1064,34 +1014,35 @@ test('Task: la scadenza si legge a colpo d\'occhio, in colore; la mossa sta sull
 
   // La mossa: solo per chi aspetta la persona, sulla riga, sotto il titolo.
   const riga = (h, id) => new RegExp(`<li class="task[^"]*" id="task-${id}"[\\s\\S]*?</button>`).exec(h)[0];
-  assert.match(leggibile(riga(html, 'ES-15')), /^ Approvare il preventivo del pilot Acme Manca solo il tuo sì al preventivo\. ES-15 Task manager Mario Rossi scaduto da 2 giorni ?$/);
+  assert.match(leggibile(riga(html, 'ES-15')), /^ Approvare il preventivo del pilot Acme Manca solo il tuo sì al preventivo\. ES-15 Mario Rossi scaduto da 2 giorni ?$/);
   const mosse = tutto();
   mosse.task[0].mossa = 'Scade oggi.';
   mosse.task[1].mossa = 'Ti ha scritto due volte.';
   mosse.task[3].mossa = 'Non è la tua mossa.';
   const hm = V.vistaTask(mosse, ADESSO);
   // Se la mossa dice soltanto la scadenza non si scrive due volte: la dice l'etichetta a destra (e la porta nel titolo).
-  assert.doesNotMatch(riga(hm, 'task_4be2d0'), /task-mossa/);
-  assert.ok(riga(hm, 'task_4be2d0').includes('<span class="task-scadenza vicina" title="Scade oggi. giovedì 12 marzo 2026">scade oggi</span>'));
-  assert.ok(riga(hm, 'task_77a3f9').includes('<span class="task-mossa">'));
-  assert.match(leggibile(riga(hm, 'task_77a3f9')), /^ Reconnect · Chiara Fontana Ti ha scritto due volte\. Riallaccio SBK/);
+  assert.doesNotMatch(riga(hm, 'ES-21'), /task-mossa/);
+  assert.ok(riga(hm, 'ES-21').includes('<span class="task-scadenza vicina" title="Scade oggi. giovedì 12 marzo 2026">scade oggi</span>'));
+  assert.ok(riga(hm, 'ES-22').includes('<span class="task-mossa">'));
+  assert.match(leggibile(riga(hm, 'ES-22')), /^ Risentire Chiara Fontana per il workshop Ti ha scritto due volte\. ES-22 Chiara Fontana/);
   // Senza scadenza la stessa frase resta sulla riga: è l'unico posto in cui si legge.
-  assert.match(leggibile(riga(V.vistaTask(con(mosse, (c) => { c.task[0].scadenza = null; }), ADESSO), 'task_4be2d0')), /term sheet Scade oggi\. Email/);
+  assert.match(leggibile(riga(V.vistaTask(con(mosse, (c) => { c.task[0].scadenza = null; }), ADESSO), 'ES-21')), /term sheet Scade oggi\. ES-21/);
   assert.doesNotMatch(hm, /Non è la tua mossa/, 'la mossa di un task che non aspetta la persona non si mostra');
   for (const frase of ['Scade domani.', 'scade oggi', 'Scaduto da ieri.', 'Scaduto da 12 giorni.', 'Scaduto ieri']) {
-    assert.doesNotMatch(riga(V.vistaTask(con(mosse, (c) => { c.task[0].mossa = frase; }), ADESSO), 'task_4be2d0'), /task-mossa/, frase);
+    assert.doesNotMatch(riga(V.vistaTask(con(mosse, (c) => { c.task[0].mossa = frase; }), ADESSO), 'ES-21'), /task-mossa/, frase);
   }
-  assert.match(riga(V.vistaTask(con(mosse, (c) => { c.task[0].mossa = 'Scade domani: serve la tua firma.'; }), ADESSO), 'task_4be2d0'), /task-mossa/);
+  assert.match(riga(V.vistaTask(con(mosse, (c) => { c.task[0].mossa = 'Scade domani: serve la tua firma.'; }), ADESSO), 'ES-21'), /task-mossa/);
 });
 
 // ───────────── Persone ─────────────
 
-test('Persone: elenco per punteggio, ricerca e scheda vuota', () => {
+test('Persone: l\'elenco delle schede, la ricerca e la pagina senza una scheda scelta', () => {
   const d = tutto();
   d.persone.reverse();
   const html = V.vistaPersone(d, ADESSO);
   const t = leggibile(html);
-  const posti = ['Giulia Conti', 'Mario Rossi', 'Chiara Fontana', 'Paolo Riva', 'Lucia Bianchi', 'Tom Baker'].map((n) => t.indexOf(n));
+  // senza la memoria dei contatti (quante volte compare ognuno) prima chi si è sentito più di recente, poi i nomi
+  const posti = ['Tom Baker', 'Giulia Conti', 'Mario Rossi', 'Paolo Riva', 'Lucia Bianchi', 'Chiara Fontana'].map((n) => t.indexOf(n));
   assert.ok(posti.every((p) => p >= 0));
   assert.deepEqual([...posti].sort((a, b) => a - b), posti);
   assert.match(html, /<input type="search" id="cerca-persona"[^>]*placeholder="Cerca una persona…"[^>]*data-libero=""/);
@@ -1101,7 +1052,7 @@ test('Persone: elenco per punteggio, ricerca e scheda vuota', () => {
   const filtrato = V.vistaPersone(d, ADESSO, { cerca: 'ACME' });
   assert.equal(conta(filtrato, 'class="persona-riga"'), 2);
   assert.match(filtrato, /value="ACME"/);
-  assert.match(leggibile(V.vistaPersone(d, ADESSO, { cerca: 'zzz' })), /Premi Invio per chiederla a SBK\./);
+  assert.match(leggibile(V.vistaPersone(d, ADESSO, { cerca: 'zzz' })), /Nessuna fra le persone già note\. Premi Invio per cercare la sua scheda\./);
 
   const nessuna = tutto();
   nessuna.persone = [];
@@ -1114,16 +1065,13 @@ test('Persone: la scheda completa con storia e collegati', () => {
   const html = V.vistaPersone(d, ADESSO, ui);
   const t = leggibile(html);
 
-  assert.match(html, /<h2>Mario Rossi<\/h2>/);
+  assert.match(html, /<h2>Mario Rossi <span class="etichetta etichetta-provvisoria">provvisoria<\/span><\/h2>/);
   assert.match(html, /class="iniziali iniziali-grandi" aria-hidden="true">MR</);
-  assert.match(t, /Acme · cerchia attiva/);
+  assert.match(t, /Mario Rossi provvisoria Acme · Head of Partnerships/);
   assert.match(html, /href="mailto:mario\.rossi@acme\.example">mario\.rossi@acme\.example</);
-  assert.match(html, /class="punteggio-numero num">72,4</);
-  assert.match(html, /aria-label="Punteggio 72,4 su 100"><span class="misura-piena w-70">/);
   assert.match(t, /Ultimo contatto: 2 giorni fa \(martedì 10 marzo 2026\)/);
-  assert.match(t, /41 Email · threads/);
-  assert.match(t, /6 Meetings · events/);
-  assert.match(t, /3 Attio notes/);
+  assert.match(t, /41 Email · conversazioni/);
+  assert.match(t, /6 Riunioni/);
   assert.match(t, /Alias mario\.rossi@acme\.example m\.rossi@acme\.example/);
 
   assert.match(t, /Ruoli nel tempo/);
@@ -1148,8 +1096,8 @@ test('Persone: la scheda completa con storia e collegati', () => {
   assert.match(t, /Collegati/);
   assert.match(html, /href="#rispondere\/bz_mario"/);
   assert.match(t, /Bozza Re: Pilot, next steps/);
-  assert.match(html, /href="#task\/task_31d7c2"/);
-  assert.match(t, /Task Send first pilot report to Acme in corso/);
+  assert.match(html, /href="#task\/ES-24"/);
+  assert.match(t, /Task Mandare ad Acme il primo report del pilot in corso/);
   assert.match(html, /href="#task\/ES-15"/);
 
   // Nell'elenco la persona scelta è segnata, anche se il nome è scritto in minuscolo.
@@ -1157,7 +1105,7 @@ test('Persone: la scheda completa con storia e collegati', () => {
   assert.equal(conta(html, 'aria-current="true"'), 1);
 });
 
-test('Persone: poche settimane, senza storia, senza punteggio', () => {
+test('Persone: poche settimane, senza storia', () => {
   const d = tutto();
   const corta = structuredClone(PERSONA_MARIO);
   corta.storia.settimane = [5, 0, 1];
@@ -1171,8 +1119,6 @@ test('Persone: poche settimane, senza storia, senza punteggio', () => {
   const nuda = { nome: 'Chiara Fontana', conteggi: [], alias: [], storia: null };
   const t = leggibile(V.schedaPersona(nuda, { bozze: [], task: [], riunioni: [] }, d, ADESSO));
   assert.match(t, /Chiara Fontana/);
-  assert.match(t, /SBK non ha ancora una storia per questa persona\./);
-  assert.doesNotMatch(t, /punteggio su 100/);
   assert.doesNotMatch(t, /Alias/);
 
   // Un collegato che non è più nei dati resta un collegamento, con un nome generico.
@@ -1181,23 +1127,19 @@ test('Persone: poche settimane, senza storia, senza punteggio', () => {
   assert.match(perso, /Riunione Globex call tra 12 minuti/);
 });
 
-test('Persone: non trovata, SBK che non risponde, in caricamento', () => {
+test('Persone: non trovata, un errore, in caricamento', () => {
   const d = tutto();
   const nonTrovata = leggibile(V.vistaPersone(d, ADESSO, { scheda: { stato: 'non-trovata', nome: 'Ugo Neri' } }));
-  assert.match(nonTrovata, /SBK non conosce «Ugo Neri»\./);
-  assert.doesNotMatch(nonTrovata, /non risponde/);
+  assert.match(nonTrovata, /Non c'è ancora una scheda per «Ugo Neri»\. Per farla preparare scrivi in chat: chi è Ugo Neri/);
+  assert.doesNotMatch(nonTrovata, /non risponde|Non riesco/);
 
-  const guasto = V.vistaPersone(d, ADESSO, { scheda: { stato: 'sbk', nome: 'Mario Rossi', errore: 'SBK non ha risposto in 20 secondi.' } });
-  assert.match(leggibile(guasto), /SBK non risponde in questo momento\./);
-  assert.match(leggibile(guasto), /SBK non ha risposto in 20 secondi\./);
-  assert.doesNotMatch(leggibile(guasto), /non conosce/);
+  const guasto = V.vistaPersone(d, ADESSO, { scheda: { stato: 'errore', nome: 'Mario Rossi', errore: 'Il pannello non risponde.' } });
+  assert.match(leggibile(guasto), /Non riesco a leggere la scheda di «Mario Rossi»\. Il pannello non risponde\. Riprova/);
+  assert.doesNotMatch(leggibile(guasto), /Non c'è ancora/);
   assert.match(guasto, /data-azione="persona-riprova" data-id="Mario Rossi"/);
 
-  const altro = leggibile(V.vistaPersone(d, ADESSO, { scheda: { stato: 'errore', nome: 'Mario Rossi', errore: 'Il pannello non risponde.' } }));
-  assert.match(altro, /Non riesco a leggere la scheda di «Mario Rossi»\./);
-
   const carica = leggibile(V.vistaPersone(d, ADESSO, { scheda: { stato: 'carica', nome: 'Paolo Riva' } }));
-  assert.match(carica, /Chiedo a SBK la scheda di Paolo Riva…/);
+  assert.match(carica, /Cerco la scheda di Paolo Riva…/);
 });
 
 // ───────────── Chat ─────────────
@@ -1227,7 +1169,7 @@ test('Chat: ordine aperto, chat vuota, mittente sconosciuto', () => {
   const d = tutto();
   d.ordini.aperti = 1;
   const html = V.vistaChat(d, ADESSO);
-  assert.match(leggibile(html), /SBK Assistant sta lavorando…/);
+  assert.match(leggibile(html), /Assistente sta lavorando…/);
   assert.match(html, /class="messaggio da-jarvis lavora"/);
   assert.ok(html.indexOf('lavora') > html.lastIndexOf('data-k="msg_007"'));
 
@@ -1235,7 +1177,7 @@ test('Chat: ordine aperto, chat vuota, mittente sconosciuto', () => {
   vuota.chat = [];
   assert.match(leggibile(V.vistaChat(vuota, ADESSO)), /Scrivi qui sotto\./);
   vuota.ordini.aperti = 2;
-  assert.match(leggibile(V.vistaChat(vuota, ADESSO)), /SBK Assistant sta lavorando…/);
+  assert.match(leggibile(V.vistaChat(vuota, ADESSO)), /Assistente sta lavorando…/);
   // con il nome scelto, il suo
   assert.match(leggibile(V.vistaChat({ ...vuota, aspetto: { assistente: 'Orsa' } }, ADESSO)), /Orsa sta lavorando…/);
 
@@ -1253,11 +1195,11 @@ test('vista() sceglie la vista per nome e parte da Oggi', () => {
   assert.equal(V.vista('oggi', d, ADESSO), V.vistaOggi(d, ADESSO));
   // la chat ha la sua pagina (la chat vera ci arriva da app.js); Personalizza e il dettaglio di un riquadro anche
   assert.equal(V.vista('chat', d, ADESSO), V.vistaPaginaChat(d));
-  assert.match(V.vista('chat', d, ADESSO), /^<header class="testata"><h1>Chat con SBK Assistant<\/h1><\/header><div class="posto-chat posto-pagina" data-posto="chat"/);
+  assert.match(V.vista('chat', d, ADESSO), /^<header class="testata"><h1>Chat con Assistente<\/h1><\/header><div class="posto-chat posto-pagina" data-posto="chat"/);
   assert.equal(V.vista('personalizza', d, ADESSO), V.vistaPersonalizza(d, ADESSO));
   assert.equal(V.vista('dettaglio', d, ADESSO, { dettaglio: 'urgenze' }), V.vistaDettaglio('urgenze', d, ADESSO, { dettaglio: 'urgenze' }));
   assert.equal(V.vista('<script>', d, ADESSO), V.vistaOggi(d, ADESSO));
-  assert.deepEqual(V.VISTE.map((v) => v.id), ['oggi', 'rispondere', 'task', 'persone', 'rete', 'chat', 'collega', 'scrivo', 'sumisura', 'personalizza']);
+  assert.deepEqual(V.VISTE.map((v) => v.id), ['oggi', 'rispondere', 'task', 'persone', 'chat', 'collega', 'scrivo', 'sumisura', 'personalizza']);
 });
 
 // ───────────── dati ostili ─────────────
@@ -1275,7 +1217,7 @@ const OSTILI = [
 
 // Chiavi che decidono quale pezzo di pagina si disegna: nella prova «mirata» restano buone,
 // così il dato ostile arriva davvero in ogni scheda.
-const CHIAVI_DI_FORMA = new Set(['stato', 'motivo', 'da', 'livello', 'tipo', 'chiave', 'quadrante', 'fonte:task']);
+const CHIAVI_DI_FORMA = new Set(['stato', 'motivo', 'da', 'tipo', 'chiave', 'fonte:task']);
 
 /** Copia `valore` cambiando ogni stringa con quella data da `cambia`; `tieni` dice quali lasciare. */
 function avvelena(valore, cambia, tieni = () => false, chiave = '', genitore = null) {
@@ -1293,7 +1235,7 @@ function ciclo(lista) {
 }
 
 function tieniLaForma(chiave, valore, genitore) {
-  if (chiave === 'fonte') return valore === 'sbk' || valore === 'manager';
+  if (chiave === 'fonte') return valore === 'manager';
   if (chiave === 'da') return ['tu', 'jarvis', 'sistema'].includes(valore);
   if (chiave === 'tipo') return genitore && 'id' in genitore && !('titolo' in genitore); // solo il tipo di un Rif
   return CHIAVI_DI_FORMA.has(chiave);
@@ -1302,7 +1244,6 @@ function tieniLaForma(chiave, valore, genitore) {
 function uiOstile(dati, persona) {
   const idBozze = dati.bozze.map((b) => b.id);
   return {
-    filtro: 'tutti',
     aperti: dati.task.map((t) => t.id),
     testi: Object.fromEntries(idBozze.slice(0, 2).map((id, i) => [id, OSTILI[(i + 4) % OSTILI.length]])),
     errori: Object.fromEntries([...idBozze.map((id) => 'bozza:' + id), ...dati.task.map((t) => 'task:' + t.id),
@@ -1323,7 +1264,7 @@ test('dati ostili ovunque (anche negli stati e negli id): niente esce come tag o
   const persona = avvelena(PERSONA_MARIO, ciclo(OSTILI));
   const ui = uiOstile(dati, persona);
   const viste = tutteLeViste(dati, ADESSO, ui);
-  for (const stato of ['non-trovata', 'sbk', 'errore', 'carica']) {
+  for (const stato of ['non-trovata', 'errore', 'carica']) {
     viste['persone-' + stato] = V.vistaPersone(dati, ADESSO, { ...ui, scheda: { stato, nome: OSTILI[1], errore: OSTILI[0] } });
   }
   for (const [nome, html] of Object.entries(viste)) {
@@ -1394,15 +1335,12 @@ test('dati ostili nei punti più esposti: nomi, testi di bozza, messaggi, titoli
   d.riunioni[0].brief.punti.risposta = script;
   d.task[0].titolo = img;
   d.task[0].id = script;
-  d.task[0].collegato = { tipo: 'bozza', id: img };
   d.giorno.sintesi = script;
   d.giorno.sezioni[0].voci[0].titolo = img;
   d.giorno.sezioni[0].voci[0].azione = script;
   d.decisioni[0].domanda = script;
   d.decisioni[0].id = img;
-  d.raffreddamento.righe[0].nome = img;
   d.giro.errori = [script];
-  d.sbk = { finto: true, ok: false, errore: img };
 
   const viste = tutteLeViste(d, ADESSO, { aperti: [script] });
   const scriptProtetto = '&lt;script&gt;alert(1)&lt;/script&gt;';
@@ -1441,8 +1379,8 @@ test("nell'HTML generato non ci sono mai style=, gestori on…= né javascript:"
   pagine.scheda = V.vistaPersone(d, ADESSO, { scheda: { stato: 'ok', nome: 'Mario Rossi', persona: PERSONA_MARIO, collegati: COLLEGATI_MARIO } });
   pagine.modifica = V.vistaRispondere(d, ADESSO, { testi: { bz_giulia: 'x' }, copiate: { bz_mario: true }, errori: { 'bozza:bz_paolo': 'errore' } });
   pagine.lavora = V.vistaChat({ ...d, ordini: { aperti: 1 } }, ADESSO);
-  pagine.guasta = V.barra({ ...d, sbk: { finto: false, ok: false, errore: 'giù' } }, ADESSO, 'task');
-  pagine.vuota = V.vistaOggi({ ...d, giorno: null, riunioni: [], decisioni: [], raffreddamento: null }, ADESSO);
+  pagine.guasta = V.barra({ ...d, giro: { ...d.giro, errori: ['la posta non risponde'] } }, ADESSO, 'task');
+  pagine.vuota = V.vistaOggi({ ...d, giorno: null, riunioni: [], decisioni: [] }, ADESSO);
   for (const [nome, html] of Object.entries(pagine)) {
     assert.doesNotMatch(html, /style\s*=/i, nome);
     assert.doesNotMatch(html, /\son[a-z]+\s*=/i, nome);
@@ -1456,17 +1394,16 @@ test("nell'HTML generato non ci sono mai style=, gestori on…= né javascript:"
 
 // Classi che servono solo come appiglio (per le prove o per leggere l'HTML), senza uno stile loro.
 const SOLO_APPIGLIO = new Set(['riunione', 'bozza', 'bozze', 'sez-giorno', 'sez-trapoco', 'sez-decidere', 'sez-urgenze',
-  'piega-piutardi', 'piega-pr', 'piega-voci', 'piega-raffreddano', 'tardi-elenco', 'pr-elenco', 'raffreddano',
-  'voce-oggi', 'voce-rispondere', 'voce-task', 'voce-persone', 'voce-rete', 'sez-gruppi', 'sez-lontane', 'sez-ponti', 'sez-forti', 'legame-rete',
+  'piega-piutardi', 'piega-pr', 'piega-voci', 'tardi-elenco', 'pr-elenco',
+  'voce-oggi', 'voce-rispondere', 'voce-task', 'voce-persone',
   'task-elenco', 'stato-aspetta', 'stato-incorso', 'stato-attesa', 'stato-dafare',
   'gruppo-incorso', 'gruppo-attesa', 'gruppo-dafare', 'gruppo-fatto', 'gruppo-nome',
   'conto-incorso', 'conto-attesa', 'conto-dafare', 'conto-fatto', 'conto-nome',
-  'pallino-dafare', 'fonte-collegata', 'fonte-in-attesa', 'l0', 'quadrante', 'quadrante-q2', 'quadrante-q3', 'quadrante-q4', 'quadrante-qx',
-  'etichetta-fonte',
+  'pallino-dafare', 'fonte-collegata', 'fonte-in-attesa', 'l0',
   // la home a riquadri: le classi che dicono di quale riquadro e di che misura si tratta servono da appiglio
   'voce-chat', 'voce-collega', 'voce-personalizza', 'colonne-4', 'm-piccolo', 'm-largo', 'm-alto', 'm-grande', 'adesso-piena', 'posto-largo', 'posto-alto', 'posto-grande',
-  'q-frase', 'q-chat', 'q-riunioni', 'q-decidere', 'q-urgenze', 'q-avvisi', 'q-risposte', 'q-task', 'q-slack', 'q-persone', 'q-rete',
-  'q-fonti', 'q-giorno', 'q-raffreddano', 'q-pr', 'q-riga-corpo',
+  'q-frase', 'q-chat', 'q-riunioni', 'q-decidere', 'q-urgenze', 'q-risposte', 'q-task', 'q-slack', 'q-persone',
+  'q-fonti', 'q-giorno', 'q-pr', 'q-riga-corpo',
   // in index.html: il posto dove la chat aspetta di essere spostata e quello del benvenuto
   'riserva', 'sopra',
   // «Come scrivo», «Cosa può fare» e «Su misura» nella barra
@@ -1478,14 +1415,12 @@ test('ogni classe usata nelle viste esiste nel foglio di stile', () => {
   const css = leggi('../pannello/pubblico/stile.css');
   const d = tutto();
   d.ordini.aperti = 1;
-  d.sbk = { finto: true, ok: false, errore: 'x' };
-  d.raffreddamento.righe.push({ nome: 'Tom Baker', cerchia: 'active', rapporto: 0.8, stato: 'steady', livello: 'stabile' });
   d.riunioni.push({ ...d.riunioni[0], id: 'evt_x', inizio: '2026-03-12T09:10:00.000Z', brief: null });
   d.task[2].scadenza = '2026-03-01';
   const ui = { testi: { bz_giulia: 'x' }, copiate: { bz_mario: true }, errori: { 'bozza:bz_paolo': 'e', giro: 'e' } };
   const pagine = Object.values(tutteLeViste(d, ADESSO, ui));
   pagine.push(V.vistaPersone(d, ADESSO, { scheda: { stato: 'ok', nome: 'Mario Rossi', persona: PERSONA_MARIO, collegati: COLLEGATI_MARIO } }));
-  pagine.push(V.vistaPersone(d, ADESSO, { scheda: { stato: 'sbk', nome: 'x' } }));
+  pagine.push(V.vistaPersone(d, ADESSO, { scheda: { stato: 'errore', nome: 'x' } }));
   pagine.push(V.vistaPersone(d, ADESSO, { scheda: { stato: 'carica', nome: 'x' } }));
   pagine.push(V.vistaOggi({ ...d, giorno: null }, ADESSO));
   pagine.push(V.vistaChat({ ...d, chat: [], ordini: { aperti: 0 } }, ADESSO));
@@ -1501,7 +1436,6 @@ test('ogni classe usata nelle viste esiste nel foglio di stile', () => {
   assert.ok(usate.size > 120, `poche classi trovate: ${usate.size}`);
   const mancanti = [...usate].filter((c) => !SOLO_APPIGLIO.has(c) && !new RegExp(`\\.${c}(?![A-Za-z0-9_-])`).test(css));
   assert.deepEqual(mancanti, []);
-  for (let p = 0; p <= 100; p += 5) assert.match(css, new RegExp(`\\.w-${p}\\s*\\{\\s*width:`), `manca .w-${p}`);
   for (const livello of ['l1', 'l2', 'l3']) assert.match(css, new RegExp(`\\.cella\\.${livello}\\s*\\{`));
 });
 
@@ -1556,10 +1490,10 @@ test('index.html e stile.css: niente script o stili in linea, niente indirizzi e
 test('viste.js non tocca il DOM né la rete; app.js manda sempre il token e non usa codice in linea', () => {
   const viste = leggi('../pannello/pubblico/viste.js').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(viste, /\b(document|window|fetch|localStorage|innerHTML|navigator)\b/);
-  // viste.js importa solo le regole dell'aspetto, «Come scrivo», le due strade di Slack, «Cosa può fare», «Memoria SBK»,
-  // «Il tuo SBK, il tuo Jarvis, i tuoi md» e «Su misura», anche loro senza DOM e senza rete, la barra del sync e le
+  // viste.js importa solo le regole dell'aspetto, «Come scrivo», le due strade di Slack, «Cosa può fare»,
+  // «Un altro assistente e i tuoi md» e «Su misura», anche loro senza DOM e senza rete, la barra del sync e le
   // regole delle immagini della chat
-  assert.deepEqual([...viste.matchAll(/^\s*import\s[\s\S]*?from\s+'([^']+)'/gm)].map((m) => m[1]), ['./aspetto.js', './scrivo.js', './connettori.js', './permessi.js', './sbk.js', './arrivi.js', './sumisura.js', './configura.js', './immagini-regole.js', './barra-sezione.js']);
+  assert.deepEqual([...viste.matchAll(/^\s*import\s[\s\S]*?from\s+'([^']+)'/gm)].map((m) => m[1]), ['./aspetto.js', './scrivo.js', './connettori.js', './permessi.js', './arrivi.js', './sumisura.js', './configura.js', './immagini-regole.js', './barra-sezione.js']);
   const arrivi = leggi('../pannello/pubblico/arrivi.js').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(arrivi, /\b(document|window|fetch|localStorage|innerHTML|navigator)\b/);
   // configura.js («Configurati da solo» e la barra del sync) disegna e basta: la rete gliela dà app.js
@@ -1611,7 +1545,7 @@ test('viste.js non tocca il DOM né la rete; app.js manda sempre il token e non 
   assert.match(app, /OGNI_NASCOSTA = 15000/);
 });
 
-// ═════════════ modalità «vero»: i dati delle fonti della persona, SBK non collegato ═════════════
+// ═════════════ modalità «vero»: i dati delle fonti della persona ═════════════
 
 /** La scheda provvisoria di una persona come la dà /api/persona in modalità vero. */
 function personaProvvisoria(d) {
@@ -1641,7 +1575,7 @@ function pagineVere(d = vero()) {
   pagine.schedaNuda = V.vistaPersone(d, ADESSO, {
     scheda: { stato: 'ok', nome: 'Lucia Bianchi', persona: { nome: 'Lucia Bianchi', conteggi: [], alias: [], storia: null } },
   });
-  for (const stato of ['carica', 'non-trovata', 'sbk', 'errore']) {
+  for (const stato of ['carica', 'non-trovata', 'errore']) {
     pagine['persone-' + stato] = V.vistaPersone(d, ADESSO, { scheda: { stato, nome: 'Lucia Bianchi', errore: 'Riprova fra poco.' } });
   }
   pagine.nonTrovataMuta = V.vistaPersone(d, ADESSO, { scheda: { stato: 'non-trovata', nome: 'Lucia Bianchi', errore: '' } });
@@ -1654,8 +1588,6 @@ function pagineVere(d = vero()) {
   });
   pagine.senzaBozze = V.vistaRispondere(con(d, (c) => { c.bozze = []; }), ADESSO);
   pagine.senzaTask = V.vistaTask(con(d, (c) => { c.task = []; }), ADESSO);
-  pagine.taskDiJarvis = V.vistaTask(con(d, (c) => { c.task[3] = { ...c.task[3], fonte: 'sbk', perche: 'Scadenza vicina.' }; }), ADESSO,
-    { aperti: d.task.map((t) => t.id) });
   pagine.primoGiro = oggi(con(d, (c) => {
     c.giro.ultimo = null;
     c.riunioni[0].brief.punti = null;
@@ -1667,8 +1599,6 @@ function pagineVere(d = vero()) {
   pagine.spento = V.barra(con(d, (c) => { c.cervello = { acceso: false, dal: null, inCoda: 0 }; c.fonti = null; c.collegamenti = null; }), ADESSO, 'task');
   // Il server di prima non manda `collegamenti`: il riquadro delle fonti ripiega sull'ultima lettura.
   pagine.guasta = V.barra(con(d, (c) => {
-    c.sbk.ok = false;
-    c.sbk.errore = 'le fonti non si leggono';
     c.giro.errori = ['pr: gh non risponde'];
     delete c.collegamenti;
     c.fonti.voci[1] = { nome: 'Slack', esito: 'manca' };
@@ -1689,9 +1619,7 @@ test('tutto-vero.json ha la forma di /api/tutto in modalità vero e solo dati in
   const d = vero();
   assert.equal(d.adesso, ADESSO);
   assert.equal(d.modo, 'vero');
-  assert.deepEqual(d.sbk, { tipo: 'nessuno', finto: false, ok: true });
   assert.equal(d.giorno, null);
-  assert.equal(d.raffreddamento, null);
   for (const chiave of ['nome', 'persona', 'accento', 'giro', 'riunioni', 'bozze', 'task', 'decisioni', 'persone', 'chat', 'ordini',
     'cervello', 'pr', 'sessioni', 'fonti', 'collegamenti']) {
     assert.ok(chiave in d, `manca ${chiave}`);
@@ -1702,11 +1630,11 @@ test('tutto-vero.json ha la forma di /api/tutto in modalità vero e solo dati in
   assert.equal(d.fonti.voci.filter((v) => v.esito === 'ok').length, 3);
   assert.deepEqual(d.fonti.voci.filter((v) => v.esito !== 'ok').map((v) => [v.esito, Boolean(v.dettaglio)]), [['errore', true]]);
 
-  // `collegamenti`: le dieci fonti a cui la persona si deve collegare, con stati misti e, per ognuna, come ci si collega.
+  // `collegamenti`: le nove fonti a cui la persona si deve collegare, con stati misti e, per ognuna, come ci si collega.
   assert.deepEqual(d.collegamenti.voci.map((v) => v.nome), ['Task manager', 'Calendario', 'Posta', 'Slack', 'GitHub', 'CloudWatch (log AWS)',
-    'Database di produzione (sola lettura)', 'PostHog', 'Clarity', 'SBK']);
+    'Database di produzione (sola lettura)', 'PostHog', 'Clarity']);
   const perStato = (stato) => d.collegamenti.voci.filter((v) => v.stato === stato).length;
-  assert.deepEqual(['collegata', 'da-collegare', 'errore', 'in-attesa'].map(perStato), [5, 3, 1, 1]);
+  assert.deepEqual(['collegata', 'da-collegare', 'errore', 'in-attesa'].map(perStato), [5, 2, 1, 1]);
   for (const v of d.collegamenti.voci) {
     assert.deepEqual(Object.keys(v), ['id', 'nome', 'stato', 'letta', 'dettaglio', 'come'], v.id);
     assert.match(v.id, /^[a-z-]+$/);
@@ -1839,14 +1767,14 @@ test('linkSicuro lascia passare solo gli indirizzi https:// validi', () => {
   }
 });
 
-test('la modalità è scritta in grande nella barra: dati veri, dati di esempio, oppure come prima', () => {
+test('la modalità è scritta in grande nella barra: dati veri o dati di esempio', () => {
   const css = leggi('../pannello/pubblico/stile.css');
   const d = vero();
   const html = V.barra(d, ADESSO, 'oggi');
   const t = leggibile(html);
   assert.ok(html.includes('<div class="modo modo-vero" data-k="modo"><strong class="modo-nome">dati veri</strong>' +
     '<span class="modo-sotto">fonti in sola lettura · niente parte da solo</span></div>'));
-  assert.match(t, /SBK Assistant dati veri fonti in sola lettura · niente parte da solo Oggi/);
+  assert.match(t, /Assistente dati veri fonti in sola lettura · niente parte da solo Oggi/);
   assert.doesNotMatch(t, /dati di esempio/);
   // Sta sotto il nome e prima delle viste.
   assert.ok(html.indexOf('class="marca-nome"') < html.indexOf('class="modo '));
@@ -1854,21 +1782,18 @@ test('la modalità è scritta in grande nella barra: dati veri, dati di esempio,
   assert.equal(V.modoDi(d), 'vero');
   assert.deepEqual(V.contatori(d, ADESSO), { oggi: 2, rispondere: 3, task: 4, persone: 0, chat: 0, scrivo: 0, sumisura: 0 });
 
-  // Il server nuovo in modalità esempio: stessa etichetta, grande uguale, in ambra.
-  const esempio = V.barra({ ...tutto(), modo: 'esempio' }, ADESSO, 'oggi');
+  // In modalità esempio: stessa etichetta, grande uguale, in ambra.
+  const esempio = V.barra(tutto(), ADESSO, 'oggi');
   assert.ok(esempio.includes('<div class="modo modo-esempio" data-k="esempio"><strong class="modo-nome">dati di esempio</strong></div>'));
   assert.doesNotMatch(esempio, /dati veri|modo-vero|modo-sotto|fonti in sola lettura/);
   assert.equal(conta(esempio, 'class="modo '), 1);
-  assert.match(V.barra({ ...tutto(), modo: 'esempio', sbk: { tipo: 'comando', finto: false, ok: true } }, ADESSO, 'oggi'), /class="modo modo-esempio"/);
 
-  // Il server di prima non dice la modalità: vale `sbk.finto`, come sempre.
-  const vecchio = tutto();
-  assert.equal('modo' in vecchio, false);
-  assert.match(V.barra(vecchio, ADESSO, 'oggi'), /<div class="modo modo-esempio" data-k="esempio"><strong class="modo-nome">dati di esempio<\/strong><\/div>/);
-  vecchio.sbk.finto = false;
-  assert.doesNotMatch(V.barra(vecchio, ADESSO, 'oggi'), /class="modo|dati di esempio|dati veri/);
-  assert.doesNotMatch(V.barra({ nome: 'SBK Assistant', giro: {} }, ADESSO), /class="modo/);
-  for (const strano of [tutto(), null, undefined, {}, { modo: 'VERO' }, { modo: ' vero' }, { modo: true }, { modo: ['vero'] }]) {
+  // Un server che non dice la modalità: nessuna etichetta, e le viste fanno come con i dati di esempio.
+  const muto = tutto();
+  delete muto.modo;
+  assert.doesNotMatch(V.barra(muto, ADESSO, 'oggi'), /class="modo|dati di esempio|dati veri/);
+  assert.doesNotMatch(V.barra({ nome: 'Assistente', giro: {} }, ADESSO), /class="modo/);
+  for (const strano of [tutto(), muto, null, undefined, {}, { modo: 'VERO' }, { modo: ' vero' }, { modo: true }, { modo: ['vero'] }]) {
     assert.equal(V.modoDi(strano), 'esempio');
   }
   assert.equal(V.modoDi({ modo: 'vero' }), 'vero');
@@ -1896,13 +1821,13 @@ test('il riquadro «Fonti» in fondo alla barra: tutte le fonti a cui collegarsi
   const html = V.barra(d, ADESSO, 'oggi');
   const riquadro = riquadroFonti(html);
   assert.ok(riquadro.startsWith('<section class="fonti-riquadro" data-k="fonti" aria-label="Fonti a cui collegarsi">' +
-    '<div class="fonti-testa"><h2 class="fonti-titolo"><a class="fonti-titolo-link" href="#fonti">Fonti</a></h2><span class="fonti-conto num">5 su 10 collegate</span></div>' +
+    '<div class="fonti-testa"><h2 class="fonti-titolo"><a class="fonti-titolo-link" href="#fonti">Fonti</a></h2><span class="fonti-conto num">5 su 9 collegate</span></div>' +
     '<ul class="fonti-voci" role="list"><li class="fonte fonte-errore" data-k="calendario"'));
   assert.ok(riquadro.endsWith('</ul><p class="fonti-piede">controllate 2 min fa</p></section>'));
-  // Tutte e dieci, una riga ciascuna. In cima quelle che chiedono una mossa (in errore, da collegare, non ancora
+  // Tutte e nove, una riga ciascuna. In cima quelle che chiedono una mossa (in errore, da collegare, non ancora
   // controllate), poi le collegate; dentro ogni stato resta l'ordine del server.
   assert.deepEqual([...riquadro.matchAll(/<li class="fonte fonte-([a-z-]+)" data-k="([a-z-]+)"/g)].map((m) => `${m[2]}: ${m[1]}`), [
-    'calendario: errore', 'cloudwatch: da-collegare', 'database: da-collegare', 'sbk: da-collegare', 'clarity: in-attesa',
+    'calendario: errore', 'cloudwatch: da-collegare', 'database: da-collegare', 'clarity: in-attesa',
     'task-manager: collegata', 'posta: collegata', 'slack: collegata', 'github: collegata', 'posthog: collegata']);
 
   // Collegata: una riga sola con pallino, nome e quando è stata letta. La parola «collegata» c'è nel titolo e per
@@ -1929,20 +1854,21 @@ test('il riquadro «Fonti» in fondo alla barra: tutte le fonti a cui collegarsi
     '<span class="fonte-dettaglio"><strong class="fonte-parola">errore</strong> · Accesso scaduto.</span>' +
     '<span class="fonte-come">Rifai l&#39;accesso al connettore del calendario dalle impostazioni di Claude.</span></a></li>'));
   // Da collegare e mai letta: niente a destra.
-  assert.ok(riquadro.includes('<span class="fonte-nome">SBK</span></span><span class="fonte-dettaglio"><strong class="fonte-parola">da collegare</strong>' +
-    ' · SBK non è collegato a questo pannello.</span><span class="fonte-come">Si collega dalla configurazione, quando SBK è installato.</span></a></li>'));
+  assert.ok(riquadro.includes('<span class="fonte-nome">CloudWatch (log AWS)</span></span><span class="fonte-dettaglio"><strong class="fonte-parola">da collegare</strong>' +
+    ' · Il controllo non è passato: collegamento assente o scaduto, oppure la rete non risponde.</span>' +
+    '<span class="fonte-come">Dal terminale rifai l&#39;accesso ad AWS con il tuo profilo, poi fai un giro.</span></a></li>'));
   // Non ancora controllata: neutra.
   assert.ok(riquadro.includes('<li class="fonte fonte-in-attesa" data-k="clarity" title="Clarity: in attesa · Non ancora controllata. · Metti la chiave nel file delle chiavi.">' +
     '<a class="fonte-link" href="#fonti/clarity"><span class="fonte-riga"><span class="pallino pallino-in-attesa" aria-hidden="true"></span><span class="fonte-nome">Clarity</span></span>' +
     '<span class="fonte-dettaglio"><strong class="fonte-parola">in attesa</strong> · Non ancora controllata.</span>'));
-  assert.match(leggibile(riquadro), /^ Fonti 5 su 10 collegate Calendario ultima lettura ieri errore · Accesso scaduto\. Rifai l'accesso al connettore del calendario dalle impostazioni di Claude\. CloudWatch \(log AWS\) da collegare · Il controllo non è passato/);
+  assert.match(leggibile(riquadro), /^ Fonti 5 su 9 collegate Calendario ultima lettura ieri errore · Accesso scaduto\. Rifai l'accesso al connettore del calendario dalle impostazioni di Claude\. CloudWatch \(log AWS\) da collegare · Il controllo non è passato/);
   assert.match(leggibile(riquadro), /Task manager collegata, letta 4 min fa Posta collegata, letta 4 min fa Slack collegata, letta 4 min fa GitHub collegata, letta 2 min fa PostHog collegata, letta 2 min fa Chiave presente \(non provata\)\. controllate 2 min fa ?$/);
 
   // Niente è detto solo dal colore: ogni riga ha il pallino del suo stato, la parola (scritta o per i lettori di
   // schermo) e il titolo che comincia con nome e stato.
   const parole = { collegata: 'collegata', 'da-collegare': 'da collegare', errore: 'errore', 'in-attesa': 'in attesa' };
   const righe = [...riquadro.matchAll(/<li class="fonte fonte-([a-z-]+)" data-k="[^"]*" title="([^"]*)">([\s\S]*?)<\/li>/g)];
-  assert.equal(righe.length, 10);
+  assert.equal(righe.length, 9);
   for (const [, stato, titolo, conLink] of righe) {
     assert.match(conLink, /^<a class="fonte-link" href="#fonti\/[a-z-]+">[\s\S]*<\/a>$/, titolo);
     const dentro = conLink.replace(/^<a [^>]*>/, '').replace(/<\/a>$/, '');
@@ -1959,7 +1885,7 @@ test('il riquadro «Fonti» in fondo alla barra: tutte le fonti a cui collegarsi
 
   // Tutte collegate: il conto lo dice (in verde, con le parole). Nessuna voce: lo dice in una riga.
   const tutte = riquadroFonti(V.barra(con(d, (c) => { for (const v of c.collegamenti.voci) v.stato = 'collegata'; }), ADESSO, 'oggi'));
-  assert.ok(tutte.includes('<span class="fonti-conto fonti-tutte num">10 su 10 collegate</span>'));
+  assert.ok(tutte.includes('<span class="fonti-conto fonti-tutte num">9 su 9 collegate</span>'));
   // …e una collegata che non ha mai avuto un'ora di lettura lo dice con la parola, a destra.
   assert.ok(tutte.includes('<span class="fonte-nome">Clarity</span><span class="fonte-quando">collegata</span></span>'));
   const nessuna = riquadroFonti(V.barra(con(d, (c) => { c.collegamenti.voci = []; c.collegamenti.controllato = null; }), ADESSO, 'oggi'));
@@ -1988,7 +1914,7 @@ test('il riquadro «Fonti» in fondo alla barra: tutte le fonti a cui collegarsi
 
   // Anche con i dati di esempio il riquadro c'è, se il server manda le fonti: una per stato.
   const esempio = riquadroFonti(V.barra(tutto(), ADESSO, 'oggi'));
-  assert.match(leggibile(esempio), /^ Fonti 2 su 5 collegate Calendario ultima lettura ieri errore · Accesso scaduto\. .* Posta da collegare Collega il connettore della posta dalle impostazioni di Claude\. GitHub in attesa · Non ancora controllata\. Dal terminale: gh auth login\. SBK collegata, letta 2 min fa È il sostituto di prova, non SBK vero\. Task manager collegata, letta 2 min fa controllate 2 min fa ?$/);
+  assert.match(leggibile(esempio), /^ Fonti 2 su 5 collegate Calendario ultima lettura ieri errore · Accesso scaduto\. .* Posta da collegare Collega il connettore della posta dalle impostazioni di Claude\. GitHub in attesa · Non ancora controllata\. Dal terminale: gh auth login\. Slack collegata, letta 2 min fa Sola lettura\. Task manager collegata, letta 2 min fa controllate 2 min fa ?$/);
   for (const stato of Object.keys(parole)) assert.equal(conta(esempio, `class="pallino pallino-${stato}"`), stato === 'collegata' ? 2 : 1, stato);
 });
 
@@ -2021,85 +1947,82 @@ test('il riquadro «Fonti» sta fisso in fondo alla barra e, se non c\'è posto,
   assert.match(regola('.pallino-in-attesa'), /border-color:\s*var\(--testo-3\);[^}]*background:\s*transparent;/);
 });
 
-/** La memoria di SBK come la manda il server (persone inventate). */
+/** Le persone che l'assistente ha imparato dalle fonti, come le manda il server (inventate). */
 function conMemoria(d) {
   return con(d, (c) => {
-    c.memoria = {
-      aggiornata: '2026-03-12T08:18:00.000Z', totale: 240, attive7: 12, ferme30: 180, scartate: 0,
+    c.tuaMemoria = {
+      personeTotali: 240, argomenti: [], argomentiTotali: 0, quante: 240, dimenticati: 0, vuota: false,
       persone: [
-        { nome: 'Giulia Conti', email: 'giulia.conti@globex.example', dominio: 'globex.example', punteggio: 72, cerchia: 'inner', fonti: 3, canali: [{ etichetta: 'Email', unita: 'messaggi', numero: 24 }], primoContatto: '2025-06-01', ultimoContatto: '2026-03-10' },
-        { nome: 'Chiara Fontana', email: 'chiara.fontana@initech.example', dominio: 'initech.example', punteggio: 17.4, cerchia: 'active', fonti: 1, canali: [], primoContatto: '2025-11-20', ultimoContatto: '2026-01-02' },
-        { nome: 'Luca Moretti', email: null, dominio: null, punteggio: 9, cerchia: null, fonti: 1, canali: [], primoContatto: null, ultimoContatto: null },
+        { id: 'p1', nome: 'Giulia Conti', email: 'giulia.conti@globex.example', volte: 72, fonti: ['posta', 'calendario'] },
+        { id: 'p2', nome: 'Chiara Fontana', email: 'chiara.fontana@initech.example', volte: 17, fonti: ['posta'] },
+        { id: 'p3', nome: 'Luca Moretti', email: null, volte: 1, fonti: ['slack'] },
       ],
     };
   });
 }
 
-test('Persone: l\'elenco è la memoria di SBK, con cerchia e ultimo contatto, più le schede che SBK non ha', () => {
+/** Le righe dell'elenco delle persone, come si leggono. */
+const righePersone = (html) => [...html.matchAll(/<a class="persona-riga"[\s\S]*?<\/a>/g)].map((m) => leggibile(m[0]).trim());
+
+test('Persone: l\'elenco mette insieme le schede e le persone imparate dalle fonti, prima chi è più presente', () => {
   const d = conMemoria(vero());
-  // le schede già note (nel finto: preparate dal cervello) che SBK non conosce si aggiungono; quelle che conosce no
   d.persone = [
-    { nome: 'Giulia Conti', email: 'giulia.conti@globex.example', azienda: 'Globex', punteggio: 72, ultimoContatto: '2026-03-10' },
-    { nome: 'Tom Baker', email: null, azienda: 'Acme', punteggio: null, ultimoContatto: null },
+    { nome: 'Giulia Conti', email: 'giulia.conti@globex.example', azienda: 'Globex', ultimoContatto: '2026-03-10' },
+    { nome: 'Tom Baker', email: null, azienda: 'Acme', ultimoContatto: null },
   ];
-  assert.deepEqual(V.personeInElenco(d).map((p) => [p.nome, Boolean(p.inMemoria)]), [
-    ['Giulia Conti', true], ['Chiara Fontana', true], ['Luca Moretti', true], ['Tom Baker', false]]);
+  assert.deepEqual(V.personeInElenco(d).map((p) => [p.nome, p.volte, p.scheda]), [
+    ['Giulia Conti', 72, true], ['Chiara Fontana', 17, false], ['Luca Moretti', 1, false], ['Tom Baker', 0, true]]);
 
   const html = V.vistaPersone(d, ADESSO);
-  controllaSicuro(html, 'persone con memoria');
+  controllaSicuro(html, 'persone con la memoria');
   const conto = /<div class="memoria-conto" data-k="memoria">[\s\S]*?<\/div>/.exec(html)[0];
-  assert.match(leggibile(conto), /^ SBK conosce 240 persone · aggiornata 1 ora fa 12 sentite negli ultimi 7 giorni · 180 ferme da più di 30 Qui le prime 3 per punteggio: le altre cercale per nome\. $/);
-  const righe = [...html.matchAll(/<a class="persona-riga"[\s\S]*?<\/a>/g)].map((m) => leggibile(m[0]).trim());
-  assert.deepEqual(righe, [
-    'GC Giulia Conti globex.example cerchia stretta · 2 giorni fa 72',
-    'CF Chiara Fontana initech.example cerchia attiva · 2 mesi fa 17',
-    'LM Luca Moretti 9',
+  assert.match(leggibile(conto), /^ Conosco 240 persone Qui le prime 4: le altre cercale per nome\. Apri la tua memoria $/);
+  assert.match(conto, /href="#memoria"/, 'porta dove si vede, e si cancella, quello che ha imparato');
+  assert.deepEqual(righePersone(html), [
+    'GC Giulia Conti Globex 2 giorni fa · 72 contatti',
+    'CF Chiara Fontana chiara.fontana@initech.example 17 contatti · senza scheda',
+    'LM Luca Moretti 1 contatto · senza scheda',
     'TB Tom Baker Acme',
   ]);
-  // la ricerca guarda anche il dominio
-  assert.deepEqual([...V.vistaPersone(d, ADESSO, { cerca: 'initech' }).matchAll(/class="persona-riga-nome">([^<]*)</g)].map((m) => m[1]), ['Chiara Fontana']);
+  // la ricerca guarda anche l'azienda e l'email
+  const trovate = (cerca) => [...V.vistaPersone(d, ADESSO, { cerca }).matchAll(/class="persona-riga-nome">([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(trovate('initech'), ['Chiara Fontana']);
+  assert.deepEqual(trovate('acme'), ['Tom Baker']);
 
-  // la memoria che non si legge lo dice, al posto del conto; senza memoria (server di prima) l'elenco è quello di sempre
-  const rotta = V.vistaPersone(con(d, (c) => { c.memoria = { persone: [], errore: 'SBK non ha ancora preparato la sua memoria: va fatta la sua preparazione (sbk-prepara).' }; }), ADESSO);
-  assert.match(rotta, /<p class="discreto persone-nota memoria-nota" data-k="memoria">SBK non ha ancora preparato la sua memoria/);
-  const diPrima = V.vistaPersone(con(d, (c) => { delete c.memoria; }), ADESSO);
-  assert.doesNotMatch(diPrima, /memoria-conto|memoria-nota/);
-  assert.deepEqual([...diPrima.matchAll(/class="persona-riga-nome">([^<]*)</g)].map((m) => m[1]), ['Giulia Conti', 'Tom Baker']);
+  // senza la memoria restano le schede; con tutte in elenco non si rimanda alla ricerca
+  const soloSchede = V.vistaPersone(con(d, (c) => { delete c.tuaMemoria; }), ADESSO);
+  assert.deepEqual(righePersone(soloSchede).map((r) => r.slice(3, 12)), ['Giulia Co', 'Tom Baker']);
+  assert.match(leggibile(soloSchede), /Conosco 2 persone Apri la tua memoria/);
+  assert.doesNotMatch(soloSchede, /Qui le prime/);
+  // senza nessuno, niente conto
+  assert.doesNotMatch(V.vistaPersone(con(d, (c) => { delete c.tuaMemoria; c.persone = []; }), ADESSO), /memoria-conto/);
 
-  // nomi e domini ostili restano testo
-  const ostile = V.vistaPersone(con(d, (c) => { c.memoria.persone[0].nome = '<img src=x onerror=alert(1)>'; c.memoria.persone[0].dominio = '"><script>x</script>'; c.memoria.persone[0].cerchia = 'constructor'; }), ADESSO);
+  // nomi ed email ostili restano testo
+  const ostile = V.vistaPersone(con(d, (c) => {
+    Object.assign(c.tuaMemoria.persone[1], { nome: '<img src=x onerror=alert(1)>', email: '"><script>x</script>' });
+  }), ADESSO);
   controllaSicuro(ostile, 'memoria ostile');
-  assert.doesNotMatch(ostile, /<img|<script|constructor/);
+  assert.doesNotMatch(ostile, /<img|<script/);
+  // le classi dell'elenco hanno il loro stile
+  const css = leggi('../pannello/pubblico/stile.css');
+  for (const classe of ['memoria-conto', 'persona-riga-sotto']) assert.match(css, new RegExp(`\\.${classe}\\s*\\{`), classe);
 });
 
 test('Persone: due omonimi della memoria sono due righe, ognuna con la sua email, e si segna solo quella aperta', () => {
   const d = con(conMemoria(vero()), (c) => {
     c.persone = [];
-    c.memoria.persone = [
-      { nome: 'Marco Rossi', email: 'a@esempio.example', dominio: 'esempio.example', punteggio: 40, cerchia: 'affinity', fonti: 1, canali: [], primoContatto: null, ultimoContatto: null },
-      { nome: 'Marco Rossi', email: 'b@esempio.example', dominio: 'esempio.example', punteggio: 20, cerchia: 'active', fonti: 1, canali: [], primoContatto: null, ultimoContatto: null },
+    c.tuaMemoria.persone = [
+      { id: 'p1', nome: 'Marco Rossi', email: 'a@esempio.example', volte: 40, fonti: ['posta'] },
+      { id: 'p2', nome: 'Marco Rossi', email: 'b@esempio.example', volte: 20, fonti: ['posta'] },
     ];
   });
-  const scheda = { stato: 'ok', nome: 'b@esempio.example', persona: { nome: 'Marco Rossi', email: 'b@esempio.example', punteggio: 20 }, collegati: null };
+  const scheda = { stato: 'ok', nome: 'b@esempio.example', persona: { nome: 'Marco Rossi', email: 'b@esempio.example' }, collegati: null };
   const html = V.vistaPersone(d, ADESSO, { scheda });
   const righe = [...html.matchAll(/<li data-k="([^"]*)"><a class="persona-riga" href="([^"]*)"( aria-current="true")?>/g)].map((m) => [m[1], m[2], Boolean(m[3])]);
   assert.deepEqual(righe, [
     ['a@esempio.example', '#persone/a%40esempio.example', false],
     ['b@esempio.example', '#persone/b%40esempio.example', true],
   ]);
-});
-
-test('Persone: la scheda dice da quando SBK conosce la persona', () => {
-  const persona = { nome: 'Giulia Conti', punteggio: 72, ultimoContatto: '2026-03-10', primoContatto: '2025-06-01', storia: { cerchia: 'inner', ruoli: [], promesse: [], contatti: [], settimane: [] } };
-  const html = V.schedaPersona(persona, null, vero(), ADESSO);
-  assert.match(leggibile(html), /Ultimo contatto: 2 giorni fa \(martedì 10 marzo 2026\) · primo contatto: 1 giu 2025 /);
-  assert.match(leggibile(html), /cerchia stretta/);
-  // lo stesso giorno non si ripete; senza primo contatto la riga è quella di sempre
-  assert.doesNotMatch(V.schedaPersona({ ...persona, primoContatto: '2026-03-10' }, null, vero(), ADESSO), /primo contatto/);
-  assert.doesNotMatch(V.schedaPersona({ ...persona, primoContatto: undefined }, null, vero(), ADESSO), /primo contatto/);
-  // le classi nuove hanno il loro stile
-  const css = leggi('../pannello/pubblico/stile.css');
-  for (const classe of ['memoria-conto', 'memoria-nota', 'persona-riga-sotto']) assert.match(css, new RegExp(`\\.${classe}\\s*\\{`), classe);
 });
 
 /** Lo stato vero con la guida del collegamento su alcune fonti, come la manda il server nuovo. */
@@ -2113,7 +2036,7 @@ function conGuida() {
     });
     Object.assign(per.posthog, { tipo: 'chiave', pagina: 'https://servizio.esempio.example/chiavi', passi: ['Crea la chiave.'] });
     Object.assign(per.cloudwatch, { tipo: 'comando', passi: ['Rifai il login AWS.'] });
-    Object.assign(per.sbk, { tipo: 'fisso' });
+    Object.assign(per.clarity, { tipo: 'fisso' });
   });
 }
 
@@ -2125,11 +2048,11 @@ test('il clic su una fonte porta alla sua scheda guidata: passi, «Avvia il coll
   const html = V.vistaFonti(d, ADESSO, { fonte: 'github' });
   assert.equal(V.vista('fonti', d, ADESSO, { fonte: 'github' }), html);
   controllaSicuro(html, 'fonti', { esterni: true });
-  assert.match(leggibile(html), /^ Fonti Collega le fonti da cui SBK Assistant legge, in sola lettura\. Il login lo fai sempre tu, con il tuo account: SBK Assistant non vede password né codici\./);
+  assert.match(leggibile(html), /^ Fonti Collega le fonti da cui Assistente legge, in sola lettura\. Il login lo fai sempre tu, con il tuo account: Assistente non vede password né codici\./);
 
   // una scheda per fonte, nello stesso ordine del riquadro (prima quelle da sistemare)
   assert.deepEqual([...html.matchAll(/<article class="scheda fonte-scheda fonte-([a-z-]+)[^"]*" id="fonte-([a-z-]+)"/g)].map((m) => `${m[2]}: ${m[1]}`), [
-    'calendario: errore', 'cloudwatch: da-collegare', 'database: da-collegare', 'sbk: da-collegare', 'clarity: in-attesa',
+    'calendario: errore', 'cloudwatch: da-collegare', 'database: da-collegare', 'clarity: in-attesa',
     'task-manager: collegata', 'posta: collegata', 'slack: collegata', 'github: collegata', 'posthog: collegata']);
   const scheda = (id) => new RegExp(`<article [^>]*id="fonte-${id}"[\\s\\S]*?</article>`).exec(html)[0];
 
@@ -2149,8 +2072,8 @@ test('il clic su una fonte porta alla sua scheda guidata: passi, «Avvia il coll
   assert.match(scheda('posthog'), /<a class="collegamento esterno" data-k="pagina" href="https:\/\/servizio\.esempio\.example\/chiavi" target="_blank" rel="noopener noreferrer"><span>Apri la pagina<\/span><\/a>/);
   const ostile = V.vistaFonti(con(d, (c) => { c.collegamenti.voci.find((v) => v.id === 'posthog').pagina = 'javascript:alert(1)'; }), ADESSO);
   assert.doesNotMatch(ostile, /Apri la pagina|javascript:/);
-  // una fonte d'esempio non si verifica; una senza guida (server di prima) mostra il «come» come passo, senza pulsanti
-  assert.doesNotMatch(scheda('sbk'), /<button/);
+  // una fonte senza niente da controllare non si verifica; una senza guida (server di prima) mostra il «come» come passo, senza pulsanti
+  assert.doesNotMatch(scheda('clarity'), /<button/);
   assert.match(scheda('calendario'), /<ol class="fonte-passi"><li>Rifai l&#39;accesso al connettore del calendario dalle impostazioni di Claude\.<\/li><\/ol>/);
   assert.doesNotMatch(scheda('calendario'), /<button/);
 
@@ -2235,12 +2158,12 @@ test('con un server di prima (senza collegamenti) il riquadro «Fonti» ripiega 
 
   // Se il server nuovo manda tutti e due, vale `collegamenti`.
   const tutti = riquadroFonti(V.barra(vero(), ADESSO, 'oggi'));
-  assert.match(tutti, /5 su 10 collegate/);
+  assert.match(tutti, /5 su 9 collegate/);
   assert.doesNotMatch(tutti, /Gmail|va rifatto il collegamento/);
 
   // Né `collegamenti` né `fonti`: il riquadro non c'è, e la barra finisce con lo stato del giro.
   const senzaNiente = [con(d, (c) => { c.fonti = null; }), con(d, (c) => { delete c.fonti; }), con(d, (c) => { c.fonti = 'x'; }),
-    con(tutto(), (c) => { delete c.collegamenti; }), { nome: 'SBK Assistant', giro: {} }, {}, null, undefined];
+    con(tutto(), (c) => { delete c.collegamenti; }), { nome: 'Assistente', giro: {} }, {}, null, undefined];
   for (const dati of senzaNiente) {
     const barra = V.barra(dati, ADESSO, 'oggi');
     assert.doesNotMatch(barra, /fonti-riquadro|fonti-voci|collegate|class="fonte /, JSON.stringify(dati)?.slice(0, 60));
@@ -2338,8 +2261,8 @@ test('Oggi in modalità vero: la riunione si apre, il brief è provvisorio e ha 
   assert.equal(conta(t, 'Apri la riunione'), 2);
 
   assert.ok(scheda.includes('<p class="discreto piede" data-k="piede">brief preparato 6 min fa ' +
-    '<span class="etichetta etichetta-provvisoria">provvisorio, senza SBK</span></p>'));
-  assert.equal(conta(html, 'provvisorio, senza SBK'), 1);
+    '<span class="etichetta etichetta-provvisoria">provvisorio</span></p>'));
+  assert.equal(conta(html, 'etichetta-provvisoria'), 1);
   assert.ok(scheda.includes('<div class="partecipante-note"><span class="mini-titolo">Note</span><p class="note-testo">' +
     'Ieri ha mandato la terza versione della bozza di accordo.\nAspetta una risposta su due punti: tetto di responsabilità e preavviso.</p></div>'));
   assert.equal(conta(html, 'class="partecipante-note"'), 1, 'solo chi ha le note');
@@ -2359,8 +2282,7 @@ test('Oggi in modalità vero: la riunione si apre, il brief è provvisorio e ha 
   assert.match(t, /Il giorno Apri Il giorno Il riassunto del giorno lo prepara il cervello alla prima lettura delle fonti\. /);
   assert.match(t, /Riunioni Apri Riunioni Tra poco .* Più tardi /);
   assert.ok(html.includes('<p class="nota-riga" data-k="riassunto">Il riassunto del giorno lo prepara il cervello alla prima lettura delle fonti.</p>'));
-  assert.doesNotMatch(t, /primo giro|Chiedo a SBK|Il brief di oggi non è ancora arrivato/);
-  assert.match(t, /Si raffreddano Apri Si raffreddano Nessuna relazione si sta raffreddando\./);
+  assert.doesNotMatch(t, /primo giro|Il brief di oggi non è ancora arrivato/);
   const primo = leggibile(oggi(con(d, (c) => { c.giro.ultimo = null; })));
   assert.match(primo, /Il riassunto del giorno lo prepara il cervello alla prima lettura delle fonti\./);
   assert.doesNotMatch(primo, /Sto facendo il primo giro/);
@@ -2373,14 +2295,14 @@ test('Oggi in modalità vero: la riunione si apre, il brief è provvisorio e ha 
   assert.doesNotMatch(oggi(con(d, (c) => { c.riunioni[0].brief.provvisorio = false; })), /etichetta-provvisoria/);
   assert.doesNotMatch(oggi(con(d, (c) => { c.riunioni[0].brief.provvisorio = 'sì'; })), /etichetta-provvisoria/);
   const senzaOra = oggi(con(d, (c) => { c.riunioni[0].brief.preparato = null; c.riunioni[0].brief.punti = null; }));
-  assert.ok(senzaOra.includes('<p class="discreto piede" data-k="piede"><span class="etichetta etichetta-provvisoria">provvisorio, senza SBK</span></p>'));
+  assert.ok(senzaOra.includes('<p class="discreto piede" data-k="piede"><span class="etichetta etichetta-provvisoria">provvisorio</span></p>'));
   assert.match(leggibile(senzaOra), /Punti aperti Non ci sono punti aperti per questa riunione\./);
   assert.doesNotMatch(leggibile(senzaOra), /memoria/i);
 
-  // Con lo stato d'esempio di sempre non cambia niente: né collegamenti, né etichette, né note.
+  // Con i dati di esempio: niente collegamenti verso fuori e niente note, e il brief è provvisorio anche lì.
   const esempio = oggi(tutto());
-  assert.doesNotMatch(esempio, /Apri la riunione|etichetta-provvisoria|partecipante-note|target=/);
-  assert.match(esempio, /<p class="discreto piede" data-k="piede">brief preparato 6 min fa<\/p>/);
+  assert.doesNotMatch(esempio, /Apri la riunione|partecipante-note|target=/);
+  assert.match(esempio, /<p class="discreto piede" data-k="piede">brief preparato 6 min fa <span class="etichetta etichetta-provvisoria">provvisorio<\/span><\/p>/);
 });
 
 test('i collegamenti delle fonti: quelli sicuri si aprono in un\'altra scheda, gli altri non si mostrano mai', () => {
@@ -2445,7 +2367,7 @@ test('Da rispondere in modalità vero: da dove arriva il messaggio, cosa dice, n
   const d = vero();
   const html = V.vistaRispondere(d, ADESSO);
   const t = leggibile(html);
-  assert.match(t, /SBK Assistant non invia niente e non crea bozze in Slack o in Gmail: copi il testo e lo mandi tu\./);
+  assert.match(t, /Assistente non invia niente e non crea bozze in Slack o in Gmail: copi il testo e lo mandi tu\./);
   assert.doesNotMatch(t, /non invia mai niente/);
   assert.equal(conta(html, 'class="nota-fissa"'), 1);
   assert.match(t, /3 bozze pronte/);
@@ -2456,7 +2378,7 @@ test('Da rispondere in modalità vero: da dove arriva il messaggio, cosa dice, n
   assert.match(t, /Mario Rossi Slack Acme #acme-pilot · ricevuto 26 min fa/);
   assert.match(t, /Tom Baker Slack Acme messaggio diretto · ricevuto ieri/);
   assert.match(t, /Giulia Conti Gmail Globex Bozza di accordo, versione 3 · ricevuto ieri/);
-  assert.doesNotMatch(t, /Risponde a|bozza di SBK|fondata su/);
+  assert.doesNotMatch(t, /Risponde a/);
   assert.equal(conta(t, 'bozza proposta dal cervello'), 3);
 
   // Slack: il messaggio ricevuto prima della bozza, «Apri il messaggio», niente posta, né destinatario né oggetto.
@@ -2486,13 +2408,13 @@ test('Da rispondere in modalità vero: da dove arriva il messaggio, cosa dice, n
   assert.doesNotMatch(html, /lang="en"/);
   assert.match(mario, /<textarea class="bozza-testo" id="testo-msg_slack_c1_p1" data-bozza="msg_slack_c1_p1" rows="9" maxlength="8000" spellcheck="true">\nCiao Mario, confermo/);
 
-  // Scrivendo: «Salva» e «Torna alla bozza proposta» (non «di SBK»).
+  // Scrivendo: «Salva» e «Torna alla bozza proposta».
   const scritto = V.vistaRispondere(d, ADESSO, { testi: { msg_slack_c1_p1: 'Ciao Mario, a lunedì.' } });
   assert.match(scritto, /data-azione="bozza-salva" data-id="msg_slack_c1_p1"/);
   assert.match(leggibile(articolo(scritto, 'bozza-msg_slack_c1_p1')), /Salva Copia Apri il messaggio L'ho inviata Scarta Torna alla bozza proposta ?$/);
   assert.equal(conta(scritto, 'data-azione="bozza-ripristina"'), 1);
-  // Se il server non manda `testoSbk`, senza modifiche non c'è niente a cui tornare.
-  const senzaProposta = V.vistaRispondere(con(d, (c) => { for (const b of c.bozze) delete b.testoSbk; }), ADESSO);
+  // Se il server non manda `testoProposto`, senza modifiche non c'è niente a cui tornare.
+  const senzaProposta = V.vistaRispondere(con(d, (c) => { for (const b of c.bozze) delete b.testoProposto; }), ADESSO);
   assert.equal(conta(senzaProposta, 'data-azione="bozza-ripristina"'), 0);
 
   // «ricevuto» regge i due nomi del campo, un giorno o un istante; quello che non è una data non si mostra.
@@ -2518,11 +2440,11 @@ test('Da rispondere in modalità vero: da dove arriva il messaggio, cosa dice, n
   const vuota = leggibile(V.vistaRispondere(con(d, (c) => { c.bozze = []; }), ADESSO));
   assert.match(vuota, /Nessuna risposta in sospeso\. Quando qualcuno aspetta una tua risposta su Slack o in Gmail, la bozza compare qui\./);
 
-  // Con lo stato d'esempio di sempre: la riga fissa di prima, «Risponde a», la posta su tutte, nessuna etichetta.
+  // Con i dati di esempio: «Risponde a», la posta su tutte, nessuna etichetta.
   const esempio = V.vistaRispondere(tutto(), ADESSO);
-  assert.doesNotMatch(esempio, /etichetta-canale|class="estratto"|Apri il messaggio|Torna alla bozza proposta|target=/);
+  assert.doesNotMatch(esempio, /etichetta-canale|class="estratto"|Apri il messaggio|target=/);
   assert.equal(conta(esempio, 'href="mailto:'), 4);
-  assert.equal(conta(esempio, '<textarea class="bozza-testo" id="testo-'), conta(esempio, 'spellcheck="true" lang="en">'));
+  assert.doesNotMatch(esempio, /lang="en"/, 'i dati di esempio sono nella lingua scelta dalla persona');
   // Una bozza con la fonte arriva anche lì, se il server la manda: conta la bozza, non la modalità.
   assert.match(V.vistaRispondere({ ...tutto(), bozze: d.bozze }, ADESSO), /etichetta-canale">Slack</);
 });
@@ -2578,9 +2500,8 @@ test('Task in modalità vero: lo stato scritto dal task manager e la fase bene i
   assert.equal(conta(chiuso, 'class="task-riga"'), 27);
   assert.deepEqual([...chiuso.matchAll(/<details class="gruppo gruppo-([a-z]+)" data-k="[a-z]+"( open)?>/g)].map((m) => [m[1], Boolean(m[2])]),
     [['aspetta', true], ['incorso', true], ['attesa', true], ['dafare', true], ['fatto', false]]);
-  // Tutti i task vengono dal task manager: niente filtro, e «Task manager» non si ripete su ogni riga.
-  assert.doesNotMatch(chiuso, /data-azione="task-filtro"|class="filtri"|etichetta-fonte/);
-  assert.doesNotMatch(t, /Task manager|Da SBK|Da Jarvis/);
+  // Tutti i task vengono dal task manager: «Task manager» non si ripete su ogni riga.
+  assert.doesNotMatch(t, /Task manager/);
 
   // Nella riga: codice, stato com'è nel task manager, fase, le PR colorate come i loro controlli, la persona; a destra la scadenza.
   assert.match(t, /Approvare il preventivo del pilot Acme Ti hanno chiesto di approvare il preventivo\. ES-15 Stage review #14 , controlli rossi Mario Rossi scade domani Rivedere/);
@@ -2649,21 +2570,9 @@ test('Task in modalità vero: lo stato scritto dal task manager e la fase bene i
   assert.match(tl, /PR #12 , nessun controllo #13 , nessun controllo Al lavoro es12-demo-initech, es12-prove/);
   assert.match(tl, /Mostrare il calendario nel pannello ES-18 #21/);
 
-  // Un task che non viene dal task manager, senza SBK, è di Jarvis. Ora le fonti sono due: torna il filtro (che non
-  // nomina SBK) e ogni riga dice la sua fonte.
-  const suoi = con(d, (c) => { Object.assign(es(c, 'ES-14'), { fonte: 'sbk', tipo: 'altro', tipoEtichetta: 'Altro', perche: 'Scadenza vicina.' }); });
-  const hs = V.vistaTask(suoi, ADESSO, { aperti: ['man_ES-14'] });
-  assert.ok(hs.includes('<span class="etichetta">Altro</span><span class="etichetta etichetta-fonte fonte-sbk">SBK Assistant</span>'));
-  assert.equal(conta(hs, '<span class="etichetta etichetta-fonte fonte-manager">Task manager</span>'), 26);
-  assert.match(leggibile(hs), /Tutti 27 Da SBK Assistant 1 Dal task manager 26/);
-  assert.match(leggibile(hs), /A che punto è Non ancora iniziato Perché Scadenza vicina\./);
-  assert.equal(conta(V.vistaTask(suoi, ADESSO, { filtro: 'sbk' }), 'class="task-riga"'), 1);
-  assert.equal(conta(V.vistaTask(d, ADESSO, { filtro: 'sbk' }), 'class="task-riga"'), 27, 'un filtro che non c\'è vale «Tutti»');
-
   // Con lo stato d'esempio lo stato del task manager e la fase non arrivano: quelle etichette non ci sono.
   const esempio = V.vistaTask(tutto(), ADESSO, { aperti: tutto().task.map((x) => x.id) });
-  assert.doesNotMatch(esempio, /pr-mini|etichetta-contorno|etichetta-stato|Al lavoro|Apri nel task manager|target=|Da Jarvis/);
-  assert.match(leggibile(esempio), /Da SBK 8/);
+  assert.doesNotMatch(esempio, /pr-mini|etichetta-contorno|etichetta-stato|Al lavoro|Apri nel task manager|target=/);
 });
 
 test('Persone in modalità vero: la scheda provvisoria, con ruolo, note e fonti', () => {
@@ -2673,14 +2582,14 @@ test('Persone in modalità vero: la scheda provvisoria, con ruolo, note e fonti'
   const collegati = { bozze: ['msg_gmail_18c1', 'msg_slack_c1_p1'], task: [], riunioni: ['cal_7001'] };
   const html = V.vistaPersone(d, ADESSO, { scheda: { stato: 'ok', nome: 'giulia conti', persona, collegati } });
   const t = leggibile(html);
-  assert.ok(html.includes('<h2>Giulia Conti <span class="etichetta etichetta-provvisoria">provvisoria, senza SBK</span></h2>'));
-  assert.match(t, /Giulia Conti provvisoria, senza SBK Globex · Responsabile finanza giulia\.conti@globex\.example Ultimo contatto: ieri \(mercoledì 11 marzo 2026\)/);
+  assert.ok(html.includes('<h2>Giulia Conti <span class="etichetta etichetta-provvisoria">provvisoria</span></h2>'));
+  assert.match(t, /Giulia Conti provvisoria Globex · Responsabile finanza giulia\.conti@globex\.example Ultimo contatto: ieri \(mercoledì 11 marzo 2026\)/);
   assert.ok(html.includes('<section class="blocco" data-k="note"><h3 class="titolo-sezione">Note</h3><p class="note-testo">' +
     'Segue per Globex la bozza di accordo.\nScrive quasi sempre per email, risponde entro la giornata.</p></section>'));
   assert.match(css, /\.note-testo\s*\{[^}]*white-space:\s*pre-line;/);
   assert.ok(html.includes('<section class="blocco" data-k="fonti"><h3 class="titolo-sezione">Fonti</h3><ul class="fonti" aria-label="Fonti">' +
     '<li>gmail · 11 mar 2026 · Bozza di accordo, versione 3</li><li>calendario · 12 mar 2026 · Punto settimanale con Globex</li></ul></section>'));
-  assert.doesNotMatch(t, /non ha ancora una storia|punteggio su 100|Alias|Ruoli nel tempo/);
+  assert.doesNotMatch(t, /Alias|Ruoli nel tempo/);
   // I collegati: una bozza di Slack non ha oggetto, si dice dove è arrivato il messaggio.
   assert.match(t, /Collegati Bozza Re: Bozza di accordo, versione 3 Bozza #acme-pilot Riunione Punto settimanale con Globex tra 12 minuti/);
   const ordine = ['data-k="ultimo"', 'data-k="note"', 'data-k="fonti"', 'data-k="collegati"'].map((s) => html.indexOf(s));
@@ -2691,31 +2600,22 @@ test('Persone in modalità vero: la scheda provvisoria, con ruolo, note e fonti'
 
   // Senza note, ruolo e fonti quei pezzi non ci sono; `provvisoria` vale solo se è proprio true.
   const nuda = V.schedaPersona({ nome: 'Lucia Bianchi', provvisoria: 'forse', conteggi: [], alias: [], storia: null }, null, d, ADESSO);
-  assert.doesNotMatch(nuda, /etichetta-provvisoria|data-k="note"|data-k="fonti"|senza-storia/);
+  assert.doesNotMatch(nuda, /etichetta-provvisoria|data-k="note"|data-k="fonti"/);
   assert.match(nuda, /<h2>Lucia Bianchi<\/h2>/);
 
-  // Una scheda provvisoria arrivata con lo stato d'esempio: l'etichetta c'è e non si dice che «SBK non ha una storia».
-  const mista = V.schedaPersona(persona, null, tutto(), ADESSO);
-  assert.match(mista, /etichetta-provvisoria/);
-  assert.doesNotMatch(mista, /senza-storia/);
-  // Una scheda di SBK resta com'era: nessuna etichetta, nessun blocco nuovo.
-  const diSbk = V.schedaPersona(PERSONA_MARIO, COLLEGATI_MARIO, tutto(), ADESSO);
-  assert.doesNotMatch(diSbk, /etichetta-provvisoria|data-k="note"|data-k="fonti"/);
-  assert.match(leggibile(V.schedaPersona({ nome: 'Chiara Fontana', conteggi: [], alias: [], storia: null }, null, tutto(), ADESSO)),
-    /SBK non ha ancora una storia per questa persona\./);
+  // Una scheda provvisoria dice che lo è anche con i dati di esempio.
+  assert.match(V.schedaPersona(persona, null, tutto(), ADESSO), /etichetta-provvisoria/);
 });
 
-test('Persone: se la scheda non c\'è, in modalità vero si legge la frase scritta dal server', () => {
+test('Persone: se la scheda non c\'è si legge la frase scritta dal server', () => {
   const d = vero();
   const frase = 'Non ho ancora una scheda di «Lucia Bianchi». Chiedila in chat: chi è Lucia Bianchi';
   const html = V.vistaPersone(d, ADESSO, { scheda: { stato: 'non-trovata', nome: 'Lucia Bianchi', errore: frase } });
   assert.ok(html.includes(`<div class="vuoto" data-k="non-trovata"><p class="vuoto-titolo">${frase}</p></div>`));
-  assert.doesNotMatch(leggibile(html), /SBK non conosce|Controlla come è scritto/);
 
-  // Il server non ha scritto niente: una frase della pagina, che non nomina SBK e dice come chiederla.
+  // Il server non ha scritto niente: una frase della pagina, che dice come chiederla.
   const muta = leggibile(V.vistaPersone(d, ADESSO, { scheda: { stato: 'non-trovata', nome: 'Lucia Bianchi', errore: '' } }));
   assert.match(muta, /Non c'è ancora una scheda per «Lucia Bianchi»\. Per farla preparare scrivi in chat: chi è Lucia Bianchi/);
-  assert.doesNotMatch(muta, /SBK/);
   assert.match(leggibile(V.vistaPersone(d, ADESSO, { scheda: { stato: 'non-trovata', nome: 'Lucia Bianchi' } })), /Non c'è ancora una scheda/);
 
   // Una frase ostile resta un testo.
@@ -2723,79 +2623,50 @@ test('Persone: se la scheda non c\'è, in modalità vero si legge la frase scrit
   assert.ok(ostile.includes('<p class="vuoto-titolo">&lt;script&gt;alert(1)&lt;/script&gt;&quot; onclick=&quot;x</p>'));
   controllaSicuro(ostile, 'non-trovata');
 
-  // In modalità esempio (e con il server di prima) resta la frase di sempre, anche se il server ne manda una.
-  const diPrima = 'SBK non conosce nessuno che si chiami «Ugo Neri».';
-  for (const stato of [tutto(), { ...tutto(), modo: 'esempio', sbk: { tipo: 'comando', finto: true, ok: true } }]) {
-    const te = leggibile(V.vistaPersone(stato, ADESSO, { scheda: { stato: 'non-trovata', nome: 'Ugo Neri', errore: diPrima } }));
-    assert.match(te, /SBK non conosce «Ugo Neri»\. Controlla come è scritto il nome, oppure prova con il suo indirizzo email\./);
-    assert.doesNotMatch(te, /nessuno che si chiami/);
-  }
+  // Con i dati di esempio vale lo stesso.
+  assert.ok(leggibile(V.vistaPersone(tutto(), ADESSO, { scheda: { stato: 'non-trovata', nome: 'Lucia Bianchi', errore: frase } })).includes(frase));
 
-  // Gli altri stati: il 503 con SBK collegato resta com'è; senza SBK non si dà la colpa a SBK.
-  const guasto = { scheda: { stato: 'sbk', nome: 'Mario Rossi', errore: 'I dati sono occupati da un altro processo.' } };
-  assert.match(leggibile(V.vistaPersone(tutto(), ADESSO, guasto)), /SBK non risponde in questo momento\. La scheda di «Mario Rossi» non si può leggere adesso\. I dati sono occupati/);
-  const tv = leggibile(V.vistaPersone(d, ADESSO, guasto));
-  assert.match(tv, /La scheda non si può leggere in questo momento\. La scheda di «Mario Rossi» non si può leggere adesso\. I dati sono occupati/);
+  // Un errore: la frase della pagina, quella del server e «Riprova».
+  const guasto = { scheda: { stato: 'errore', nome: 'Mario Rossi', errore: 'I dati sono occupati da un altro processo.' } };
+  assert.match(leggibile(V.vistaPersone(d, ADESSO, guasto)), /Non riesco a leggere la scheda di «Mario Rossi»\. I dati sono occupati/);
   assert.match(V.vistaPersone(d, ADESSO, guasto), /data-azione="persona-riprova" data-id="Mario Rossi"/);
   assert.match(leggibile(V.vistaPersone(d, ADESSO, { scheda: { stato: 'carica', nome: 'Paolo Riva' } })), /Cerco la scheda di Paolo Riva…/);
 });
 
-test('senza SBK collegato nessuna frase della pagina dice che SBK risponde o che i dati vengono da SBK', () => {
+test('le frasi della pagina: chi prepara le schede e i task, e nessun esempio con nomi inventati sui dati veri', () => {
   const d = vero();
-  assert.equal(V.senzaSbk(d), true);
   const pagine = pagineVere(d);
   assert.ok(Object.keys(pagine).length >= 25);
-  for (const [nome, html] of Object.entries(pagine)) {
-    // Restano il nome dell'assistente nei dati di prova («SBK Assistant»), l'etichetta che dice proprio che SBK non c'è e, nel riquadro
-    // delle fonti, la riga che lo elenca fra quelle da collegare.
-    const t = leggibile(html.replace(/<section class="fonti-riquadro"[\s\S]*?<\/section>/, '')).replaceAll('SBK Assistant', 'Assistente').replaceAll('senza SBK', '');
-    assert.doesNotMatch(t, /SBK/i, `${nome}: ${(/.{0,60}SBK.{0,40}/i.exec(t) || [''])[0]}`);
-    assert.doesNotMatch(t, /memoria/i, `${nome}: ${(/.{0,60}memoria.{0,40}/i.exec(t) || [''])[0]}`);
-    assert.ok(html.length > 60, nome);
-  }
-  // Le frasi che prendono il posto di quelle su SBK.
+  for (const [nome, html] of Object.entries(pagine)) assert.ok(html.length > 60, nome);
   assert.match(leggibile(pagine.scrivo), /Torna alla bozza proposta/);
   assert.match(leggibile(pagine.cerca), /Nessuna fra le persone già note\. Premi Invio per cercare la sua scheda\./);
   assert.match(leggibile(pagine.nessuna), /Le schede le prepara il cervello dalle tue fonti\./);
   assert.match(leggibile(pagine.senzaTask), /I task arrivano dal task manager: li legge il cervello insieme alle altre fonti\./);
   assert.match(leggibile(pagine.chatVuota), /Scrivi qui sotto\. Gli ordini li prende il cervello, che ti dice da dove viene ogni risposta\./);
   assert.match(leggibile(pagine.spento), /cervello spento · le fonti non si rileggono/);
-  assert.match(leggibile(pagine.guasta), /le fonti non si leggono pr: gh non risponde/);
-  assert.doesNotMatch(leggibile(pagine.guasta), /non risponde: /);
+  assert.match(leggibile(pagine.guasta), /pr: gh non risponde/);
   // Sotto la chat, con i dati veri, non si fanno esempi con nomi inventati: si dice solo come si scrive il comando.
   assert.equal(V.aiutoChat(d), 'Scrivi un ordine per il cervello, oppure: chi è + nome · chi sa cosa su + argomento · giro');
-  assert.equal(V.aiutoChat({ modo: 'vero', sbk: { tipo: 'comando', finto: false, ok: true } }), 'Chiedi alla memoria, oppure: chi è + nome · chi sa cosa su + argomento · bozza per + nome · giro');
-  for (const veri of [d, { modo: 'vero' }, { modo: 'vero', sbk: { tipo: 'comando' } }, { modo: 'esempio', sbk: { tipo: 'nessuno' } }]) {
-    assert.doesNotMatch(V.aiutoChat(veri), /Mario|Rossi|Lucia|Bianchi/, JSON.stringify(veri).slice(0, 60));
+  for (const veri of [d, { modo: 'vero' }]) {
+    assert.doesNotMatch(V.aiutoChat(veri), /Mario|Rossi|Globex/, JSON.stringify(veri).slice(0, 60));
   }
   for (const [nome, html] of Object.entries(pagine)) {
     // (nelle pagine della scheda che manca il nome dopo «chi è» è quello che la persona ha cercato)
     if (!/^(scheda|persone|cerca|nonTrovata)/.test(nome)) assert.doesNotMatch(leggibile(html), /chi è (Mario Rossi|Lucia Bianchi)/, nome);
   }
-
-  // senzaSbk: lo dice `sbk.tipo`; in modalità vero vale anche se il server non lo scrive, salvo che SBK sia collegato.
-  assert.equal(V.senzaSbk({ sbk: { tipo: 'nessuno' } }), true);
-  assert.equal(V.senzaSbk({ modo: 'vero' }), true);
-  assert.equal(V.senzaSbk({ modo: 'vero', sbk: { tipo: 'comando', finto: false, ok: true } }), false);
-  for (const collegato of [tutto(), { ...tutto(), modo: 'esempio', sbk: { tipo: 'comando', finto: true, ok: true } }, {}, null, undefined]) {
-    assert.equal(V.senzaSbk(collegato), false);
-  }
-  // Con SBK collegato le frasi di sempre restano (e la riga d'aiuto è quella scritta in index.html).
+  // Con i dati di esempio l'aiuto fa esempi con le persone inventate che ci sono.
   const e = tutto();
-  assert.match(leggibile(V.vistaPersone(e, ADESSO)), /Invio chiede la scheda a SBK .* La scheda arriva da SBK/);
-  assert.match(leggibile(V.vistaChat({ ...e, chat: [] }, ADESSO)), /SBK Assistant risponde dalla memoria di SBK/);
-  assert.match(leggibile(V.barra({ ...e, cervello: { acceso: false, dal: null, inCoda: 0 } }, ADESSO)), /cervello spento · la chat interroga la memoria/);
-  assert.equal(V.aiutoChat(e), 'Chiedi alla memoria, oppure: chi è Mario Rossi · chi sa cosa su Globex · bozza per Lucia Bianchi · giro');
+  assert.equal(V.aiutoChat(e), 'Scrivi un ordine per il cervello, oppure: chi è Mario Rossi · chi sa cosa su Globex · giro');
   assert.equal(V.aiutoChat(null), V.aiutoChat(e));
+  assert.match(leggibile(V.barra({ ...e, cervello: { acceso: false, dal: null, inCoda: 0 } }, ADESSO)), /cervello spento · la chat interroga la memoria/);
 });
 
 // Nella prova «mirata» sullo stato vero restano buone anche le chiavi che decidono la forma dei pezzi nuovi:
-// la modalità, il tipo di SBK, l'esito di una fonte, i controlli e la revisione di una PR, da dove arriva un
+// la modalità, l'esito di una fonte, i controlli e la revisione di una PR, da dove arriva un
 // messaggio e i codici che legano una PR al suo task (con o senza collegamento).
 function tieniLaFormaVera(chiave, valore, genitore) {
   if (['modo', 'esito', 'controlli', 'revisione', 'codice', 'task'].includes(chiave)) return true;
-  if (chiave === 'fonte') return ['sbk', 'manager', 'slack', 'gmail', 'calendario'].includes(valore);
-  if (chiave === 'tipo' && genitore && 'finto' in genitore) return true;
+  if (chiave === 'fonte') return ['manager', 'slack', 'gmail', 'calendario'].includes(valore);
   return tieniLaForma(chiave, valore, genitore);
 }
 
@@ -2806,7 +2677,7 @@ test('dati ostili ovunque nello stato vero: niente esce come tag o attributo, e 
     const persona = avvelena(personaProvvisoria(vero()), ciclo(OSTILI), (chiave) => chiave === 'provvisoria');
     const ui = uiOstile(dati, persona);
     const viste = tutteLeViste(dati, ADESSO, ui);
-    for (const stato of ['non-trovata', 'sbk', 'errore', 'carica']) {
+    for (const stato of ['non-trovata', 'errore', 'carica']) {
       viste['persone-' + stato] = V.vistaPersone(dati, ADESSO, { ...ui, scheda: { stato, nome: OSTILI[1], errore: OSTILI[0] } });
     }
     for (const [nome, html] of Object.entries(viste)) {
@@ -2841,8 +2712,8 @@ test('dati ostili nei contenuti dello stato vero: stessi tag che con un testo qu
     assert.deepEqual(nomiDeiTag(visteOstili[nome]), nomiDeiTag(visteBuone[nome]), nome);
   }
   // I pezzi nuovi ci sono tutti, con dentro i dati ostili e niente di più.
-  assert.equal(conta(visteOstili.barra, '<li class="fonte fonte-'), 10);
-  assert.equal(conta(visteOstili.barra, 'class="fonte-come"'), 5, 'come ci si collega: solo per le cinque fonti non collegate');
+  assert.equal(conta(visteOstili.barra, '<li class="fonte fonte-'), 9);
+  assert.equal(conta(visteOstili.barra, 'class="fonte-come"'), 4, 'come ci si collega: solo per le quattro fonti non collegate');
   assert.equal(conta(visteOstili.barra, 'class="modo modo-vero"'), 1);
   assert.equal(conta(visteOstili.oggi, '<li class="pr" '), 3);
   assert.equal(conta(visteOstili.oggi, 'class="partecipante-note"'), 1);
@@ -2905,7 +2776,7 @@ test('dati ostili nei campi nuovi della modalità vero, uno per uno: sempre prot
     `<span class="fonte-riga"><span class="pallino pallino-in-attesa" aria-hidden="true"></span><span class="fonte-nome">${pImg}</span></span>` +
     `<span class="fonte-dettaglio"><strong class="fonte-parola">in attesa</strong> · ${pScript}</span><span class="fonte-come">${pAttr}</span></a></li>`));
   assert.ok(viste.barra.includes(`<strong class="fonte-parola">da collegare</strong> · ${pAttr}</span><span class="fonte-come">${pScript}</span>`));
-  assert.equal(conta(viste.barra, '<li class="fonte fonte-'), 10);
+  assert.equal(conta(viste.barra, '<li class="fonte fonte-'), 9);
   assert.doesNotMatch(leggibile(viste.barra), /controllate /, 'una data che non è una data non si mostra');
   // Lo stesso con il server di prima, che manda solo l'ultima lettura: un esito mai visto vale «da collegare».
   const diPrima = V.barra(con(vero(), (c) => {
@@ -2961,7 +2832,7 @@ test('dati ostili nei campi nuovi della modalità vero, uno per uno: sempre prot
   assert.ok(viste.persone.includes(`<p class="sotto">Globex · ${pImg}</p>`));
   assert.ok(viste.persone.includes(`<p class="note-testo">${pScript}\n${pAttr}</p>`));
   assert.ok(viste.persone.includes(`<li>${pImg} · ${pScript} · ${pAttr}</li>`));
-  assert.ok(viste.persone.includes(`<span>${pAttr}</span></a></li>`), 'la bozza collegata dice dove è arrivato il messaggio');
+  assert.ok(viste.persone.includes(`<span translate="no">${pAttr}</span></a></li>`), 'la bozza collegata dice dove è arrivato il messaggio');
   assert.ok(viste.nonTrovata.includes(`<p class="vuoto-titolo">${pScript}${pAttr}</p>`));
 });
 
@@ -2991,7 +2862,7 @@ test('ogni classe usata nelle viste con lo stato vero esiste nel foglio di stile
   const d = vero();
   pagine.push(V.barra(con(d, (c) => { c.fonti.voci[0].esito = 'manca'; }), ADESSO, 'oggi'));
   pagine.push(V.vistaOggi(con(d, (c) => { c.pr[0].revisione = 'da rivedere'; c.pr[1].controlli = null; }), ADESSO));
-  pagine.push(V.barra({ ...tutto(), modo: 'esempio' }, ADESSO, 'oggi'));
+  pagine.push(V.barra(tutto(), ADESSO, 'oggi'));
   const usate = new Set();
   for (const html of pagine) {
     for (const m of html.matchAll(/\sclass="([^"]*)"/g)) for (const c of m[1].split(/\s+/).filter(Boolean)) usate.add(c);
@@ -3027,18 +2898,18 @@ test('con il server di prima (senza modo, pr, sessioni, fonti, collegamenti, «i
   // Il server di prima: niente `collegamenti`, nessun task «in attesa», nessuna `mossa`.
   const diPrima = tutto();
   delete diPrima.collegamenti;
+  delete diPrima.modo;
   diPrima.task = diPrima.task.filter((x) => x.stato !== 'in attesa').map(({ mossa, ...resto }) => resto);
   for (const chiave of ['modo', 'pr', 'sessioni', 'fonti', 'cervello', 'collegamenti']) assert.equal(chiave in diPrima, false, chiave);
-  assert.equal('tipo' in diPrima.sbk, false);
   assert.deepEqual([...new Set(diPrima.task.map((x) => x.stato))].sort(), ['aspetta te', 'da fare', 'fatto', 'in corso']);
   const ui = { testi: { bz_giulia: 'x' }, scheda: { stato: 'ok', nome: 'Mario Rossi', persona: PERSONA_MARIO, collegati: COLLEGATI_MARIO } };
   const vecchie = tutteLeViste(diPrima, ADESSO, ui);
-  // Il server nuovo in modalità esempio, se manda i campi nuovi vuoti, dà lo stesso identico HTML.
-  const nuovo = { ...diPrima, modo: 'esempio', sbk: { tipo: 'comando', finto: true, ok: true }, pr: [], sessioni: [], fonti: null, collegamenti: null };
+  // Se i campi nuovi arrivano vuoti, l'HTML è identico.
+  const nuovo = { ...diPrima, pr: [], sessioni: [], fonti: null, collegamenti: null };
   assert.deepEqual(tutteLeViste(nuovo, ADESSO, ui), vecchie);
   for (const [nome, html] of Object.entries(vecchie)) {
     assert.doesNotMatch(html, /Le tue PR|fonti-riquadro|class="fonte |dati veri|modo-vero|class="[^"]*esterno|target=|rel=|https?:/, nome);
-    assert.doesNotMatch(html, /etichetta-canale|class="estratto"|pr-mini|etichetta-provvisoria|etichetta-contorno|etichetta-stato|bozza-superata|Da Jarvis/, nome);
+    assert.doesNotMatch(html, /etichetta-canale|class="estratto"|pr-mini|etichetta-contorno|etichetta-stato|bozza-superata/, nome);
     assert.doesNotMatch(html, /gruppo-attesa|In attesa di altri|task-mossa/, nome);
     assert.ok(html.length > 100, nome);
     controllaSicuro(html, nome);
@@ -3049,12 +2920,12 @@ test('con il server di prima (senza modo, pr, sessioni, fonti, collegamenti, «i
   assert.equal(conta(vecchie.task, 'class="task-riga"'), 11);
   assert.match(leggibile(vecchie.oggi), /^ Oggi giovedì 12 marzo Modifica la home Cosa tocca a te Tra 12 minuti c'è « Globex call »: il brief è pronto\. Prima rispondi a una domanda \. Poi 1 urgenza , 4 risposte da dare e 3 task che aspettano te \. .* Da decidere Apri Da decidere /);
   // Con i dati di esempio gli esempi sotto la chat restano quelli di sempre (i nomi sono inventati come tutto il resto).
-  assert.equal(V.aiutoChat(diPrima), 'Chiedi alla memoria, oppure: chi è Mario Rossi · chi sa cosa su Globex · bozza per Lucia Bianchi · giro');
-  assert.match(leggibile(vecchie.barra), /SBK Assistant dati di esempio Oggi/);
-  assert.match(leggibile(vecchie.rispondere), /SBK Assistant non invia mai niente: le bozze le mandi tu\./);
-  assert.match(leggibile(vecchie.rispondere), /Torna alla bozza di SBK/);
+  assert.equal(V.aiutoChat(diPrima), V.aiutoChat(tutto()));
+  assert.match(leggibile(vecchie.barra), /Assistente Oggi/);
+  assert.match(leggibile(vecchie.rispondere), /Assistente non invia mai niente: le bozze le mandi tu\./);
+  assert.match(leggibile(vecchie.rispondere), /Torna alla bozza proposta/);
   // Uno stato quasi vuoto, o vuoto del tutto, non rompe niente (e non è mai «vero»).
-  for (const povero of [{}, null, undefined, { modo: 'vero' }, { modo: 'vero', sbk: null, fonti: 'x', pr: 'x', task: 'x', bozze: 'x', riunioni: 'x' },
+  for (const povero of [{}, null, undefined, { modo: 'vero' }, { modo: 'vero', fonti: 'x', pr: 'x', task: 'x', bozze: 'x', riunioni: 'x' },
     { collegamenti: {} }, { collegamenti: { controllato: 12, voci: 'x' } }, { collegamenti: 'x', fonti: { voci: null } },
     { task: [null, 'x', 12, {}, { stato: 'in attesa' }, { id: 'a', titolo: 'Senza altro', stato: 'aspetta te', mossa: 12, scadenza: 12 }] }]) {
     for (const [nome, html] of Object.entries({ barra: V.barra(povero, ADESSO), oggi: V.vistaOggi(povero, ADESSO),
@@ -3142,229 +3013,10 @@ test('app.js e index.html: la modalità sul <body>, la frase del server per la s
   const azioni = new Set();
   const d = tutto();
   const pagine = [...Object.values(pagineVere()),
-    ...Object.values(tutteLeViste(d, ADESSO, { testi: { bz_giulia: 'x' }, scheda: { stato: 'sbk', nome: 'x', errore: 'x' } }))];
+    ...Object.values(tutteLeViste(d, ADESSO, { testi: { bz_giulia: 'x' }, scheda: { stato: 'errore', nome: 'x', errore: 'x' } }))];
   for (const html of pagine) for (const m of html.matchAll(/data-azione="([^"]+)"/g)) azioni.add(m[1]);
   assert.ok(azioni.has('bozza-lascia') && azioni.has('bozza-ripristina') && azioni.has('persona-riprova') && azioni.size >= 13, [...azioni].join());
   for (const azione of azioni) assert.ok(app.includes(`case '${azione}':`), `app.js non conosce l'azione ${azione}`);
-});
-
-test('Persone: la scheda mostra quello che SBK ha estratto (la sua conoscenza); senza, il blocco non c\'è', () => {
-  const conoscenza = {
-    id: 'person_k1', nome: 'Chiara Fontana', altriNomi: ['C. Fontana'], email: ['chiara.fontana@initech.example'],
-    aziende: [{ valore: 'Initech', affidabilita: 0.8, daJarvis: false }, { valore: 'Umbrella', affidabilita: 0.45, daJarvis: true }],
-    ruoli: [{ valore: 'CEO <b>', affidabilita: 0.45, daJarvis: false }],
-    canali: [
-      { chiave: 'email', etichetta: 'Email', primo: '2026-02-10', ultimo: '2026-03-10' },
-      { chiave: 'jarvis', etichetta: 'Da Jarvis', primo: null, ultimo: '2026-03-05' },
-      { chiave: 'riunioni', etichetta: 'Riunioni', primo: '2026-03-01', ultimo: '2026-03-01' },
-    ],
-    impegni: [{ titolo: 'Mandare la proposta', scadenza: '2026-03-20' }],
-    aggiornata: '2026-03-12T07:00:00.000Z',
-  };
-  const persona = { nome: 'Chiara Fontana', punteggio: 40, storia: { cerchia: 'affinity', ruoli: [], promesse: [], contatti: [], settimane: [] }, conoscenza };
-  const html = V.schedaPersona(persona, null, vero(), ADESSO);
-  const t = leggibile(html);
-  assert.match(t, /Cosa sa SBK Dai fatti che SBK ha estratto · aggiornata \d+ or[ae] fa /);
-  assert.match(t, /Azienda Initech, Umbrella da SBK Assistant Ruolo CEO <b> poco sicuro Email chiara\.fontana@initech\.example Anche come C\. Fontana /);
-  assert.match(t, /Primo e ultimo contatto Email dal 10 feb 2026 al 10 mar 2026 Da Jarvis l'ultima volta il 5 mar 2026 Riunioni l'ultima volta il 1 mar 2026 /);
-  assert.match(t, /Impegni Mandare la proposta entro 20 mar 2026/);
-  assert.match(html, /CEO &lt;b&gt;/, 'i valori sono testo, mai HTML');
-  assert.match(html, /<section class="blocco" data-k="conoscenza">/);
-  // niente conti nella conoscenza: quelli giusti sono della memoria, in cima alla scheda
-  assert.doesNotMatch(t, /messaggi|fatti estratti/);
-  // senza conoscenza, o con una conoscenza vuota, il blocco non c'è
-  assert.doesNotMatch(V.schedaPersona({ ...persona, conoscenza: undefined }, null, vero(), ADESSO), /Cosa sa SBK/);
-  assert.doesNotMatch(V.schedaPersona({ ...persona, conoscenza: { aggiornata: conoscenza.aggiornata } }, null, vero(), ADESSO), /Cosa sa SBK/);
-  // le classi nuove hanno il loro stile
-  const css = leggi('../pannello/pubblico/stile.css');
-  for (const classe of ['fatti-sbk', 'fatto-sbk', 'canali-sbk', 'canale-sbk', 'canali-titolo', 'impegni-sbk', 'conoscenza-testa']) {
-    assert.match(css, new RegExp(`\\.${classe}[\\s,{]`), classe);
-  }
-});
-
-// la rete di SBK come la manda il server (lib/sbk/rete.mjs, riassuntoRete): persone inventate
-const RETE = {
-  aggiornata: '2026-03-12T07:00:00.000Z', persone: 6, legami: 7, gruppi: 2, diretti: 4, conProprietario: true,
-  elencoGruppi: [
-    { id: 0, totale: 3, persone: [{ nome: 'Giulia Conti', email: 'giulia.conti@globex.example', azienda: 'Globex' }, { nome: 'Marco <b>Ferri</b>', email: 'marco.ferri@globex.example', azienda: 'Globex' }], aziende: ['Globex'] },
-    { id: 1, totale: 2, persone: [{ nome: 'Mario Rossi', email: 'mario.rossi@acme.example', azienda: 'Acme' }, { nome: 'Tom Baker', email: null, azienda: 'Acme' }], aziende: ['Acme'] },
-  ],
-  ponti: [{ nome: 'Giulia Conti', email: 'giulia.conti@globex.example', azienda: 'Globex', gruppi: 2 }],
-  legamiForti: [{ a: { nome: 'Giulia Conti', email: 'giulia.conti@globex.example' }, b: { nome: 'Mario Rossi', email: 'mario.rossi@acme.example' }, email: 2, riunioni: 3, messaggi: 0 }],
-  soloTramite: { totale: 1, persone: [{ nome: 'Emma Clarke', email: 'emma.clarke@globex.example', azienda: 'Globex' }] },
-};
-
-test('Rete: numeri, gruppi, chi si raggiunge solo attraverso altri, ponti, legami forti; ogni nome apre la sua scheda', () => {
-  const html = V.vistaRete({ ...vero(), rete: RETE }, ADESSO);
-  const t = leggibile(html);
-  assert.match(t, /^\s*Rete Chi si scrive e chi si vede con chi, dalla rete di SBK\./);
-  assert.match(t, /6 persone aggiornata \d+ or[ae] fa 4 le conosci direttamente 2 gruppi 7 legami/);
-  assert.match(t, /Gruppi 2 3 persone · Globex GC Giulia Conti /);
-  assert.match(t, /Marco <b>Ferri<\/b> e un'altra 2 persone · Acme MR Mario Rossi TB Tom Baker /);
-  assert.match(t, /Solo attraverso altri 1 EC Emma Clarke Globex · apri per vedere chi può presentartela/);
-  assert.match(t, /Chi fa da ponte GC Giulia Conti collega 2 gruppi · Globex/);
-  assert.match(t, /I legami più forti GC Giulia Conti — MR Mario Rossi si sono visti 3 volte e scritti 2 volte/);
-  assert.match(html, /href="#persone\/giulia\.conti%40globex\.example"/, 'per email, quando c\'è');
-  assert.match(html, /href="#persone\/Tom%20Baker"/, 'per nome, quando l\'email manca');
-  assert.match(html, /Marco &lt;b&gt;Ferri&lt;\/b&gt;/, 'i nomi sono testo, mai HTML');
-  // senza SBK, senza rete, senza te nella rete
-  assert.match(leggibile(V.vistaRete({ ...vero(), rete: null }, ADESSO)), /La rete arriva con SBK\./);
-  assert.match(leggibile(V.vistaRete({ ...vero(), rete: { assente: true } }, ADESSO)), /SBK non ha ancora la sua rete\. La costruisce con la sua preparazione \(sbk-prepara\), con l'immagine jarvis-sbk:0\.2\./);
-  assert.match(leggibile(V.vistaRete({ ...vero(), rete: { ...RETE, conProprietario: false } }, ADESSO)), /Nella rete di SBK non ci sei tu/);
-  // chi è fuori dalla tua rete si conta e basta; chi era solo nella stessa email è detto a parte
-  assert.doesNotMatch(t, /fuori dalla tua rete/);
-  const conFuori = leggibile(V.vistaRete({ ...vero(), rete: { ...RETE, staccate: 2, legamiForti: [{ ...RETE.legamiForti[0], email: 0, riunioni: 0, inCopia: 3 }] } }, ADESSO));
-  assert.match(conFuori, /2 persone sono fuori dalla tua rete: si conoscono fra loro, ma da te non arriva nessuna strada\./);
-  assert.match(conFuori, /Giulia Conti — MR Mario Rossi si sono trovati nella stessa email 3 volte/);
-  // nella barra c'è la voce, dopo Persone
-  assert.match(V.barra(vero(), ADESSO, 'rete'), /<li class="voce-rete"><a class="voce" href="#rete" aria-current="page">/);
-  assert.equal(V.vista('rete', { ...vero(), rete: RETE }, ADESSO), html);
-});
-
-test('Persone: nella scheda chi può presentartela, prima la strada più forte; niente se vi conoscete già', () => {
-  const persona = { nome: 'Emma Clarke', email: 'emma.clarke@globex.example', storia: { cerchia: null, ruoli: [], promesse: [], contatti: [], settimane: [] } };
-  const presentazioni = { diretta: false, strade: [
-    { tramite: [{ nome: 'Giulia Conti', email: 'giulia.conti@globex.example', azienda: 'Globex' }], legami: [{ email: 4, riunioni: 0, messaggi: 0 }, { email: 0, riunioni: 3, messaggi: 0 }] },
-    { tramite: [{ nome: 'Marco Ferri', email: null, azienda: null }], legami: [{ email: 1, riunioni: 0, messaggi: 0 }, { email: 1, riunioni: 0, messaggi: 0 }] },
-  ] };
-  const html = V.schedaPersona({ ...persona, presentazioni }, null, vero(), ADESSO);
-  const t = leggibile(html);
-  assert.match(t, /Chi può presentartela Tu → Giulia Conti \(Globex\) → Emma Clarke Giulia Conti e Emma Clarke si sono visti 3 volte · la strada più forte Tu → Marco Ferri → Emma Clarke Marco Ferri e Emma Clarke si sono scritti 1 volta/);
-  assert.match(html, /<li class="strada strada-prima">/);
-  assert.match(html, /href="#persone\/giulia\.conti%40globex\.example">Giulia Conti<\/a>/);
-  assert.match(html, /href="#persone\/Marco%20Ferri">Marco Ferri<\/a>/);
-  assert.doesNotMatch(V.schedaPersona({ ...persona, presentazioni: { diretta: true, legame: { email: 2 } } }, null, vero(), ADESSO), /Chi può presentartela/);
-  assert.doesNotMatch(V.schedaPersona(persona, null, vero(), ADESSO), /Chi può presentartela/);
-  assert.match(leggibile(V.schedaPersona({ ...persona, presentazioni: { diretta: false, strade: [] } }, null, vero(), ADESSO)), /Chi può presentartela Nella rete di SBK non c'è una strada fino a questa persona\./);
-  const css = leggi('../pannello/pubblico/stile.css');
-  for (const classe of ['strade', 'strada', 'strada-prima', 'strada-tu', 'strada-freccia', 'rete-gruppi', 'rete-gruppo', 'rete-gruppo-testa', 'rete-gruppo-persone', 'righe-rete', 'riga-rete', 'persona-rete', 'persona-rete-nome', 'legame-segno', 'iniziali-piccole', 'nota-rete']) {
-    assert.match(css, new RegExp(`\\.${classe}[\\s,{:]`), classe);
-  }
-});
-
-test('Oggi: con SBK, al posto di «Con …» chi c\'è con quello che SBK ne sa; in «Più tardi» quante persone nuove', () => {
-  const d = vero();
-  const giulia = { nome: 'Giulia Conti', email: 'giulia.conti@globex.example', azienda: 'Globex' };
-  d.riunioni[0].sbk = {
-    persone: [
-      { ...giulia, come: 'diretta', tramite: null, cerchia: 'inner', punteggio: 72, ultimoContatto: '2026-03-05' },
-      { nome: 'Marco Ferri', email: 'marco.ferri@globex.example', come: 'tramite', tramite: giulia, cerchia: null, punteggio: null, ultimoContatto: null, azienda: null },
-      { nome: 'Ada <b>Nuova</b>', email: null, come: 'nuova', tramite: null },
-      { nome: 'Lucia Bianchi', email: 'lucia.bianchi@mail.example', come: 'nota', cerchia: 'constructor' },
-      { nome: 'Bea Nuova', email: 'bea@altrove.example', come: 'nuova' },
-      { nome: 'Chi Sa', come: 'boh' },
-      { nome: 'Chi Altro', come: 'constructor' },
-      null,
-    ],
-    fraLoro: [{ a: giulia, b: { nome: 'Marco Ferri' }, legame: { email: 0, inCopia: 0, riunioni: 3, messaggi: 0 } }, { a: giulia, b: {} }],
-    conti: { diretta: 1, tramite: 1, nota: 1, nuova: 1 },
-  };
-  d.riunioni[1].sbk = { persone: [{ nome: 'Paolo Riva', come: 'nuova' }, { nome: 'Lucia Bianchi', come: 'nuova' }], conti: { diretta: 0, tramite: 0, nota: 0, nuova: 2 } };
-  const html = oggi(d);
-  // fuori dai blocchi chiusi: al posto della riga «Con …», una riga per persona; il blocco non è chiuso
-  const fuori = leggibile(html.replace(/<details class="piega[\s\S]*?<\/details>/g, ''));
-  assert.match(fuori, /Tra poco Punto settimanale con Globex tra 12 minuti .* Apri la riunione Chi c'è, secondo SBK GC Giulia Conti la conosci cerchia stretta · ultimo contatto 7 giorni fa · Globex MF Marco Ferri attraverso Giulia Conti A< Ada <b>Nuova<\/b> nuova per te LB Lucia Bianchi SBK la conosce BN Bea Nuova nuova per te Fra loro: Giulia Conti e Marco Ferri si sono visti 3 volte\. Più tardi/);
-  // un «come» o una cerchia che il pannello non conosce (anche una chiave di Object) non si mostra e non rompe niente
-  assert.doesNotMatch(fuori, /Con Giulia Conti|Chi Sa|Chi Altro|function|undefined/);
-  // chi è nuovo per te si apre per nome (SBK non lo conosce: la scheda provvisoria è per nome); gli altri per email
-  assert.match(html, /<a class="persona-rete" href="#persone\/Bea%20Nuova">/);
-  assert.match(html, /<a class="persona-rete" href="#persone\/lucia\.bianchi%40mail\.example">/);
-  assert.equal(conta(html, 'data-k="sbk"'), 1);
-  assert.ok(html.includes('Ada &lt;b&gt;Nuova&lt;/b&gt;') && !html.includes('<b>Nuova'), 'il nome si scrive com\'è, non come codice');
-  assert.match(html, /<a class="persona-rete" href="#persone\/giulia\.conti%40globex\.example">/);
-  // in «Più tardi», la riga della riunione dice quante persone sono nuove per te
-  assert.match(leggibile(html), /il brief arriva 20 minuti prima · 2 persone nuove per te/);
-  // senza SBK, o con un blocco senza nessuno da mostrare, resta la riga di prima
-  const senza = vero();
-  senza.riunioni[0].sbk = { persone: [{ nome: 'Chi Sa', come: 'boh' }], conti: {} };
-  const t = leggibile(oggi(senza));
-  assert.match(t, /Con Giulia Conti ?, Marco Ferri/);
-  assert.doesNotMatch(t, /secondo SBK|persone? nuov/);
-  // in «Il giorno», finché il riassunto non c'è: il mattino secondo SBK, e in modalità vero la riga del cervello
-  const MATTINO = { voci: [
-    { chiave: 'riunioni', titolo: 'Riunioni', testo: '2 riunioni oggi, la prima alle 10:30 («Globex call»). Nuove per te: Ada <b>Nuova</b>.' },
-    { chiave: 'rispondere', titolo: 'Da rispondere', testo: '3 risposte da dare.' },
-    { titolo: 'senza testo' }, null,
-  ] };
-  const conMattino = leggibile(oggi({ ...vero(), giorno: null, mattino: MATTINO }));
-  assert.match(conMattino, /Il giorno Apri Il giorno Il mattino secondo SBK Riunioni 2 riunioni oggi, la prima alle 10:30 \(«Globex call»\)\. Nuove per te: Ada <b>Nuova<\/b>\. Da rispondere 3 risposte da dare\. Il riassunto del giorno lo prepara il cervello alla prima lettura delle fonti\./);
-  assert.ok(oggi({ ...vero(), giorno: null, mattino: MATTINO }).includes('Ada &lt;b&gt;Nuova&lt;/b&gt;'));
-  // in modalità vero con SBK, senza mattino, la riga giusta (non «lo richiedo al prossimo giro»)
-  const veroConSbk = leggibile(oggi({ ...vero(), giorno: null, mattino: null, sbk: { tipo: 'comando', finto: false, ok: true } }));
-  assert.match(veroConSbk, /Il giorno Apri Il giorno Il riassunto del giorno lo prepara il cervello alla prima lettura delle fonti\./);
-  assert.doesNotMatch(veroConSbk, /Il mattino secondo SBK|prossimo giro/);
-  // in modalità esempio, prima che il giorno arrivi: il mattino al posto della riga d'attesa
-  const esempio = { ...tutto(), giorno: null, mattino: MATTINO };
-  assert.match(leggibile(oggi(esempio)), /Il giorno Apri Il giorno Il mattino secondo SBK Riunioni 2 riunioni oggi/);
-  assert.doesNotMatch(leggibile(oggi(esempio)), /Sto facendo il primo giro|non è ancora arrivato/);
-  // con un riassunto che non è di oggi (il server manda il mattino solo allora): il mattino sta sopra
-  const sopra = leggibile(oggi({ ...tutto(), mattino: MATTINO }));
-  assert.match(sopra, /Il giorno Apri Il giorno Il mattino secondo SBK Riunioni .* Da rispondere 3 risposte da dare\. Globex sent a markup/);
-  assert.doesNotMatch(leggibile(oggi(tutto())), /Il mattino secondo SBK/);
-  // il brief del cervello partito da quello che sa SBK lo dice, al posto di «provvisorio, senza SBK»
-  const conSbk = vero();
-  conSbk.riunioni[0].brief = { ...conSbk.riunioni[0].brief, conSbk: true };
-  const conSbkHtml = oggi(conSbk);
-  assert.match(conSbkHtml, /<span class="etichetta etichetta-verde">dal cervello, con SBK<\/span><\/p>/);
-  assert.equal(conta(conSbkHtml, 'provvisorio, senza SBK'), 0);
-  // ogni classe nuova ha la sua regola nel foglio di stile
-  const css = leggi('../pannello/pubblico/stile.css');
-  const tutteLeClassi = html + oggi({ ...vero(), giorno: null, mattino: MATTINO });
-  for (const c of ['sbk-riunione', 'sbk-partecipanti', 'sbk-partecipante', 'sbk-fra', 'pillola-verde', 'pillola-accento', 'pillola-ambra', 'pillola-spenta', 'mattino', 'mattino-voci', 'mattino-voce']) {
-    assert.ok(tutteLeClassi.includes(c), `la classe ${c} non è usata`);
-    assert.match(css, new RegExp(`\\.${c}[\\s,{:]`), c);
-  }
-});
-
-test('Oggi: gli avvisi di SBK sotto le urgenze, i gravi in rosso e gli altri in ambra, con cosa fare; senza avvisi niente', () => {
-  const d = tutto();
-  d.avvisi = [
-    { chiave: 'preparazione', grave: true, titolo: 'La preparazione di SBK non è riuscita', testo: 'L\'ultima, il 2026-03-12: Docker <b>non</b> risponde.', azione: 'rilanciala' },
-    { chiave: 'impegni', grave: false, titolo: '1 impegno entro domani', testo: 'Giulia Conti, «Sign» entro domani.', azione: null },
-    { titolo: 'senza testo' }, null,
-  ];
-  const html = oggi(d);
-  const fuori = leggibile(html.replace(/<details class="piega[\s\S]*?<\/details>/g, ''));
-  assert.match(fuori, /Urgenze Apri Urgenze Globex terms .* Avvisi Apri Avvisi La preparazione di SBK non è riuscita L'ultima, il 2026-03-12: Docker <b>non<\/b> risponde\. Da fare: rilanciala 1 impegno entro domani Giulia Conti, «Sign» entro domani\. Il giorno/);
-  assert.ok(html.includes('Docker &lt;b&gt;non&lt;/b&gt; risponde'), 'il testo si scrive com\'è, non come codice');
-  assert.match(html, /<section class="riquadro q-avvisi[^>]*id="oggi-avvisi" data-k="q-avvisi"[^>]*>/);
-  assert.match(html, /<li class="voce-giorno urgente" data-k="preparazione">/);
-  assert.match(html, /<li class="voce-giorno avviso-lieve" data-k="impegni">/);
-  // senza avvisi la sezione non c'è; gli avvisi li dice anche la frase in cima (in rosso se uno è grave), dopo le
-  // urgenze, e porta alla loro sezione; con soli avvisi la frase comincia da loro, mai «niente chiede una tua mossa»
-  assert.doesNotMatch(oggi(tutto()), /avvisi di SBK|avviso-lieve/);
-  assert.match(leggibile(oggi(tutto())), /Avvisi Apri Avvisi Nessun avviso\./);
-  assert.match(leggibile(html), /Poi 1 urgenza , 2 avvisi di SBK , 4 risposte da dare e 3 task che aspettano te \./);
-  assert.ok(html.includes('<a class="adesso-link adesso-rosso" href="#oggi/avvisi"><span class="num">2</span> avvisi di SBK</a>'));
-  assert.equal(V.bersaglioOggi('avvisi'), 'oggi-avvisi');
-  assert.match(html, /id="oggi-avvisi"/);
-  // (gli avvisi senza testo, o vuoti, non si contano: come nella sezione)
-  const lieve = V.fraseOggi({ ...d, avvisi: d.avvisi.filter((a) => a?.grave !== true) }, ADESSO);
-  assert.ok(lieve.poi.includes('<a class="adesso-link adesso-ambra" href="#oggi/avvisi"><span class="num">1</span> avviso di SBK</a>'));
-  const soloAvvisi = { ...tutto(), decisioni: [], riunioni: [], giorno: null, bozze: [], task: [], avvisi: d.avvisi };
-  const ts = leggibile(oggi(soloAvvisi));
-  assert.match(ts, /^ Oggi giovedì 12 marzo Modifica la home Cosa tocca a te Ci sono 2 avvisi di SBK \. Da decidere /);
-  assert.match(ts, /Avvisi Apri Avvisi La preparazione di SBK non è riuscita/);
-  assert.doesNotMatch(ts, /niente chiede una tua mossa/);
-  // ogni classe nuova ha la sua regola nel foglio di stile
-  const css = leggi('../pannello/pubblico/stile.css');
-  for (const c of ['avvisi-sbk', 'avviso-lieve', 'avviso-testo']) {
-    assert.ok(html.includes(c), `la classe ${c} non è usata`);
-    assert.match(css, new RegExp(`\\.${c}[\\s,{:.]`), c);
-  }
-});
-
-test('Oggi: gli impegni già negli avvisi di SBK il mattino non li ripete', () => {
-  const mattino = { voci: [
-    { chiave: 'riunioni', titolo: 'Riunioni', testo: '1 riunione oggi, alle 10:30 («Globex call»).' },
-    { chiave: 'impegni', titolo: 'Impegni in scadenza', testo: 'Giulia Conti, «Sign» entro domani.' },
-  ] };
-  const avvisi = [{ chiave: 'impegni', grave: false, titolo: '1 impegno entro domani', testo: 'Giulia Conti, «Sign» entro domani.', azione: null }];
-  const con = leggibile(oggi({ ...vero(), giorno: null, mattino, avvisi }));
-  assert.equal(con.split('«Sign» entro domani').length - 1, 1, 'una volta sola, negli avvisi');
-  assert.match(con, /Il mattino secondo SBK Riunioni 1 riunione oggi/);
-  const senza = leggibile(oggi({ ...vero(), giorno: null, mattino, avvisi: [] }));
-  assert.match(senza, /Impegni in scadenza Giulia Conti, «Sign» entro domani\./);
 });
 
 // ───────────── «Le tue fonti» nell'assistente installato: le fonti collegate in «Collega» ─────────────

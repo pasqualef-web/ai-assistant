@@ -3,27 +3,23 @@
 # del progetto da cui esce), con accanto la sua impronta SHA-256 (….dmg.sha256), da controllare prima di installare.
 # Nel .dmg ci sono il pacchetto «Installa Assistente AI.pkg» (doppio clic: installa e apre l'assistente) e
 # «Leggimi.txt». Dentro il pacchetto c'è un'app vera, «Assistente AI.app»: l'avviatore con la sua finestra
-# (mac/Avviatore.swift), Node (preso dal sito ufficiale), il kit e, per i Mac con Apple Silicon, SBK incluso: il codice
-# di SBK con un Python suo e i pacchetti che gli servono (mac/sbk-incluso.sh), così chi installa non deve avere Python,
-# Homebrew o Docker. Accanto al .dmg resta anche il .pkg da solo, con la sua impronta (per installarlo da riga di
-# comando).
-#   sh mac/costruisci.sh            per i Mac con Apple Silicon (M1, M2, M3, M4…), con SBK incluso
-#   sh mac/costruisci.sh --intel    per i Mac con processore Intel (mac/build/Assistente-AI-<versione>-<commit>-Intel.dmg),
-#                                   senza SBK incluso
+# (mac/Avviatore.swift), Node (preso dal sito ufficiale) e il kit, così chi installa non deve avere altro. Accanto al
+# .dmg resta anche il .pkg da solo, con la sua impronta (per installarlo da riga di comando).
+#   sh mac/costruisci.sh            per i Mac con Apple Silicon (M1, M2, M3, M4…)
+#   sh mac/costruisci.sh --intel    lo stesso per i Mac con processore Intel
+#                                   (mac/build/Assistente-AI-<versione>-<commit>-Intel.dmg)
 #   sh mac/costruisci.sh --prova    la variante di prova (vedi sotto)
 # Servono gli Strumenti da riga di comando di Apple (gratuiti: `xcode-select --install`) e, la prima volta, la rete per
-# scaricare Node dal sito ufficiale e, con SBK incluso, Python, i pacchetti e il codice di SBK (poi resta tutto in
-# mac/cache). Con SBK incluso servono anche uv (mac/sbk-incluso.sh dice come averlo) e un Mac con Apple Silicon che
-# costruisce. Tutto il resto c'è già in macOS (pkgbuild, productbuild, codesign, shasum). Nessuna firma a pagamento:
-# l'app ha la firma «ad hoc» che Apple Silicon vuole per partire, il pacchetto non è firmato (docs/diario-sviluppo.md, «L'installabile per
-# Mac»).
+# scaricare Node dal sito ufficiale (poi resta in mac/cache). Tutto il resto c'è già in macOS (pkgbuild, productbuild,
+# codesign, shasum). Nessuna firma a pagamento: l'app ha la firma «ad hoc» che Apple Silicon vuole per partire, il
+# pacchetto non è firmato (docs/GUIDA.md, «L'installabile per Mac»).
 #
 # Si costruisce solo da un commit: se nel progetto ci sono modifiche non committate o file nuovi lo script si ferma, e
 # il kit esce da `git archive HEAD`. Nel kit vanno solo i file che l'installato usa (windows/kit.json, lo stesso elenco
 # dell'installabile per Windows): niente prove, niente configurazioni di esempio, niente appunti o chiavi lasciati nella
 # cartella. Node ha versione e impronta SHA-256 fissate qui sotto; in più deve essere firmato dalla Node.js Foundation
-# (Developer ID, squadra HX7739G8FX) e quella firma resta com'è dentro l'app. Python, i pacchetti e SBK hanno versioni e
-# impronte fissate in mac/sbk-incluso.sh e mac/sbk-requisiti.txt.
+# (Developer ID, squadra HX7739G8FX) e quella firma resta com'è dentro l'app. Il nome del progetto, scritto
+# nell'Info.plist, nel benvenuto e nel Leggimi, viene da lib/nome.mjs.
 #
 # Con --prova costruisce la variante di prova (mac/build-prova/Assistente-AI-Prova-<versione>-<commit>.dmg): stesso
 # codice, ma nome, cartella dei dati, porta (4986) e identificativo diversi. Serve a provare davvero l'installabile su
@@ -123,10 +119,17 @@ awk -v a="$MINIMO_NODE" -v b="$MACOS_MINIMO" 'BEGIN { split(a, x, "."); split(b,
   || ferma "node chiede almeno macOS $MINIMO_NODE, ma il pacchetto dice $MACOS_MINIMO: alza MACOS_MINIMO in questo script."
 echo "Node: $ARCHIVIO (impronta e firma controllate, da macOS $MINIMO_NODE)"
 
-# il Node appena preso disegna le icone e legge l'elenco del kit, se gira su questo Mac (un Mac con Apple Silicon che
-# costruisce per Intel senza Rosetta non lo fa girare): se no, quello del sistema
+# il Node appena preso legge il nome del progetto e l'elenco del kit e disegna le icone, se gira su questo Mac (un Mac
+# con Apple Silicon che costruisce per Intel senza Rosetta non lo fa girare): se no, quello del sistema
 ESEGUI_NODE="$NODE"
 "$ESEGUI_NODE" -e '' >/dev/null 2>&1 || ESEGUI_NODE=$(command -v node) || ferma 'Serve Node per finire la costruzione: questo Mac non fa girare quello appena preso.'
+
+# il nome del progetto, scritto solo in lib/nome.mjs. Finisce in file XML e HTML e passa da sed: solo caratteri semplici
+PROGETTO=$(MODULO="$RADICE/lib/nome.mjs" "$ESEGUI_NODE" --input-type=module -e '
+  const { pathToFileURL } = await import("node:url");
+  const { NOME } = await import(pathToFileURL(process.env.MODULO).href);
+  if (typeof NOME !== "string" || !/^[A-Za-z0-9][A-Za-z0-9 .-]{0,59}$/.test(NOME)) process.exit(1);
+  console.log(NOME);') || ferma 'lib/nome.mjs non dice il nome del progetto (lettere, numeri, spazi, punti e trattini)'
 
 # 2. il kit: da `git archive HEAD`, solo i file che l'installato usa (windows/kit.json, lo stesso di Windows)
 KIT="$APP/Contents/Resources/kit"
@@ -137,21 +140,6 @@ ELENCO=$(git -C "$RADICE" show HEAD:windows/kit.json | "$ESEGUI_NODE" -e 'let t 
 (cd "$RADICE" && git archive --format=tar HEAD -- $ELENCO) | tar -x -C "$KIT"
 QUANTI=$(find "$KIT" -type f | wc -l | tr -d ' ')
 echo "Kit: $QUANTI file, dal commit $COMMIT"
-
-# 2b. SBK incluso, solo per Apple Silicon: il codice di SBK e un Python suo con i pacchetti che servono, con versioni e
-# impronte fissate (mac/sbk-incluso.sh, mac/sbk-requisiti.txt), in Contents/Resources/sbk-incluso. Lì Python non deve
-# scrivere niente: i .pyc ci sono già, e una scrittura romperebbe il sigillo dell'app. L'app per Intel resta senza
-SBK_CORTO=''
-SBK_INCLUSO="$APP/Contents/Resources/sbk-incluso"
-if [ "$INTEL" = 1 ]; then
-  echo 'Mac Intel: senza SBK incluso'
-else
-  MACOS_MINIMO="$MACOS_MINIMO" sh "$QUI/sbk-incluso.sh" "$SBK_INCLUSO" || ferma 'SBK incluso non si è preparato (vedi sopra).'
-  SBK_CORTO=$("$ESEGUI_NODE" -e '
-    const v = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).sbk;
-    if (!/^[0-9a-f]{40}$/.test(v)) process.exit(1);
-    console.log(v.slice(0, 7));' "$SBK_INCLUSO/versioni.json") || ferma 'SBK incluso non dice il suo commit (versioni.json)'
-fi
 
 # 3. le icone: quella dell'app (.icns) e quella di base della cartella dell'assistente (.ico, la riscrive il pannello)
 "$ESEGUI_NODE" "$RADICE/windows/icona.mjs" "$APP/Contents/Resources/assistente.ico" >/dev/null
@@ -175,12 +163,9 @@ else
   xcrun --sdk macosx swiftc -O -target "$ARCH_APPLE-apple-macos$MACOS_MINIMO" -o "$APP/Contents/MacOS/AssistenteAI" "$SORGENTI"/*.swift
 fi
 
-# 5. l'Info.plist: nome, identificativo, versione e commit (l'avviatore li legge per sapere se il kit copiato è il suo),
-# il commit di SBK incluso (AssistenteSbk, solo se c'è: dice senza aprire altro se l'app porta SBK, e quale) e le frasi
-# che il Mac mostra quando chiede un permesso: le cartelle scelte come fonte, il microfono e il riconoscimento vocale
-# (la voce nella chat; senza le due frasi il programma si chiuderebbe alla prima richiesta)
-RIGA_SBK=''
-[ -z "$SBK_CORTO" ] || RIGA_SBK="<key>AssistenteSbk</key><string>$SBK_CORTO</string>"
+# 5. l'Info.plist: nome, identificativo, versione e commit (l'avviatore li legge per sapere se il kit copiato è il suo)
+# e le frasi che il Mac mostra quando chiede un permesso: le cartelle scelte come fonte, il microfono e il riconoscimento
+# vocale (la voce nella chat; senza le due frasi il programma si chiuderebbe alla prima richiesta)
 cat > "$APP/Contents/Info.plist" <<FINE
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -195,10 +180,10 @@ cat > "$APP/Contents/Info.plist" <<FINE
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSIONE</string>
   <key>CFBundleVersion</key><string>$VERSIONE</string>
-  <key>AssistenteCommit</key><string>$COMMIT</string>$RIGA_SBK
+  <key>AssistenteCommit</key><string>$COMMIT</string>
   <key>LSMinimumSystemVersion</key><string>$MACOS_MINIMO</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
-  <key>NSHumanReadableCopyright</key><string>SBK Assistant di Bhblasted · Copyright © 2026 Bhblasted, licenza MIT</string>
+  <key>NSHumanReadableCopyright</key><string>$PROGETTO · Copyright © 2026 Bhblasted, licenza MIT</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticTermination</key><false/>
   <key>NSSupportsSuddenTermination</key><false/>
@@ -214,25 +199,12 @@ FINE
 plutil -lint "$APP/Contents/Info.plist" >/dev/null || ferma 'Info.plist non valido'
 
 # 6. permessi semplici (leggibili da tutti, scrivibili solo da chi installa) e la firma «ad hoc» dell'app. Senza --deep:
-# node resta firmato dalla Node.js Foundation, e si controlla che lo sia ancora. I programmi e le librerie di SBK incluso
-# stanno in Resources: la firma dell'app li sigilla come risorse (con la loro impronta) e non li rifirma; la firma loro,
-# quella che Apple Silicon controlla quando Python li carica, l'ha già controllata mac/sbk-incluso.sh
+# node resta firmato dalla Node.js Foundation, e si controlla che lo sia ancora
 chmod -R u+rwX,go+rX,go-w "$APP"
 codesign --force --sign - --identifier "$ID" "$APP" 2>/dev/null || ferma 'firma ad hoc non riuscita'
 codesign --verify --deep --strict "$APP" 2>/dev/null || ferma "la firma dell'app non torna"
 codesign --verify --strict -R="anchor apple generic and certificate leaf[subject.OU] = \"$NODE_SQUADRA\"" "$NODE" 2>/dev/null \
   || ferma "dentro l'app node non è più quello firmato dalla Node.js Foundation"
-# il Python di SBK incluso parte dall'app firmata, come lo farà girare l'assistente (senza scrivere .pyc), e dopo il
-# sigillo è ancora intatto
-if [ -n "$SBK_CORTO" ]; then
-  mkdir "$BUILD/casa-prova"
-  env -i HOME="$BUILD/casa-prova" PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 "$SBK_INCLUSO/python/bin/python3" -I \
-    -c 'import pandas, pyarrow.parquet, numpy, rapidfuzz, jellyfish, dotenv, networkx, scipy' \
-    || ferma "dentro l'app firmata il Python di SBK incluso non parte"
-  rm -rf "$BUILD/casa-prova"
-  codesign --verify --deep --strict "$APP" 2>/dev/null || ferma "dopo la prova del Python di SBK incluso la firma dell'app non torna"
-  echo "SBK incluso: commit $SBK_CORTO, il suo Python parte dall'app firmata"
-fi
 
 # 7. l'installabile: un .pkg solo per la persona che installa (~/Applications), con gli script prima e dopo
 SCRIPT="$BUILD/script"
@@ -240,7 +212,7 @@ RISORSE="$BUILD/risorse"
 mkdir -p "$SCRIPT" "$RISORSE"
 riempi() {
   sed -e "s|@NOME@|$NOME|g" -e "s|@ID@|$ID|g" -e "s|@VERSIONE@|$VERSIONE|g" -e "s|@ARCHITETTURA@|$ARCH_APPLE|g" \
-    -e "s|@PROCESSORE@|$PROCESSORE|g" -e "s|@MACOS@|$MACOS_MINIMO|g" "$1" > "$2"
+    -e "s|@PROCESSORE@|$PROCESSORE|g" -e "s|@MACOS@|$MACOS_MINIMO|g" -e "s|@PROGETTO@|$PROGETTO|g" "$1" > "$2"
 }
 riempi "$QUI/pacchetto/preinstall" "$SCRIPT/preinstall"
 riempi "$QUI/pacchetto/postinstall" "$SCRIPT/postinstall"
@@ -280,7 +252,7 @@ hdiutil create -quiet -volname "$NOME $VERSIONE" -srcfolder "$DISCO" -fs HFS+ -f
 hdiutil verify -quiet "$BUILD/$USCITA.dmg" || ferma 'il .dmg non torna'
 rm -rf "$DISCO"
 
-# 9. le impronte, in un file accanto a ciascuno: chi li riceve le confronta prima di installare (docs/diario-sviluppo.md)
+# 9. le impronte, in un file accanto a ciascuno: chi li riceve le confronta prima di installare (docs/GUIDA.md)
 for FILE in "$USCITA.dmg" "$USCITA.pkg"; do
   printf '%s  %s\n' "$(shasum -a 256 "$BUILD/$FILE" | cut -d ' ' -f 1)" "$FILE" > "$BUILD/$FILE.sha256"
 done

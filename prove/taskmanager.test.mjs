@@ -50,7 +50,7 @@ function installato(t, extra = {}) {
   const casa = cartellaTemporanea(t);
   const grezzo = {
     modo: 'vero', installato: true, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: path.join(casa, 'dati'),
-    sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno', connettore: CONNETTORE_TASK }, ...extra,
+    taskManager: { tipo: 'nessuno', connettore: CONNETTORE_TASK }, ...extra,
   };
   fs.mkdirSync(path.join(casa, 'dati'), { recursive: true });
   // queste prove sono di prima della 0.6.1: valgono con i freni accesi
@@ -158,13 +158,13 @@ test('senza il task manager nella configurazione: «non collegato» anche con la
   const z = zone(config);
   for (const nome of [...LETTURA, ...SCRITTURA]) assert.equal(giudicaConnettore(nome, z).esito, 'nega', nome);
   // il cervello non ha niente da leggere
-  const ambiente = { JARVIS_SBK_CONFIG: file };
-  assert.match(await esegui(['cosa-leggere'], { config, sbk: {}, ambiente }), /non è collegato: non c'è niente da leggere/);
+  const ambiente = { ASSISTENTE_CONFIG: file };
+  assert.match(await esegui(['cosa-leggere'], { config, ambiente }), /non è collegato: non c'è niente da leggere/);
   // la pagina: niente scheda del task manager; «Prova il collegamento» dice cosa manca nella configurazione
   const dati = apriDati(config.cartellaDati);
   const esegue = eseguiFinto('acme-tasks: x (HTTP) - ✓ Connected\n');
   const server = await avviaServer({
-    config, dati, sbk: null, giro: null, info: () => ({}),
+    config, dati, giro: null, info: () => ({}),
     collegamento: { claudeCode: () => ({ trovato: true, collegato: true }), connettoreTask: () => ({ trovato: true, server: 'acme-tasks', tipo: 'http' }), esegui: esegue },
   });
   t.after(() => server.chiudi());
@@ -235,7 +235,7 @@ test('il gancio vero (cervello/ganci/freno.mjs) con la configurazione dell\'inst
     const r = spawnSync(process.execPath, [path.join(RADICE, 'cervello', 'ganci', 'freno.mjs')], {
       input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: path.join(RADICE, 'cervello'), tool_name: strumento, tool_input: {} }),
       encoding: 'utf8',
-      env: { ...process.env, JARVIS_SBK_CONFIG: file },
+      env: { ...process.env, ASSISTENTE_CONFIG: file },
     });
     return JSON.parse(r.stdout).hookSpecificOutput.permissionDecision;
   };
@@ -371,7 +371,7 @@ async function pannello(t, { connettore = { trovato: true, server: 'acme-tasks',
   const dati = apriDati(config.cartellaDati);
   const esegui = eseguiFinto(uscita);
   const server = await avviaServer({
-    config, dati, sbk: null, giro: null, info: () => ({}),
+    config, dati, giro: null, info: () => ({}),
     collegamento: { claudeCode: () => claude, connettoreTask: () => connettore, esegui },
   });
   t.after(() => server.chiudi());
@@ -481,7 +481,7 @@ test('i task del task manager: il blocco resta, gli stati si traducono, e la pag
   assert.equal(leggiTaskFonti(dati)[1].blocco, 'aspetta le chiavi dal fornitore');
   const manager = leggiTaskManager(config, dati);
   assert.deepEqual(manager.map((x) => x.stato), ['in corso', 'in attesa', 'fatto']);
-  const elenco = unisciTask({ sbk: [], manager, bozze: [], riunioni: [], decisioni: [], pr: [], sessioni: [], config, adesso: ADESSO });
+  const elenco = unisciTask({ manager, bozze: [], riunioni: [], decisioni: [], pr: [], sessioni: [], config, adesso: ADESSO });
   const bloccato = elenco.find((x) => x.codice === 'ES-22');
   assert.equal(bloccato.blocco, 'aspetta le chiavi dal fornitore');
   const html = V.vistaTask({ modo: 'vero', task: elenco }, ADESSO, { aperti: [bloccato.id] });
@@ -528,37 +528,36 @@ test('la scheda in «Collega»: cosa serve, il comando se manca il connettore, c
 
 test('per il cervello: `cosa-leggere` dice di leggere solo il task manager, `stato` che lo legge lui; scollegato, niente da leggere', async (t) => {
   const { file, dati: cartellaDati } = installato(t);
-  const ambiente = { JARVIS_SBK_CONFIG: file };
+  const ambiente = { ASSISTENTE_CONFIG: file };
   let { config } = caricaConfig({ file });
-  assert.match(await esegui(['cosa-leggere'], { config, sbk: {}, ambiente }), /non è collegato: non c'è niente da leggere/);
+  assert.match(await esegui(['cosa-leggere'], { config, ambiente }), /non è collegato: non c'è niente da leggere/);
   collega(cartellaDati);
   config = caricaConfig({ file }).config;
-  const cosa = await esegui(['cosa-leggere'], { config, sbk: {}, ambiente });
+  const cosa = await esegui(['cosa-leggere'], { config, ambiente });
   assert.match(cosa, /assistente installato/);
   assert.match(cosa, /Leggi solo il task manager \(Acme Tasks\), con il connettore «acme-tasks».*list_tasks, get_task, config, team_workload, list_releases.*assignee «me»/);
   assert.match(cosa, /create_task, update_task, add_comment, delete_task sono negati/);
   assert.match(cosa, /li legge il pannello/);
-  assert.match(await esegui(['stato'], { config, sbk: {}, ambiente }), /Il task manager \(Acme Tasks\) lo leggi tu, solo in lettura.*«acme-tasks»/);
+  assert.match(await esegui(['stato'], { config, ambiente }), /Il task manager \(Acme Tasks\) lo leggi tu, solo in lettura.*«acme-tasks»/);
 });
 
 test('il giro: con il task manager collegato e il cervello acceso chiede le fonti (al massimo ogni 30 minuti); scollegato, mai', async (t) => {
   const { file, dati: cartellaDati } = installato(t);
   const orologio = orologioFinto('2026-03-12T09:00:00Z'); // giovedì, le 10 a Roma: in orario
   const tipi = (dati) => dati.ordiniPerCervello({ tutti: true }).map((o) => o.tipo);
-  const sbk = { giorno: async () => { throw new Error('SBK non c\'è'); } };
 
   // scollegato: il cervello acceso non riceve ordini «fonti» (le fonti dirette le legge il pannello)
   const spento = caricaConfig({ file }).config;
   const dati = apriDati(spento.cartellaDati, { orologio });
   dati.scriviCervello(process.pid);
-  aggiungiRiga(path.join(spento.cartellaDati, 'freno.jsonl'), { quando: orologio().toISOString(), esito: 'nega', cosa: 'Bash: echo prova-del-freno-di-jarvis-sbk', motivo: 'Prova del freno riuscita.', prova: true });
-  await creaGiro({ config: spento, dati, sbk, orologio }).gira();
+  aggiungiRiga(path.join(spento.cartellaDati, 'freno.jsonl'), { quando: orologio().toISOString(), esito: 'nega', cosa: 'Bash: echo prova-del-freno-dell-assistente', motivo: 'Prova del freno riuscita.', prova: true });
+  await creaGiro({ config: spento, dati, orologio }).gira();
   assert.deepEqual(tipi(dati), []);
 
   // collegato: il primo ordine subito, il secondo non prima di 30 minuti
   collega(cartellaDati);
   const config = caricaConfig({ file }).config;
-  const giro = creaGiro({ config, dati, sbk, orologio });
+  const giro = creaGiro({ config, dati, orologio });
   await giro.gira();
   assert.deepEqual(tipi(dati), ['fonti']);
   const primo = dati.ordiniPerCervello()[0];

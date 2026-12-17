@@ -1,6 +1,6 @@
 // La TAPPA C di «prima con Claude», dall'inizio alla fine: Slack, posta e calendario letti «con Claude» (importati con
 // `fonte slack|posta|calendario`, come fa il cervello) entrano nel registro; il pannello ne ricava «Di cosa si occupa
-// ognuno» (lib/sbk/occupazioni.mjs, agganciata in `capitoSicuro`) e lo mostra in «Cosa ho capito di te», provvisorio
+// ognuno» (lib/occupazioni.mjs, agganciata in `capitoSicuro`) e lo mostra in «Cosa ho capito di te», provvisorio
 // finché la storia non è letta tutta. `capito()` non cambia. Nessun Claude vero, persone INVENTATE.
 
 import test from 'node:test';
@@ -13,7 +13,7 @@ import { caricaConfig, RADICE } from '../lib/config.mjs';
 import { apriDati } from '../lib/dati.mjs';
 import { capito } from '../lib/collega/dirette.mjs';
 import { ioDaiConnettori, salvaConnettore, segnaVerifica } from '../lib/collega/connettori.mjs';
-import { leggiRegistro } from '../lib/sbk/ingresso.mjs';
+import { leggiRegistro } from '../lib/registro.mjs';
 import { avviaServer } from '../pannello/server.mjs';
 import * as V from '../pannello/pubblico/viste.js';
 import { cartellaTemporanea } from './aiuti.mjs';
@@ -33,7 +33,7 @@ function installato(t) {
   const file = path.join(casa, 'config.json');
   fs.writeFileSync(file, JSON.stringify({
     modo: 'vero', installato: true, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: dati,
-    sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' },
+    taskManager: { tipo: 'nessuno' },
     cervello: { comando: [process.execPath, path.join(RADICE, 'prove', 'finti', 'claude-finto.mjs')] },
   }));
   return { file, dati };
@@ -55,9 +55,9 @@ async function treFontiLette(t) {
   const { file, dati } = installato(t);
   for (const [id, [nome, server]] of Object.entries(SERVER)) segnaVerifica(dati, id, { esito: 'ok', messaggio: 'ok', nome, server }, ADESSO);
   const config = caricaConfig({ file }).config;
-  const ambiente = { JARVIS_SBK_CONFIG: file };
+  const ambiente = { ASSISTENTE_CONFIG: file };
   const orologio = () => ADESSO;
-  await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio });
+  await esegui(['cosa-leggere'], { config, ambiente, orologio });
   const giorni = (n) => new Date(ADESSO.getTime() - n * GIORNO).toISOString();
   const nuovo = [{ finestra: 'nuovo', completa: true }];
   await esegui(['fonte', 'slack', fileLavori(t, 'slack-occupa', {
@@ -71,7 +71,7 @@ async function treFontiLette(t) {
       { id: 'C0VEN0002:1773200500.000100', verso: 'ricevuto', quando: giorni(4), persone: [GIULIA], titolo: '#vendite-globex' },
     ],
     finestre: nuovo, chiamate: 3,
-  })], { config, sbk: {}, ambiente, orologio });
+  })], { config, ambiente, orologio });
   await esegui(['fonte', 'posta', fileLavori(t, 'posta-occupa', {
     io: IO,
     messaggi: [
@@ -81,7 +81,7 @@ async function treFontiLette(t) {
       { id: '<b2@globex.example>', thread: 't2', verso: 'inviato', quando: giorni(2), oggetto: 'R: Contratto Globex 2026', persone: [GIULIA] },
     ],
     finestre: nuovo, chiamate: 2,
-  })], { config, sbk: {}, ambiente, orologio });
+  })], { config, ambiente, orologio });
   await esegui(['fonte', 'calendario', fileLavori(t, 'calendario-occupa', {
     io: IO,
     riunioni: [
@@ -89,13 +89,13 @@ async function treFontiLette(t) {
       { id: 'ori-2@google.com', titolo: 'Revisione progetto Orione', inizio: giorni(5), minuti: 30, partecipanti: [IO, MARIO] },
     ],
     finestre: [{ finestra: 'prossime', completa: true }, ...nuovo], chiamate: 1,
-  })], { config, sbk: {}, ambiente, orologio });
+  })], { config, ambiente, orologio });
   return { file, dati };
 }
 
 async function tuttoDal(t, file) {
   const config = caricaConfig({ file }).config;
-  const server = await avviaServer({ config, dati: apriDati(config.cartellaDati), sbk: null, giro: null, info: () => ({}), orologio: () => ADESSO, collegamento: { claudeCode: () => ({ trovato: true, collegato: true }), trovaGh: () => null } });
+  const server = await avviaServer({ config, dati: apriDati(config.cartellaDati), giro: null, info: () => ({}), orologio: () => ADESSO, collegamento: { claudeCode: () => ({ trovato: true, collegato: true }), trovaGh: () => null } });
   t.after(() => server.chiudi());
   return new Promise((resolve, reject) => {
     http.get({ host: '127.0.0.1', port: server.porta, path: '/api/tutto', headers: { Host: `127.0.0.1:${server.porta}`, 'X-Jarvis-Token': server.token } }, (r) => {

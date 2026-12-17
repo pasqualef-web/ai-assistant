@@ -1,6 +1,6 @@
 // Prove delle fonti «dirette» (Slack, posta, calendario) collegate dal pannello: la prova del collegamento salva le
 // credenziali in un file solo, lo stato per la pagina non ha mai un segreto, il lettore porta quello che legge nel
-// registro per SBK e, per il calendario in modalità vero, le riunioni vicine nel pannello.
+// registro dei contatti e, per il calendario in modalità vero, le riunioni vicine nel pannello.
 //
 // Persone, aziende, caselle e calendari sono INVENTATI. Slack e il calendario sono `fetch` finti (nessuna richiesta
 // esce), la posta è un piccolo server IMAP finto su 127.0.0.1 come nelle prove della posta.
@@ -17,7 +17,7 @@ import { capito, creaLettoreDiretto, DIRETTE, ioDalleDirette, provaDiretta, scol
 import { COMANDI_PERMESSI } from '../lib/collega/posta.mjs';
 import { SERVIZI } from '../lib/collega/servizi.mjs';
 import { PERMESSI_SLACK } from '../lib/collega/slack.mjs';
-import { leggiRegistro } from '../lib/sbk/ingresso.mjs';
+import { leggiRegistro } from '../lib/registro.mjs';
 import { cartellaTemporanea, configDiProva } from './aiuti.mjs';
 import { chiaveFinta } from './finti/chiavi-finte.mjs';
 
@@ -471,11 +471,11 @@ test('lettura di Slack: l\'avanzamento si vede, il registro si riempie, le attes
   assert.deepEqual({ ...stato, attese: undefined }, { collegata: true, chi: 'anna su Studio Esempio', dal: ADESSO.toISOString(), letta: ADESSO.toISOString(), lettura: null, errore: null, conti: { messaggi: 7, riunioni: 0, persone: 4 }, attese: undefined });
   assert.ok(senza(JSON.stringify(statoDirette(cartellaDati))));
 
-  // il registro per SBK: chi e quando, mai il testo
+  // il registro dei contatti: chi e quando, mai il testo
   const letto = leggiRegistro(config);
   assert.equal(Object.values(letto.interazioni).filter((i) => i.canale === 'slack').length, 7);
   assert.ok(letto.persone['giulia.conti@globex.example']);
-  const suDisco = fs.readFileSync(path.join(config.cartellaDati, 'sbk-ingresso', 'registro.json'), 'utf8');
+  const suDisco = fs.readFileSync(path.join(config.cartellaDati, 'memoria', 'registro.json'), 'utf8');
   assert.ok(senza(suDisco, [SEGRETO, TOKEN]));
 
   // chi è la persona stessa, dalle fonti: il nome scelto (se non è «Tu»), nome ed email di Slack
@@ -546,7 +546,7 @@ test('lettura del calendario: in modalità vero le riunioni vicine vanno nel pan
     // nel registro: le riunioni con almeno un invitato (quella da solo no)
     const letto = leggiRegistro(config);
     assert.deepEqual(Object.values(letto.interazioni).map((i) => i.title).sort(), ['Lontana', 'Passata', 'Passata vicina', 'Vicina due', 'Vicina uno'], modo);
-    assert.ok(senza(fs.readFileSync(path.join(config.cartellaDati, 'sbk-ingresso', 'registro.json'), 'utf8'), [SEGRETO, PEZZO_CAL]));
+    assert.ok(senza(fs.readFileSync(path.join(config.cartellaDati, 'memoria', 'registro.json'), 'utf8'), [SEGRETO, PEZZO_CAL]));
 
     // nel pannello: solo in modalità vero, solo quelle fra 12 ore fa e 3 giorni da adesso (anche quella da solo)
     const pannello = dati.leggiRiunioni();

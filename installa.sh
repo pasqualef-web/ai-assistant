@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installazione di SBK Assistant su Mac: controlla che ci sia Node 22 o più, poi lascia fare a jarvis.mjs
+# Installazione dell'assistente su Mac: controlla che ci sia Node 22 o più, poi lascia fare a jarvis.mjs
 # («node jarvis.mjs installa»). Non installa niente da solo e non mette niente all'avvio del computer.
 # Su Mac la strada di tutti i giorni è l'app (mac/); questa è quella a mano. Uso: sh installa.sh [--nome "Nome Cognome"] [--crea]
 if ! command -v node >/dev/null 2>&1; then

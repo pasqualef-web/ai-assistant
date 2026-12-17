@@ -1,7 +1,8 @@
-// Le letture della porta MCP: quello che l'assistente sa, per chi sta dall'altra parte (il suo SBK, il suo Jarvis).
+// Le letture della porta MCP: quello che l'assistente sa, per chi sta dall'altra parte (il suo Jarvis o un altro
+// assistente).
 //
-// Quattro elenchi: lo stato, le persone, la conoscenza (i fatti di SBK sulle persone), gli impegni e i task. Si leggono
-// a pagine, con un cursore opaco: chi tiene il cursore dell'ultima volta prende solo le novità (le voci cambiate dopo).
+// Quattro elenchi: lo stato, le persone, la conoscenza (le schede delle persone), gli impegni e i task. Si leggono a
+// pagine, con un cursore opaco: chi tiene il cursore dell'ultima volta prende solo le novità (le voci cambiate dopo).
 // Ogni voce ha un `id` stabile e un `quando` (ISO): l'ordine è (quando, id), il cursore dice dove si era arrivati.
 //
 // Mai: telefono, LinkedIn, configurazione, chiavi e token, la cassaforte, la chat, gli ordini, il registro del freno,
@@ -10,11 +11,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileRegistro } from '../lib/cartella-memoria.mjs';
 import { apriDati } from '../lib/dati.mjs';
 import { leggiJson } from '../lib/file.mjs';
-import { memoriaPerLaPagina, chiavePersona } from '../lib/memoria.mjs';
-import { leggiConoscenza } from '../lib/sbk/conoscenza.mjs';
-import { leggiMemoria } from '../lib/sbk/memoria.mjs';
+import { chiavePersona, leggiDimenticati, memoriaPerLaPagina } from '../lib/memoria.mjs';
 
 /** Quante voci al massimo in una pagina, e quante di base. */
 export const LIMITE_MASSIMO = 200;
@@ -115,9 +115,10 @@ async function io(config) {
   }
 }
 
-/** Dal registro per SBK: per ogni persona quante volte compare, il primo e l'ultimo contatto. */
+/** Dal registro dei contatti: per ogni persona quante volte compare, il primo e l'ultimo contatto. */
 function contattiDalRegistro(cartellaDati) {
-  const registro = leggiJson(path.join(cartellaDati, 'sbk-ingresso', 'registro.json'), null);
+  const file = fileRegistro(cartellaDati);
+  const registro = leggiJson(file, null);
   const per = new Map();
   const interazioni = registro?.interazioni && typeof registro.interazioni === 'object' ? Object.values(registro.interazioni) : [];
   for (const i of interazioni) {
@@ -133,18 +134,29 @@ function contattiDalRegistro(cartellaDati) {
     }
   }
   const schede = registro?.persone && typeof registro.persone === 'object' ? registro.persone : {};
-  return { per, schede, aggiornato: istante(registro?.aggiornato) ?? mtime(path.join(cartellaDati, 'sbk-ingresso', 'registro.json')) };
+  return { per, schede, aggiornato: istante(registro?.aggiornato) ?? mtime(file) };
 }
 
-/** Le persone che l'assistente conosce: dalla sua memoria (le fonti lette) e dalla memoria di SBK. */
+/** Le schede delle persone preparate dall'assistente, come stanno in `persone.json`. Vuoto se non si leggono. */
+function leggiSchede(cartellaDati) {
+  try {
+    return apriDati(cartellaDati).leggiPersone();
+  } catch {
+    return {};
+  }
+}
+
+/** Le persone che l'assistente conosce: dalla sua memoria (le fonti lette). */
 export async function vociPersone(config) {
   const cartellaDati = config.cartellaDati;
   const mia = memoriaPerLaPagina(cartellaDati, { io: await io(config) });
   const registro = contattiDalRegistro(cartellaDati);
+  // chi ha solo la scheda, senza contatti nel registro: vale l'ultimo contatto scritto lì
+  const schede = new Map(Object.values(leggiSchede(cartellaDati)).map((s) => [chiavePersona(s?.email) || chiavePersona(s?.nome), s]));
   const persone = new Map();
   const chiaveDi = (email, nome) => (email && EMAIL.test(email) ? email.toLowerCase() : nome ? `nome:${nome.toLowerCase()}` : '');
   const prendi = (k) => {
-    if (!persone.has(k)) persone.set(k, { k, nome: null, email: null, azienda: null, ruolo: null, cerchia: null, punteggio: null, primoContatto: null, ultimoContatto: null, canali: [], volte: 0, da: new Set(), quando: null });
+    if (!persone.has(k)) persone.set(k, { k, nome: null, email: null, azienda: null, ruolo: null, primoContatto: null, ultimoContatto: null, volte: 0, quando: null });
     return persone.get(k);
   };
   for (const p of mia.persone ?? []) {
@@ -163,25 +175,11 @@ export async function vociPersone(config) {
       v.ultimoContatto = date.ultimo.slice(0, 10);
       v.quando = piuRecente(v.quando, date.ultimo);
     }
-    v.quando ||= registro.aggiornato;
-    v.da.add('assistente');
+    const daScheda = giornoIso(schede.get(p.chiave)?.ultimoContatto);
+    if (!v.ultimoContatto && daScheda) v.ultimoContatto = daScheda.slice(0, 10);
+    v.quando ||= daScheda ?? istante(schede.get(p.chiave)?.presa) ?? registro.aggiornato;
   }
-  const sbk = config.sbk?.tipo === 'comando' ? leggiMemoria(config) : null;
-  for (const p of sbk?.persone ?? []) {
-    const k = chiaveDi(p.email, p.nome);
-    if (!k) continue;
-    const v = prendi(k);
-    v.nome ||= riga(p.nome, 120);
-    v.email ||= p.email ?? null;
-    v.cerchia = p.cerchia ?? null;
-    v.punteggio = Number.isFinite(p.punteggio) ? p.punteggio : null;
-    if (p.primoContatto && (!v.primoContatto || p.primoContatto < v.primoContatto)) v.primoContatto = p.primoContatto;
-    if (p.ultimoContatto && (!v.ultimoContatto || p.ultimoContatto > v.ultimoContatto)) v.ultimoContatto = p.ultimoContatto;
-    v.canali = (p.canali ?? []).map((c) => ({ canale: riga(c.etichetta, 40), numero: Number.isInteger(c.numero) ? c.numero : 0, cosa: riga(c.unita, 40) })).filter((c) => c.canale);
-    v.quando = piuRecente(v.quando, giornoIso(p.ultimoContatto), istante(sbk.aggiornata)) ?? v.quando;
-    v.da.add('sbk');
-  }
-  const ripiego = registro.aggiornato ?? istante(sbk?.aggiornata) ?? new Date(0).toISOString();
+  const ripiego = registro.aggiornato ?? new Date(0).toISOString();
   return [...persone.values()].filter((v) => v.nome || v.email).map((v) => ({
     id: `p-${impronta(v.k)}`,
     quando: v.quando ?? ripiego,
@@ -189,43 +187,45 @@ export async function vociPersone(config) {
     email: v.email,
     ...(v.azienda ? { azienda: v.azienda } : {}),
     ...(v.ruolo ? { ruolo: v.ruolo } : {}),
-    ...(v.cerchia ? { cerchia: v.cerchia } : {}),
-    ...(v.punteggio !== null ? { punteggio: v.punteggio } : {}),
     ...(v.primoContatto ? { primoContatto: v.primoContatto } : {}),
     ...(v.ultimoContatto ? { ultimoContatto: v.ultimoContatto } : {}),
-    ...(v.canali.length ? { canali: v.canali } : {}),
     ...(v.volte ? { volte: v.volte } : {}),
-    da: [...v.da],
   }));
 }
 
 // ----- la conoscenza ------------------------------------------------------------------------------------------
 
-/** I profili di SBK: chi è (aziende, ruoli, email, altri nomi), i contatti per canale e gli impegni aperti. */
+/**
+ * Le schede delle persone che l'assistente ha preparato (`persone.json`): chi è, azienda, ruolo, ultimo contatto e gli
+ * impegni aperti. Le note restano fuori: sono appunti per la persona. Chi è stato dimenticato non compare.
+ */
 export function vociConoscenza(config, { persona = null } = {}) {
-  const k = config.sbk?.tipo === 'comando' ? leggiConoscenza(config) : null;
+  const schede = leggiSchede(config.cartellaDati);
+  const dimenticate = new Set(leggiDimenticati(config.cartellaDati).persone);
   const filtro = typeof persona === 'string' && persona.trim() ? persona.trim().toLowerCase() : null;
-  const ripiego = istante(k?.aggiornata) ?? new Date(0).toISOString();
-  const valori = (elenco) => (Array.isArray(elenco) ? elenco.map((x) => riga(x?.valore, 120)).filter(Boolean) : []);
-  return (k?.profili ?? [])
-    .filter((p) => !filtro || (p.nome ?? '').toLowerCase().includes(filtro) || (p.email ?? []).some((e) => e.includes(filtro)) || (p.altriNomi ?? []).some((n) => n.toLowerCase().includes(filtro)))
-    .map((p) => ({
-      id: `k-${impronta(p.id || p.nome)}`,
-      quando: istante(p.aggiornato) ?? ripiego,
-      nome: riga(p.nome, 120),
-      ...(p.altriNomi?.length ? { altriNomi: p.altriNomi.map((n) => riga(n, 120)).filter(Boolean).slice(0, 10) } : {}),
-      email: (p.email ?? []).filter((e) => EMAIL.test(e)).slice(0, 10),
-      aziende: valori(p.aziende).slice(0, 10),
-      ruoli: valori(p.ruoli).slice(0, 10),
-      contatti: (p.canali ?? []).map((c) => ({ canale: riga(c.etichetta, 40), primo: c.primo ?? null, ultimo: c.ultimo ?? null })).filter((c) => c.canale),
-      impegni: (p.impegni ?? []).map((i) => ({ titolo: riga(i.titolo, 200), scadenza: i.scadenza ?? null })).filter((i) => i.titolo),
-    }))
+  const ripiego = mtime(path.join(config.cartellaDati, 'persone.json')) ?? new Date(0).toISOString();
+  return Object.values(schede)
+    .filter((p) => p && typeof p === 'object' && !dimenticate.has(chiavePersona(p.email)) && !dimenticate.has(chiavePersona(p.nome)))
+    .filter((p) => !filtro || String(p.nome ?? '').toLowerCase().includes(filtro) || String(p.email ?? '').toLowerCase().includes(filtro))
+    .map((p) => {
+      const promesse = Array.isArray(p.storia?.promesse) ? p.storia.promesse : [];
+      return {
+        id: `k-${impronta(chiavePersona(p.email) || chiavePersona(p.nome))}`,
+        quando: istante(p.presa) ?? ripiego,
+        nome: riga(p.nome, 120),
+        email: typeof p.email === 'string' && EMAIL.test(p.email) ? [p.email.toLowerCase()] : [],
+        aziende: [riga(p.azienda, 120)].filter(Boolean),
+        ruoli: [riga(p.ruolo, 120)].filter(Boolean),
+        ...(giornoIso(p.ultimoContatto) ? { ultimoContatto: p.ultimoContatto } : {}),
+        impegni: promesse.filter((i) => i?.aperta !== false).map((i) => ({ titolo: riga(i?.testo, 200), scadenza: giornoIso(i?.scadenza) ? i.scadenza : null })).filter((i) => i.titolo),
+      };
+    })
     .filter((v) => v.nome);
 }
 
 // ----- impegni e task -----------------------------------------------------------------------------------------
 
-/** Gli impegni aperti che SBK ha sulle persone, e i task dell'elenco unico (quelli di SBK e del task manager). */
+/** Gli impegni aperti nelle schede delle persone, e i task dell'elenco (quelli del task manager). */
 export function vociImpegni(config) {
   const voci = [];
   for (const p of vociConoscenza(config)) {
@@ -270,7 +270,6 @@ export function vociImpegni(config) {
  */
 export function stato(config, { porta, cassetta = null }) {
   const mia = memoriaPerLaPagina(config.cartellaDati, {});
-  const sbk = config.sbk?.tipo === 'comando' ? leggiMemoria(config) : null;
   return {
     assistente: riga(config.nome, 80) ?? 'Assistente',
     modalita: config.modo === 'vero' ? 'i dati veri della persona' : 'dati di esempio',
@@ -278,9 +277,6 @@ export function stato(config, { porta, cassetta = null }) {
       accesa: porta.acceso === true,
       collegaFonti: porta.fonti === true,
     },
-    sbk: config.sbk?.tipo === 'comando'
-      ? { acceso: true, persone: sbk?.totale ?? 0, aggiornata: istante(sbk?.aggiornata), haDati: Boolean(sbk?.persone?.length) }
-      : { acceso: false },
     memoria: {
       persone: mia.personeTotali ?? 0,
       riunioni: mia.quante?.riunioni ?? 0,

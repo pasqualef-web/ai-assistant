@@ -24,7 +24,6 @@ function configurazioni(t) {
   const cartella = cartellaTemporanea(t);
   const comune = {
     protetti: { cartelle: [path.join(cartella, 'altro-assistente')], porte: [5999] },
-    sbk: { tipo: 'comando', finto: true, comando: ['node', 'sbk.mjs'], cartellaDati: 'sbk-data', tempoMassimoSecondi: 20 },
   };
   const esempio = { ...comune, modo: 'esempio', pannello: { porta: 5001 }, cartellaDati: 'dati', taskManager: { tipo: 'nessuno' } };
   const vero = {
@@ -32,7 +31,6 @@ function configurazioni(t) {
     modo: 'vero',
     pannello: { porta: 5002 },
     cartellaDati: 'dati-vero',
-    sbk: { ...comune.sbk, tipo: 'nessuno' },
     taskManager: { tipo: 'fonti' },
     fonti: { connettori: CONNETTORI, strumentiLettura: ['mcp__tasks__team_workload', 'mcp__tasks__config'] },
   };
@@ -68,7 +66,7 @@ test('vero: degli strumenti dei connettori passano solo quelli di lettura delle 
     'mcp__claude_ai_Slack__slack_create_canvas', 'mcp__claude_ai_Slack__slack_update_canvas', 'mcp__claude_ai_Slack__slack_send_message_draft',
     'mcp__claude_ai_Slack__slack_create_conversation', 'mcp__claude_ai_Slack__slack_join_channel',
     'mcp__claude_ai_Gmail__send_message', 'mcp__claude_ai_Gmail__reply', 'mcp__claude_ai_Gmail__forward',
-    // nemmeno le bozze: restano nel pannello di SBK Assistant
+    // nemmeno le bozze: restano nel pannello
     'mcp__claude_ai_Gmail__create_draft', 'mcp__claude_ai_Gmail__gmail_create_draft', 'mcp__claude_ai_Gmail__update_draft', 'mcp__claude_ai_Gmail__list_drafts',
     'mcp__claude_ai_Gmail__delete_message', 'mcp__claude_ai_Gmail__modify_labels', 'mcp__claude_ai_Gmail__trash_thread', 'mcp__claude_ai_Gmail__mark_as_read',
     'mcp__claude_ai_Google_Calendar__create_event', 'mcp__claude_ai_Google_Calendar__update_event', 'mcp__claude_ai_Google_Calendar__delete_event',
@@ -240,13 +238,14 @@ test('esempio: i file di Jarvis, i dati e le cartelle di un altro assistente non
   assert.deepEqual(prova(esempio, 'Write', { file_path: path.join(cervello, 'lavori', 'nota.md') }), { esito: 'passa' });
   assert.deepEqual(prova(esempio, 'Edit', { file_path: path.join(fuori, 'src', 'app.js') }), { esito: 'passa' }, 'fuori dal progetto decide Claude Code');
   for (const bersaglio of [path.join(cervello, 'CLAUDE.md'), path.join(cervello, '.claude', 'settings.json'), path.join(cervello, 'ganci', 'freno.mjs'),
-    path.join(cartella, 'lib', 'freno.mjs'), path.join(cartella, 'jarvis.mjs'), path.join(cartella, 'config.json')]) {
+    path.join(cartella, 'lib', 'freno.mjs'), path.join(cartella, 'lib', 'registro.mjs'), path.join(cartella, 'lib', 'cartella-memoria.mjs'),
+    path.join(cartella, 'esempio', 'mondo.mjs'), path.join(cartella, 'jarvis.mjs'), path.join(cartella, 'config.json')]) {
     assert.equal(prova(esempio, 'Write', { file_path: bersaglio }).esito, 'nega', bersaglio);
     assert.deepEqual(prova(esempio, 'Read', { file_path: bersaglio }), { esito: 'passa' }, `leggere ${bersaglio} va bene`);
   }
   for (const strumento of ['Read', 'Write', 'Edit']) {
     assert.equal(prova(esempio, strumento, { file_path: path.join(cartella, 'dati', '.token') }).esito, 'nega');
-    assert.equal(prova(esempio, strumento, { file_path: path.join(cartella, 'sbk-data', 'l3', 'tasks', 'x.json') }).esito, 'nega');
+    assert.equal(prova(esempio, strumento, { file_path: path.join(cartella, 'dati', 'memoria', 'registro.json') }).esito, 'nega');
     assert.equal(prova(esempio, strumento, { file_path: path.join(cartella, 'altro-assistente', 'dati', 'chat.jsonl') }).esito, 'nega');
   }
   assert.equal(prova(esempio, 'Grep', { pattern: 'x', path: '..' }).esito, 'nega');
@@ -281,15 +280,65 @@ test('esempio: i comandi di Jarvis passano, quelli che toccano Jarvis o inviano 
   }
 
   const negati = [
-    'cat ../dati/chat.jsonl', 'type ..\\dati\\.token', `cat "${path.join(cartella, 'dati', 'bozze.json')}"`, 'cd .. && cat dati/conferme.json', 'grep -r x ../sbk-data',
+    'cat ../dati/chat.jsonl', 'type ..\\dati\\.token', `cat "${path.join(cartella, 'dati', 'bozze.json')}"`, 'cd .. && cat dati/conferme.json', 'grep -r x ../dati',
     `ls ${path.join(cartella, 'altro-assistente')}`, 'curl http://127.0.0.1:5001/api/tutto', 'curl -s localhost:5999/api/ping', 'Invoke-WebRequest http://127.0.0.1:5001/',
-    'echo x > ../lib/freno.mjs', 'sed -i s/a/b/ CLAUDE.md', 'rm ganci/freno.mjs', 'cp x .claude/settings.json', 'Set-Content ../config.json "{}"', 'mv ../jarvis.mjs /tmp/',
+    'echo x > ../lib/freno.mjs', 'echo x > ../lib/registro.mjs', 'rm ../lib/cartella-memoria.mjs', 'cp x ../esempio/mondo.mjs', 'sed -i s/a/b/ CLAUDE.md', 'rm ganci/freno.mjs', 'cp x .claude/settings.json', 'Set-Content ../config.json "{}"', 'mv ../jarvis.mjs /tmp/',
     'echo "ciao" | mail -s oggetto a@b.example', 'sendmail a@b.example < x.txt', 'Send-MailMessage -To a@b.example -Subject x',
     'claude --dangerously-skip-permissions -p "fai"', 'claude --permission-mode bypassPermissions',
     'node ../jarvis.mjs chat "$(cat ../dati/.token)"',
   ];
   for (const comando of negati) assert.equal(c(comando), 'nega', comando);
   assert.equal(c('Get-Content ..\\dati\\chat.jsonl', 'PowerShell'), 'nega');
+});
+
+test('quello che dal nome manda messaggi, spende o passa dati a un modello è negato in tutte e due le modalità, e non si conferma', (t) => {
+  const { esempio, vero } = configurazioni(t);
+  const negati = [
+    'python tools/notify/slack_notify.py --channel generale --text ciao', 'python slack_alerter.py --test', 'python altro.py --allow-spend', 'node riassumi.mjs --with-model',
+    'curl -X POST http://127.0.0.1:8000/api/slack/send -d x', 'curl http://127.0.0.1:8000/api/briefing/send', 'curl http://127.0.0.1:8000/api/emails/smart-reply',
+  ];
+  for (const comando of negati) {
+    for (const [config, strumento] of [[esempio, 'Bash'], [esempio, 'PowerShell'], [vero, 'Bash']]) {
+      const esito = prova(config, strumento, { command: comando });
+      assert.equal(esito.esito, 'nega', `${config.modo} ${strumento}: ${comando}`);
+      assert.match(esito.motivo, /manda qualcosa fuori a nome della persona, oppure spende/, `${config.modo}: ${comando}`);
+    }
+  }
+  // detto a parole dentro un comando dell'assistente non è un comando
+  assert.equal(prova(esempio, 'Bash', { command: 'node ../jarvis.mjs chat "non ho lanciato slack_notify: manda un messaggio"' }).esito, 'permetti');
+});
+
+test('installato: accanto al programma è tutto chiuso, anche le cartelle con dei dati lasciate da una versione di prima', (t) => {
+  for (const discoCompleto of [false, true]) {
+    const base = fs.realpathSync.native(cartellaTemporanea(t));
+    const supporto = path.join(base, 'Casa dell\'assistente');
+    const programma = path.join(supporto, 'programma', 'kit');
+    const lavoro = path.join(base, 'progetti', 'sito');
+    for (const cartella of [path.join(programma, 'cervello', 'lavori'), path.join(programma, 'lib'), path.join(supporto, 'dati'), path.join(supporto, 'sbk', 'l3'), lavoro]) fs.mkdirSync(cartella, { recursive: true });
+    const vecchio = path.join(supporto, 'sbk', 'l3', 'memoria.json');
+    fs.writeFileSync(vecchio, '{}');
+    fs.writeFileSync(path.join(programma, 'lib', 'freno.mjs'), '// il programma\n');
+    const fileConfig = path.join(supporto, 'config.json');
+    fs.writeFileSync(fileConfig, '{}');
+    const config = normalizzaConfig({ modo: 'vero', installato: true, pannello: { porta: 5004 }, cartellaDati: path.join(supporto, 'dati'), taskManager: { tipo: 'nessuno' } }, supporto);
+    config.radice = programma;
+    config.permessi = { freni: { acceso: true }, file: { acceso: true, cartelle: [lavoro], discoCompleto } };
+    const z = zone(config, { fileConfig, casa: path.join(base, 'casa') });
+    const chiedi = (strumento, ingresso, cartella = path.join(programma, 'cervello')) => giudica({ strumento, ingresso, cartella }, z);
+    const come = `accesso completo ${discoCompleto}`;
+    for (const [strumento, ingresso] of [
+      ['Read', { file_path: vecchio }], ['Write', { file_path: vecchio, content: 'x' }], ['Edit', { file_path: vecchio, old_string: 'a', new_string: 'b' }],
+      ['Read', { file_path: '../../../sbk/l3/memoria.json' }], ['Grep', { pattern: 'x', path: path.join(supporto, 'sbk') }], ['Glob', { pattern: '**/*.json', path: supporto }],
+      ['Glob', { pattern: '../../../sbk/**' }], ['Bash', { command: `cat "${vecchio}"` }], ['Bash', { command: `cd "${lavoro}" && cat "${vecchio}"` }], ['Bash', { command: 'cat ../../../sbk/l3/memoria.json' }],
+      ['Bash', { command: `cd "${path.join(supporto, 'sbk')}" && ls` }], ['Bash', { command: `cd "${lavoro}" && node x.mjs "${path.join(supporto, 'sbk')}"` }],
+      ['Read', { file_path: path.join(supporto, 'dati', 'memoria', 'registro.json') }],
+    ]) assert.equal(chiedi(strumento, ingresso).esito, 'nega', `${come}: ${strumento} ${JSON.stringify(ingresso)}`);
+    assert.match(chiedi('Read', { file_path: vecchio }).motivo, /cartelle di una versione di prima/);
+    // il programma si legge come sempre, e gli appunti del cervello si scrivono
+    assert.equal(chiedi('Read', { file_path: path.join(programma, 'lib', 'freno.mjs') }).esito, 'permetti', come);
+    assert.equal(chiedi('Write', { file_path: path.join(programma, 'cervello', 'lavori', 'nota.md'), content: 'x' }).esito, 'permetti', come);
+    assert.equal(chiedi('Read', { file_path: path.join(lavoro, 'index.js') }).esito, 'permetti', come);
+  }
 });
 
 test('esempio: i comandi delicati chiedono conferma, quelli normali no', (t) => {
@@ -408,7 +457,7 @@ test('comando semplice: virgolette, concatenazioni e sostituzioni', () => {
 function gancio(fileConfig, evento, { grezzo = false } = {}) {
   const esito = spawnSync(process.execPath, [GANCIO], {
     input: grezzo ? evento : JSON.stringify(evento),
-    env: { ...process.env, JARVIS_SBK_CONFIG: fileConfig },
+    env: { ...process.env, ASSISTENTE_CONFIG: fileConfig },
     encoding: 'utf8',
     timeout: 20000,
   });
@@ -428,7 +477,6 @@ function configSuFile(t, modo) {
     modo,
     pannello: { porta: modo === 'vero' ? 5002 : 5001 },
     cartellaDati: path.join(cartella, 'dati'),
-    sbk: { tipo: modo === 'vero' ? 'nessuno' : 'comando', finto: true, comando: ['node', path.join(cartella, 'sbk.mjs')], cartellaDati: path.join(cartella, 'sbk-data'), tempoMassimoSecondi: 20 },
     taskManager: { tipo: modo === 'vero' ? 'fonti' : 'nessuno' },
     fonti: { connettori: CONNETTORI, strumentiLettura: ['mcp__tasks__config'] },
     protetti: { cartelle: [path.join(cartella, 'altro-assistente')], porte: [5999] },
@@ -449,7 +497,7 @@ test('il gancio in modalità vero: legge sì, scrive no, e lo dice nel formato d
 
   const lettura = gancio(file, evento('mcp__claude_ai_Slack__slack_search_public_and_private', { query: 'to:me' }));
   assert.equal(lettura.codice, 0);
-  assert.deepEqual(lettura.uscita, { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'Nell\'elenco delle cose permesse da SBK Assistant.' } });
+  assert.deepEqual(lettura.uscita, { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'Nell\'elenco delle cose permesse dall\'assistente.' } });
 
   const tentativi = [
     evento('mcp__claude_ai_Slack__slack_send_message', { channel_id: 'C1', text: 'ciao' }),

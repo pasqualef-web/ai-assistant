@@ -1,5 +1,5 @@
 ﻿; L'installabile per Windows dell'assistente (Inno Setup 6, gratuito). Lo compila costruisci.ps1:
-;   ISCC /DAppVersion=0.1.1 installabile.iss
+;   ISCC /DAppVersion=0.1.1 "/DProgetto=<il nome del progetto>" installabile.iss
 ; Installa solo per l'utente, senza diritti di amministratore, in %LOCALAPPDATA%\Programs\Assistente AI: l'avviatore
 ; con la sua finestra (WebView2), Node (preso dal sito ufficiale) e il kit. Crea il collegamento nel menu Start e, se
 ; lo lasci scelto, sul Desktop, con l'icona che sta nella cartella dell'assistente: quando nel pannello scegli
@@ -7,7 +7,9 @@
 ; Installato sopra una versione di prima la aggiorna: prima chiude la finestra e spegne il pannello, poi cambia i file
 ; del programma; configurazione, dati e fonti collegate restano. La disinstallazione spegne il pannello e toglie tutto,
 ; anche i dati e le fonti collegate.
-; costruisci.ps1 -Prova passa nome, AppId, cartella e uscita della variante di prova.
+; costruisci.ps1 passa il nome del progetto (Progetto), che sta scritto solo in lib/nome.mjs: si legge fra le
+; informazioni dell'installabile e del programma installato. Non è il nome dell'app (AppName), che decide anche dove
+; stanno i dati. Con -Prova passa anche nome, AppId, cartella e uscita della variante di prova.
 
 #ifndef AppVersion
   #define AppVersion "0.1.9"
@@ -24,6 +26,9 @@
 #ifndef Uscita
   #define Uscita "Assistente-AI-Setup-" + AppVersion
 #endif
+#ifndef Progetto
+  #error Manca il nome del progetto (Progetto): lo passa costruisci.ps1, da lib/nome.mjs
+#endif
 #define AppExe "AssistenteAI.exe"
 
 [Setup]
@@ -33,9 +38,10 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=Bhblasted
 AppCopyright=Copyright (c) 2026 Bhblasted
+AppComments={#Progetto}, a codice aperto con licenza MIT
 VersionInfoVersion={#AppVersion}
 VersionInfoCompany=Bhblasted
-VersionInfoCopyright=Copyright (c) 2026 Bhblasted
+VersionInfoCopyright={#Progetto} - Copyright (c) 2026 Bhblasted, licenza MIT
 VersionInfoProductName={#AppName}
 VersionInfoDescription=Installazione di {#AppName}
 DefaultDirName={autopf}\{#AppName}
@@ -106,7 +112,7 @@ end;
 
 // Finita la disinstallazione: le credenziali sono tolte da questo computer, ma presso i servizi valgono finché la
 // persona non le revoca. Gli stessi passi della pagina dopo «Scollega» (REVOCHE in pannello/pubblico/viste.js) e di
-// docs/diario-sviluppo.md. Nelle disinstallazioni silenziose non si mostra.
+// docs/GUIDA.md. Nelle disinstallazioni silenziose non si mostra.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent then

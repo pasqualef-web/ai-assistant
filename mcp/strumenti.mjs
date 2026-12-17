@@ -1,5 +1,5 @@
-// Gli strumenti della porta MCP: cosa vede e cosa può fare il Claude dell'altra parte (il suo SBK, il suo Jarvis, un
-// orchestratore su Orca).
+// Gli strumenti della porta MCP: cosa vede e cosa può fare il Claude dell'altra parte (il suo Jarvis, un orchestratore
+// su Orca).
 //
 // - Lettura: `stato`, `persone`, `conoscenza`, `impegni` (mcp/letture.mjs), `fonti` (quali fonti l'assistente sa
 //   collegare, con i NOMI dei campi: mai valori).
@@ -19,8 +19,8 @@ import { PASSI, fermatoDallaPersona, segnaAvanzamento } from './avanzamento.mjs'
 import { leggiInterruttore, modulo, senzaSegreti } from './legami.mjs';
 import { leggiCursore, leggiLimite, pagina, riga, stato, vociConoscenza, vociImpegni, vociPersone } from './letture.mjs';
 
-export const SPENTA = 'La porta dell\'assistente è spenta: si accende nella pagina dell\'assistente, in Collega, «Il tuo SBK, il tuo Jarvis, i tuoi md».';
-export const FONTI_SPENTE = '«Può collegarmi le fonti» è spento: lo accende la persona nella pagina dell\'assistente, in Collega, «Il tuo SBK, il tuo Jarvis, i tuoi md». Finché è spento le fonti si collegano solo dalla pagina.';
+export const SPENTA = 'La porta dell\'assistente è spenta: si accende nella pagina dell\'assistente, in Collega, «Un altro assistente e i tuoi md».';
+export const FONTI_SPENTE = '«Può collegarmi le fonti» è spento: lo accende la persona nella pagina dell\'assistente, in Collega, «Un altro assistente e i tuoi md». Finché è spento le fonti si collegano solo dalla pagina.';
 const NON_DISPONIBILE = 'Questa parte della porta non è ancora disponibile in questa versione dell\'assistente.';
 
 /** Quante chiamate al minuto, al massimo, per un processo della porta. */
@@ -33,7 +33,7 @@ const DOCUMENTI_BASE = { filePerVolta: 100, bytePerVolta: 2 * 1024 * 1024 };
 const SISTEMA = {
   type: 'string',
   maxLength: 60,
-  description: 'Come si chiama il sistema da cui mandi (per esempio «il mio SBK», «il mio Jarvis», «orchestratore X»): la persona vede gli arrivi divisi per questo nome. Facoltativo.',
+  description: 'Come si chiama il sistema da cui mandi (per esempio «il mio Jarvis», «orchestratore X»): la persona vede gli arrivi divisi per questo nome. Facoltativo.',
 };
 const CURSORE = { type: 'string', maxLength: 400, description: 'Il cursore dato dall\'ultima risposta: con lui arrivano solo le voci nuove o cambiate. Senza, si parte dall\'inizio.' };
 const LIMITE = { type: 'integer', minimum: 1, maximum: 200, description: 'Quante voci al massimo in questa pagina (di base 50, al massimo 200).' };
@@ -45,28 +45,28 @@ export const STRUMENTI = [
   {
     name: 'stato',
     title: 'Stato dell\'assistente',
-    description: 'In numeri: se la porta è accesa, se SBK è acceso e quante persone conosce, quante persone, riunioni e messaggi ha imparato, quante voci aspettano nella cassetta degli arrivi. Niente configurazione, chiavi o permessi.',
+    description: 'In numeri: se la porta è accesa, quante persone, riunioni e messaggi ha imparato, quante voci aspettano nella cassetta degli arrivi. Niente configurazione, chiavi o permessi.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: SOLO_LETTURA,
   },
   {
     name: 'persone',
     title: 'Le persone che l\'assistente conosce',
-    description: 'Le persone con cui la persona lavora, dalla memoria dell\'assistente e da SBK: nome, email, azienda e ruolo se noti, cerchia e punteggio di SBK, primo e ultimo contatto, contatti per canale. A pagine, con il cursore per prendere solo le novità.',
+    description: 'Le persone con cui la persona lavora, dalla memoria dell\'assistente: nome, email, azienda e ruolo se noti, primo e ultimo contatto, quante volte si sono sentiti. A pagine, con il cursore per prendere solo le novità.',
     inputSchema: { type: 'object', properties: { cursore: CURSORE, limite: LIMITE }, additionalProperties: false },
     annotations: SOLO_LETTURA,
   },
   {
     name: 'conoscenza',
-    title: 'Quello che SBK sa delle persone',
-    description: 'I profili delle persone costruiti da SBK: altri nomi, email, aziende, ruoli, primo e ultimo contatto per canale, impegni aperti. Solo i fatti validi oggi. A pagine, con il cursore; `persona` (nome o email) per una sola.',
+    title: 'Quello che l\'assistente sa delle persone',
+    description: 'Quello che l\'assistente sa delle persone, dalle schede che ha preparato cercando nelle fonti: email, azienda, ruolo, ultimo contatto, impegni aperti. A pagine, con il cursore; `persona` (nome o email) per una sola.',
     inputSchema: { type: 'object', properties: { cursore: CURSORE, limite: LIMITE, persona: { type: 'string', maxLength: 200, description: 'Nome o email (anche solo una parte) per stringere a una persona.' } }, additionalProperties: false },
     annotations: SOLO_LETTURA,
   },
   {
     name: 'impegni',
     title: 'Impegni e task',
-    description: 'Gli impegni aperti che SBK vede sulle persone e i task dell\'elenco dell\'assistente (quelli di SBK e del task manager): titolo, stato, scadenza, persona. A pagine, con il cursore.',
+    description: 'Gli impegni aperti nelle schede delle persone e i task dell\'elenco dell\'assistente (quelli del task manager): titolo, stato, scadenza, persona. A pagine, con il cursore.',
     inputSchema: { type: 'object', properties: { cursore: CURSORE, limite: LIMITE }, additionalProperties: false },
     annotations: SOLO_LETTURA,
   },

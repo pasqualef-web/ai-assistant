@@ -11,7 +11,7 @@ import https from 'node:https';
 import net from 'node:net';
 import { indirizzoCalendario, leggiCalendario, leggiIcs, provaCalendario } from '../lib/collega/calendario.mjs';
 import { ErroreJarvis } from '../lib/errori.mjs';
-import { normalizzaStorico } from '../lib/sbk/ingresso.mjs';
+import { normalizzaStorico } from '../lib/registro.mjs';
 
 const ADESSO = new Date('2026-04-10T10:00:00Z');
 const SEGRETO = 'TESTO-CHE-NON-DEVE-USCIRE';
@@ -259,7 +259,7 @@ test('il file iCal: ripetizioni, eccezioni, volte spostate e annullate, fusi ora
   for (const vietato of [SEGRETO, 'https://', 'Sala', 'resource.calendar', 'anna.verdi']) assert.equal(tutto.includes(vietato), false, vietato);
   assert.equal(riunioni.length, 1 + 10 + 2 + 4 + 3 + 5 + 1);
 
-  // lo storico per SBK le prende tutte (quelle con almeno un invitato), senza scartarne nessuna
+  // lo storico dei contatti le prende tutte (quelle con almeno un invitato), senza scartarne nessuna
   const conPersone = riunioni.filter((r) => r.partecipanti.length > 0);
   const esito = normalizzaStorico({ riunioni: conPersone }, ADESSO);
   assert.deepEqual([esito.tenute.riunioni, esito.scartate], [conPersone.length, 0]);

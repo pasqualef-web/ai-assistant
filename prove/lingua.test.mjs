@@ -10,17 +10,19 @@ import http from 'node:http';
 import path from 'node:path';
 import { avvia, preparaEsempio } from '../avvia.mjs';
 import { caricaConfig, normalizzaConfig, RADICE } from '../lib/config.mjs';
+import { apriDati } from '../lib/dati.mjs';
 import { interpreta } from '../lib/ordini.mjs';
+import { fontiPerLaChat, testoPerLaChat } from '../lib/ricerca.mjs';
 import { esegui } from '../jarvis.mjs';
 import * as A from '../pannello/pubblico/aspetto.js';
 import { vistaInviati } from '../pannello/pubblico/inviati.js';
 import { htmlInInglese, inInglese, lingua, t as traduci, tHtml } from '../pannello/pubblico/lingua.js';
 import { FRASI, MODELLI } from '../pannello/pubblico/lingua-en.js';
 import * as V from '../pannello/pubblico/viste.js';
-import { cartellaTemporanea, configDiProva, orologioFinto, sbkInMemoria } from './aiuti.mjs';
+import { cartellaTemporanea, configDiProva, orologioFinto, riempiDiEsempi } from './aiuti.mjs';
 
 // Le parole che in un testo inglese non ci sono: ne basta una per dire «questo è rimasto in italiano».
-const ITALIANO = /(?<![\p{L}'’.@/-])(?:il|lo|gli|che|di|del|dello|della|dei|degli|delle|con|non|sono|è|nel|nella|nelle|nei|alla|alle|agli|dal|dalla|dalle|dai|si|ti|ci|una|uno|un|più|già|oggi|ieri|domani|entro|fonte|tuo|tua|tuoi|tue|questo|questa|anche|ed|ma|su|sul|sulla|sulle|qui|chi|cosa|ogni|dopo|prima|ancora|quando|dove|fra|tra|volte|volta|giorni|giorno|ore|ora|minuti|settimane|senza|tutto|tutti|solo|perch[eé]|apri|chiudi|adesso|poi|persone|persona|messaggi|bozza|bozze|riunione|riunioni|esempio|errore|codice|annulla|togli|aggiungi|fatto|nessuno|nessuna)(?![\p{L}@/-])/iu;
+const ITALIANO = /(?<![\p{L}'’.@/-])(?:il|lo|gli|che|di|del|dello|della|dei|degli|delle|con|non|sono|è|nel|nella|nelle|nei|alla|alle|agli|dal|dalla|dalle|dai|si|ti|ci|una|uno|un|più|già|oggi|ieri|domani|entro|fonte|tuo|tua|tuoi|tue|questo|questa|anche|ed|ma|su|sul|sulla|sulle|qui|chi|cosa|ogni|dopo|prima|ancora|quando|dove|fra|tra|volte|volta|giorni|giorno|ore|ora|minuti|settimane|senza|tutto|tutti|solo|perch[eé]|apri|chiudi|adesso|poi|persone|persona|messaggi|bozza|bozze|riunione|riunioni|esempio|errore|codice|annulla|togli|aggiungi|fatto|nessuno|nessuna|conosco|scheda|schede|contatto|contatti|provvisori[oa]|cervello|fonti(?!\.\p{L})|giro|oppure|memoria|riunione|risposta|risposte|adesso|cerca|scrivi)(?![\p{L}@/-])/iu;
 
 // ─────────────────────────────── la configurazione ───────────────────────────────
 
@@ -60,9 +62,11 @@ test('traduzione: frasi intere, numeri, date, pezzi separati e più frasi in fil
     'tra 12 minuti': 'in 12 minutes',
     'giovedì 17 dicembre': 'Thursday 17 December',
     '16 dic 2026': '16 Dec 2026',
-    'Punteggio 81,6 su 100': 'Score 81.6 out of 100',
-    'cerchia attiva · ultimo contatto ieri': 'active circle · last contact yesterday',
-    'Globex · cerchia attiva': 'Globex · active circle',
+    'affidabilità 81,6%': '81.6% confidence',
+    'con una scheda · ultimo contatto ieri': 'with a card · last contact yesterday',
+    'Globex · ultimo contatto ieri': 'Globex · last contact yesterday',
+    'ieri · 14 contatti': 'yesterday · 14 contacts',
+    'senza scheda': 'no card yet',
     'Scade oggi': 'Due today',
     'scade oggi': 'due today',
     'di Tu · entro 17 dic 2026 · fonte: email': 'by you · due 17 Dec 2026 · source: email',
@@ -132,6 +136,36 @@ test('dizionario: niente traduzioni vuote, e nessuna parte che cambia va persa',
 
 // ─────────────────────────────── le parole delle persone ───────────────────────────────
 
+test('traduzione: quello che l\'assistente risponde in chat a cervello spento', () => {
+  const prove = {
+    'Mario Rossi, Acme. Ultimo contatto 2 giorni fa. Emails: 8 · Meetings: 3.': 'Mario Rossi, Acme. Last contact 2 days ago. Emails: 8 · Meetings: 3.',
+    'Mario Rossi. Ultimo contatto ieri.': 'Mario Rossi. Last contact yesterday.',
+    'Ecco cosa ho trovato nella tua conoscenza (3 pezzi, dal più vicino):\n· documento · «Globex renewal › Who decides» · 11/3/2026\n  Giulia Conti for partnerships.\nPer una risposta ragionata su questi pezzi, e per cercare anche in Slack, posta e calendario, serve il cervello acceso: adesso è spento.':
+      'Here is what I found in your knowledge (3 pieces, closest first):\n· document · “Globex renewal › Who decides” · 11 Mar 2026\n  Giulia Conti for partnerships.\nFor a reasoned answer on these, and to search Slack, mail and calendar too, the brain must be on: it\'s off right now.',
+    'Per questo serve il cervello acceso: le risposte le cerca lui nelle fonti. Adesso è spento.': 'This needs the brain on: it looks for the answers in your sources. It\'s off right now.',
+    'Non ho ancora una scheda di «Nora Vitale». Chiedila in chat («chi è Nora Vitale»): la prepara il cervello cercando nelle fonti.': 'I don\'t have a card for “Nora Vitale” yet. Ask for it in the chat (“who is Nora Vitale”): the brain prepares it by searching your sources.',
+  };
+  for (const [italiano, inglese] of Object.entries(prove)) assert.equal(inInglese(italiano), inglese);
+});
+
+test('quello che trova da solo si traduce anche con le fonti sotto, i testi che riporta no; una risposta del cervello con le fonti resta com\'è', () => {
+  const risultato = (fonte, titolo, quando, dove, anteprima) => ({ fonte, titolo, quando, dove, anteprima, copertura: 1 });
+  const esito = { risultati: [
+    risultato('persona', 'Nora Vitale', '2026-12-03', 'scheda della persona', 'Azienda: Acme Email: nora@acme.example Ruoli: Buyer Promesse: Persona: da fare Si è parlato di: Scade oggi'),
+    risultato('documento', 'Da fare', null, 'note.md, da esempio', 'Azienda: Acme. Scade oggi'),
+  ] };
+  const html = (testo, fonti) => htmlInInglese(V.vistaChat({ chat: [{ id: 'a', da: 'jarvis', testo, fonti }] }, new Date()));
+  const trovato = html(testoPerLaChat(esito), fontiPerLaChat(esito));
+  for (const pezzo of [
+    'Here is what I found in your knowledge (2 pieces, closest first):',
+    '· person · “Nora Vitale” · 3 Dec 2026 · the person&#39;s card\n  Company: Acme Email: nora@acme.example Roles: Buyer Promises: Persona: da fare Talked about: Scade oggi\n',
+    '· document · “Da fare” · note.md, from esempio\n  Azienda: Acme. Scade oggi\n',
+    'the brain must be on',
+    '<li>person · 3 Dec 2026 · Nora Vitale</li><li>document · Da fare</li>',
+  ]) assert.ok(trovato.includes(pezzo), `${pezzo}\n\nnon è in\n\n${trovato}`);
+  assert.ok(html('Scade oggi', [{ tipo: 'email', titolo: 'Da fare' }]).includes('<p class="messaggio-testo">Scade oggi</p>'));
+});
+
 test('non si traduce quello che ha scritto una persona', () => {
   const uguali = [
     '<textarea data-campo="testo">Fatto. Domani ti mando la bozza.</textarea>',
@@ -175,7 +209,6 @@ test('i comandi della chat si capiscono anche in inglese', () => {
     'who knows what about Globex?': { cosa: 'chisa', argomento: 'Globex' },
     'draft for Lucia Bianchi': { cosa: 'bozza', argomento: 'Lucia Bianchi' },
     'write a draft for Lucia Bianchi': { cosa: 'bozza', argomento: 'Lucia Bianchi' },
-    'who is going cold?': { cosa: 'raffreddamento' },
     'today\'s brief': { cosa: 'giorno' },
     round: { cosa: 'giro' },
     help: { cosa: 'aiuto' },
@@ -184,25 +217,32 @@ test('i comandi della chat si capiscono anche in inglese', () => {
   for (const [testo, atteso] of Object.entries(prove)) assert.deepEqual(interpreta(testo), atteso, testo);
 });
 
-test('cerca dal terminale: l\'etichetta delle fonti segue la lingua', async (t) => {
+test('il cervello sa in che lingua scrivere alla persona', async (t) => {
   const orologio = orologioFinto();
-  const contesto = (extra) => ({ config: configDiProva(cartellaTemporanea(t), extra), orologio, sbk: sbkInMemoria(orologio) });
-  assert.match(await esegui(['cerca', 'What is open on Globex?'], contesto({})), /\n\nFonti:\n- email/);
-  assert.match(await esegui(['cerca', 'What is open on Globex?'], contesto({ lingua: 'en' })), /\n\nSources:\n- email/);
-  assert.equal(await esegui(['cerca', 'zzz'], contesto({ lingua: 'en' })), 'SBK found nothing about this.');
-  // e il cervello sa in che lingua scrivere alla persona
+  const contesto = (extra) => {
+    const config = configDiProva(cartellaTemporanea(t), extra);
+    riempiDiEsempi(config, orologio);
+    return { config, orologio };
+  };
   assert.match(await esegui(['stato'], contesto({ lingua: 'en' })), /Lingua del pannello: inglese/);
   assert.doesNotMatch(await esegui(['stato'], contesto({})), /Lingua del pannello/);
+});
+
+test('con «en» anche i dati di esempio sono in inglese', (t) => {
+  const testi = (lingua) => {
+    const config = configDiProva(cartellaTemporanea(t), { lingua });
+    riempiDiEsempi(config, orologioFinto());
+    return apriDati(config.cartellaDati, { orologio: orologioFinto() }).leggiBozze().map((b) => b.testo).join('\n');
+  };
+  assert.match(testi('it'), ITALIANO);
+  assert.doesNotMatch(testi('en'), ITALIANO);
 });
 
 // ─────────────────────────────── il pannello di esempio, pagina per pagina ───────────────────────────────
 
 async function accendi(t, extra) {
   const cartella = cartellaTemporanea(t);
-  const config = configDiProva(cartella, {
-    sbk: { finto: true, comando: ['node', path.join(RADICE, 'sbk-finto', 'sbk.mjs')], cartellaDati: 'sbk-data', tempoMassimoSecondi: 60 },
-    ...extra,
-  });
+  const config = configDiProva(cartella, extra);
   await preparaEsempio(config);
   const acceso = await avvia({ config, scrivi: () => {} });
   t.after(() => acceso.ferma());
@@ -237,7 +277,7 @@ async function pagine({ leggi, api }) {
   metti('home', V.vista('oggi', composta, ora, ui()));
   metti('home: si modifica', V.vista('oggi', composta, ora, ui({ modifica: true })));
   metti('home: catalogo', V.vista('oggi', composta, ora, ui({ modifica: true, catalogo: true, dove: { riga: 4, colonna: 1 } })));
-  const vuoti = { ...dati, riunioni: [], bozze: [], task: [], decisioni: [], chat: [], persone: [], raffreddamento: null, giorno: null, avvisi: null, mattino: null };
+  const vuoti = { ...dati, riunioni: [], bozze: [], task: [], decisioni: [], chat: [], persone: [], tuaMemoria: null, giorno: null };
   for (const r of A.RIQUADRI) {
     metti(`dettaglio: ${r.id}`, V.vista('dettaglio', dati, ora, ui({ dettaglio: r.id })));
     for (const m of A.MISURE) {
@@ -255,7 +295,7 @@ async function pagine({ leggi, api }) {
     const s = await api(`/api/persona?nome=${encodeURIComponent(persona.email || persona.nome)}`);
     if (s.persona) metti(`persona: ${persona.nome}`, V.vista('persone', dati, ora, ui({ scheda: { stato: 'ok', nome: persona.nome, persona: s.persona, collegati: s.collegati } })));
   }
-  for (const stato of ['carica', 'non-trovata', 'sbk', 'errore']) metti(`persona: ${stato}`, V.vista('persone', dati, ora, ui({ scheda: { stato, nome: 'Mario Rossi', errore: '' } })));
+  for (const stato of ['carica', 'non-trovata', 'errore']) metti(`persona: ${stato}`, V.vista('persone', dati, ora, ui({ scheda: { stato, nome: 'Mario Rossi', errore: '' } })));
   metti('persone: ricerca senza esito', V.vista('persone', dati, ora, ui({ cerca: 'zzz' })));
   metti('chat', V.vistaChat(dati, ora));
   metti('chat: al lavoro', V.vistaChat({ ...dati, ordini: { aperti: 1 } }, ora));
@@ -286,10 +326,10 @@ test('modalità esempio in inglese: su ogni pagina non resta un testo in italian
     const testi = pagina.replace(/^[\s\S]*<body[^>]*>/, '').replace(/<(script|style|svg)[\s\S]*?<\/\1>/g, '').replace(/<[^>]*>/g, '\n');
     assert.doesNotMatch(testi, ITALIANO);
   }
-  // la traduzione non perde niente: i nomi e le bozze sono quelli che ha dato SBK
+  // la traduzione non perde niente: i nomi e le bozze sono quelli dei dati
   const tutto = fuori.map(([, html]) => htmlInInglese(html)).join('');
   for (const b of dati.bozze) assert.ok(tutto.includes(b.persona?.nome ?? b.nome ?? ''), 'il nome di chi aspetta');
-  assert.ok(tutto.includes('Giulia Conti') && tutto.includes('We can move payment terms to net 60'));
+  assert.ok(tutto.includes('Giulia Conti') && tutto.includes('Hi Giulia,'));
 });
 
 test('modalità esempio in italiano: la pagina resta com\'era', async (t) => {

@@ -1,7 +1,7 @@
 @NOME@ @VERSIONE@ per Mac
 ==========================
 
-È SBK Assistant di Bhblasted, a codice aperto con licenza MIT.
+È @PROGETTO@, a codice aperto con licenza MIT.
 
 Installare
 ----------

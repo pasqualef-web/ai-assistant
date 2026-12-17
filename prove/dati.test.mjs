@@ -8,6 +8,7 @@ import { normalizzaConfig } from '../lib/config.mjs';
 import { apriDati } from '../lib/dati.mjs';
 import { ErroreJarvis } from '../lib/errori.mjs';
 import { aggiornaJson, conBlocco, leggiJson, leggiRighe, scriviJson, staDentro } from '../lib/file.mjs';
+import { importaMessaggi } from '../lib/fonti.mjs';
 import { leggiTaskManager } from '../lib/manager.mjs';
 import { cartellaTemporanea, configDiProva, orologioFinto } from './aiuti.mjs';
 
@@ -67,20 +68,18 @@ test('configurazione: valori di base, percorsi assoluti, errori in italiano', (t
   const c = normalizzaConfig({}, cartella);
   assert.equal(c.porta, 4990);
   assert.equal(c.cartellaDati, path.join(cartella, 'dati'));
-  assert.equal(c.sbk.comando[0], process.execPath);
-  assert.equal(c.sbk.comando[1], path.join(cartella, 'sbk-finto', 'sbk.mjs'));
-  assert.equal(c.sbk.cartellaDati, path.join(cartella, 'dati', 'sbk-data'));
-  assert.equal(c.sbk.tempoMassimoMs, 60000);
+  assert.equal(c.modo, 'esempio');
 
-  const vero = normalizzaConfig({ sbk: { finto: false, comando: ['uv', 'run', 'sbk'], cartellaDati: 'altrove' } }, cartella);
-  assert.deepEqual(vero.sbk.comando, ['uv', 'run', 'sbk']);
-  assert.equal(vero.sbk.finto, false);
+  // la configurazione di una versione di prima si legge lo stesso: le voci che non ci sono più non contano
+  const vecchia = normalizzaConfig({ sbk: { tipo: 'comando', finto: false, comando: ['uv', 'run', 'sbk'], cartellaDati: 'altrove' }, giro: { minuti: 5, giorniSilenzio: 7 }, fonti: { elenco: [{ id: 'sbk', nome: 'SBK', tipo: 'sbk' }, { id: 'posta', nome: 'Posta', tipo: 'cervello', voce: 'posta' }] } }, cartella);
+  assert.equal('sbk' in vecchia, false);
+  assert.equal('giorniSilenzio' in vecchia.giro, false);
+  assert.deepEqual(vecchia.fonti.elenco.map((f) => f.id), ['posta']);
 
   const sbagliata = (grezzo, schema) => assert.throws(() => normalizzaConfig(grezzo, cartella), (e) => e instanceof ErroreJarvis && e.codice === 2 && schema.test(e.message));
   sbagliata({ pannello: { porta: 5999 }, protetti: { porte: [5999] } }, /porta 5999 è riservata/);
   sbagliata({ pannello: { porta: 70000 } }, /pannello\.porta/);
   sbagliata({ accento: 'verde' }, /#rrggbb/);
-  sbagliata({ sbk: { comando: 'sbk lookup' } }, /sbk\.comando/);
   sbagliata({ giro: { minuti: 0 } }, /giro\.minuti/);
   sbagliata({ taskManager: { tipo: 'altro' } }, /taskManager\.tipo/);
   sbagliata({ nome: '' }, /«nome»/);
@@ -161,18 +160,18 @@ test('ordini: la pulizia toglie solo quelli chiusi da tempo', (t) => {
 
 test('bozze: una sola per la stessa email; salva, ripristina, inviata, scarta', (t) => {
   const { dati } = apri(t);
-  const base = { motivo: 'risposta', persona: { nome: 'Giulia Conti', email: 'giulia.conti@globex.example' }, oggettoRicevuto: 'Term sheet markup', a: 'giulia.conti@globex.example', oggetto: 'Re: Term sheet markup', testo: 'Hi Giulia.', fondataSu: 14 };
-  const prima = dati.aggiungiBozza(base);
-  assert.equal(prima.nuova, true);
-  assert.equal(dati.aggiungiBozza({ ...base, testo: 'altro testo' }).nuova, false);
-  assert.equal(dati.aggiungiBozza({ ...base, oggettoRicevuto: 'Another thread' }).nuova, true, 'un\'altra email della stessa persona è un\'altra bozza');
-  const id = prima.bozza.id;
+  const base = { id: 'email-1', fonte: 'gmail', persona: { nome: 'Giulia Conti', email: 'giulia.conti@globex.example' }, dove: 'Term sheet markup', oggetto: 'Re: Term sheet markup', ricevuto: '2026-03-11T16:00:00Z', estratto: 'x', bozza: 'Hi Giulia.' };
+  const adesso = new Date('2026-03-12T09:00:00Z');
+  importaMessaggi(dati, { messaggi: [base] }, adesso);
+  assert.equal(importaMessaggi(dati, { messaggi: [base] }, adesso).nuove, 0);
+  assert.equal(importaMessaggi(dati, { messaggi: [base, { ...base, id: 'email-2' }] }, adesso).nuove, 1, 'un\'altra email della stessa persona è un\'altra bozza');
+  const id = dati.leggiBozze()[0].id;
 
   const salvata = dati.azioneBozza(id, 'salva', 'Hi Giulia,\r\nmy version.');
   assert.equal(salvata.testo, 'Hi Giulia,\nmy version.');
   assert.equal(salvata.modificata, true);
-  assert.equal(salvata.testoSbk, 'Hi Giulia.');
-  assert.equal(dati.azioneBozza(id, 'salva', 'Hi Giulia.').modificata, false, 'tornare al testo di SBK non è una modifica');
+  assert.equal(salvata.testoProposto, 'Hi Giulia.');
+  assert.equal(dati.azioneBozza(id, 'salva', 'Hi Giulia.').modificata, false, 'tornare al testo proposto non è una modifica');
 
   assert.equal(dati.azioneBozza(id, 'inviata').stato, 'inviata');
   assert.throws(() => dati.azioneBozza(id, 'salva', 'dopo'), (e) => e.http === 409);
@@ -189,7 +188,7 @@ test('bozze: una sola per la stessa email; salva, ripristina, inviata, scarta', 
 
 test('decisioni: una sola aperta per chiave; una risposta sola', (t) => {
   const { dati } = apri(t);
-  const cosa = { chiave: 'riallaccio:chiara fontana', tipo: 'riallaccio', domanda: 'Preparo una bozza?', persona: 'Chiara Fontana' };
+  const cosa = { chiave: 'bozza:chiara fontana', tipo: 'cervello', domanda: 'Preparo una bozza?', persona: 'Chiara Fontana' };
   const prima = dati.apriDecisione(cosa);
   assert.equal(prima.nuova, true);
   assert.equal(dati.apriDecisione(cosa).nuova, false);
@@ -198,6 +197,17 @@ test('decisioni: una sola aperta per chiave; una risposta sola', (t) => {
   assert.throws(() => dati.rispondiDecisione('dec_nonesiste', 'si'), (e) => e.http === 404);
   assert.throws(() => dati.rispondiDecisione(prima.decisione.id, 'forse'), ErroreJarvis);
   assert.equal(dati.apriDecisione(cosa).nuova, true, 'chiusa quella di prima se ne può aprire un\'altra');
+});
+
+test('i dati di una versione di prima: le bozze tengono il testo proposto, e le domande a cui non segue più niente non si mostrano', (t) => {
+  const { dati } = apri(t);
+  const bozza = { id: 'bozza_1', chiave: 'risposta|giulia', stato: 'pronta', modificata: true, persona: { nome: 'Giulia Conti' }, testo: 'La mia versione.', testoSbk: 'Hi Giulia.' };
+  fs.writeFileSync(path.join(dati.cartella, 'bozze.json'), JSON.stringify({ bozze: [bozza] }));
+  assert.deepEqual([dati.leggiBozze()[0].testoProposto, 'testoSbk' in dati.leggiBozze()[0]], ['Hi Giulia.', false]);
+  assert.equal(dati.azioneBozza('bozza_1', 'ripristina').testo, 'Hi Giulia.');
+  const domanda = (id, tipo) => ({ id, chiave: id, tipo, domanda: 'Preparo una bozza?', stato: 'aperta' });
+  fs.writeFileSync(path.join(dati.cartella, 'decisioni.json'), JSON.stringify({ decisioni: [domanda('dec_1', 'riallaccio'), domanda('dec_2', 'cervello')] }));
+  assert.deepEqual(dati.leggiDecisioni().map((d) => d.id), ['dec_2']);
 });
 
 test('task: il punto e il «fatto» valgono solo per task che esistono', (t) => {

@@ -8,7 +8,7 @@
     </picture>
   </a>
 </p>
-<h1 align="center">SBK Assistant</h1>
+<h1 align="center">AI Assistant by BH Blasted</h1>
 <h3 align="center">
   Your work, ready before you ask.
 </h3>
@@ -29,12 +29,13 @@
 </p>
 <br />
 
-SBK Assistant is an open-source work assistant that runs on your own computer. Through the day it goes through your
-chat, mail, calendar and tasks, and gets ready what you are about to need: the brief for the next meeting, the reply
-someone is waiting for, the decision only you can take.
+AI Assistant is an open-source work assistant that runs on your own computer. You connect the sources you work with:
+Slack, mail, calendar, task manager, GitHub, a database, your work tools. Through the day it reads them and gets ready
+what you are about to need: the brief for the next meeting, the reply someone is waiting for, the decision only you can
+take.
 
-Most assistants wait for a prompt. This one starts from your day. It remembers the people you work with through
-[SBK](https://github.com/BhblastedIT/sbk), our open-source second brain, and it thinks with
+Most assistants wait for a prompt. This one starts from your day. It builds its own memory of the people you work with
+from those sources, and keeps it on your computer. It thinks with
 [Claude Code](https://docs.anthropic.com/en/docs/claude-code), on your own account.
 
 It is careful by design: **in a new installation it reads, it prepares, and you are the one who sends.**
@@ -52,8 +53,8 @@ It is careful by design: **in a new installation it reads, it prepares, and you 
 
 ### Walk into a meeting already briefed
 
-Half an hour before it starts, the brief is ready: who will be there, how well you know them, what you promised each
-other and what is still open, with the email or the call it comes from.
+Half an hour before it starts, the brief is ready: who will be there, when you last talked, what you promised each other
+and what is still open, with the email or the call it comes from.
 
 <p align="center">
   <picture>
@@ -78,40 +79,42 @@ it, copy it or open it in your mail, and you send it.
 
 ### Remember everyone you work with
 
-One card per person: the role they have now and the one they had before, when you last talked, what is still open. It
-also tells you who you are losing touch with, who knows about a topic and who can introduce you to someone.
+One card per person: their role, when you last talked, what is still open between you. Ask who knows about a topic and
+it looks at who was in the meetings and the messages about it. The memory comes from the sources you connect: you can
+see what it learned and delete it, one person at a time or everything.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/people-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/img/people-light.png">
-    <img width="680" src="docs/img/people-light.png" alt="The card of Giulia Conti: 58 email threads and 11 meetings, her current and previous role, and one open promise" />
+    <img width="680" src="docs/img/people-light.png" alt="The card of Giulia Conti: her role, when you last talked, and one open promise" />
   </picture>
 </p>
 
 ### See what is waiting for you
 
-Tasks from your task manager and from SBK, in one list, with the ones that need you on top. Open one to read what it is
-for, how it is being done and where it stands.
+The tasks of your task manager in one list, with the ones that need you on top. Open one to read what it is for, how it
+is being done and where it stands.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/tasks-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/img/tasks-light.png">
-    <img width="680" src="docs/img/tasks-light.png" alt="The task list: five tasks waiting for you, three of them due today" />
+    <img width="680" src="docs/img/tasks-light.png" alt="The task list: the tasks waiting for you on top, then the others" />
   </picture>
 </p>
 
 ### Ask, and see where the answer comes from
 
-Ask about a deal, a person or a decision. The answer lists the emails and calls it was found in. With
-[the brain](#how-it-works) on, the chat also takes orders, such as preparing a reply.
+Ask about a deal, a person or a decision. The answer comes with the place it was found in: a document, a card, a task, an
+earlier chat. With [the brain](#how-it-works) on, it also looks in your connected sources, and the chat takes orders,
+such as preparing a reply.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/chat-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/img/chat-light.png">
-    <img width="680" src="docs/img/chat-light.png" alt="The chat: the question is what was agreed with Acme on the pilot, the answer comes with an email and a call as sources" />
+    <img width="680" src="docs/img/chat-light.png" alt="The chat: the question is what was agreed with Acme on the pilot, the answer comes with its sources" />
   </picture>
 </p>
 
@@ -127,8 +130,8 @@ cd sbk-assistant
 node avvia.mjs --apri
 ```
 
-The panel opens at `http://127.0.0.1:4990` in **example mode**, with invented people and a stand-in for SBK. The first
-time, two screens stand between you and the page at the top of this README:
+The panel opens at `http://127.0.0.1:4990` in **example mode**, with invented people and companies. The first time, two
+screens stand between you and the page at the top of this README:
 
 <table>
   <tr>
@@ -152,23 +155,30 @@ time, two screens stand between you and the page at the top of this README:
 </table>
 
 Then look around: **Replies** has the drafts, **People** the people, **Tasks** the tasks. In the chat, try
-`What did we agree with Acme on the pilot?` or `who knows about Globex`.
+`What did we agree with Acme on the pilot?` or `who knows about Globex`. The brain is off here, so the chat answers with
+what is already on your computer: the cards, who knows about what, the summary of the day and a search. For the rest it
+tells you that it needs the brain.
 
 The panel speaks English or Italian. For Italian, set `"lingua": "it"` in the configuration: copy `config.esempio.json`
 to `config.json` here, or edit `config.vero.json` with your real data.
 
-The same memory answers from a second terminal, in the same folder:
+You can ask from a second terminal too, in the same folder:
 
 ```console
-$ node jarvis.mjs cerca "payment terms Globex"
-Giulia's markup leaves two points open: payment terms at net 60 instead of net 30,
-and a 5% cap on the price increase at each renewal. She raised the same two points
-on Monday's call
+$ node jarvis.mjs persona "Giulia Conti"
+Giulia Conti · Globex
+giulia.conti@globex.example
+Ultimo contatto: 2026-12-16 (ieri)
 
-Sources:
-- email · 2026-12-16 · Term sheet markup
-- recording · 2026-12-14 · Globex terms call
+Ruoli nel tempo:
+- Head of Partnerships · Globex
+
+Promesse aperte:
+- Answer on the two open points of the term sheet, before the call (entro il 2026-12-17)
 ```
+
+That is the start of the card: the latest contacts and the notes follow. The labels of the terminal commands are in
+Italian.
 
 To stop everything, run `node ferma.mjs`.
 
@@ -190,8 +200,9 @@ You also need [Claude Code](https://docs.anthropic.com/en/docs/claude-code), ins
    node jarvis.mjs installa --nome "Your Name" --crea
    ```
 
-3. Open `config.vero.json` and choose your Claude Code connectors, your task manager (`taskManager.connettore`) and
-   the folders the assistant must never touch. Git ignores this file.
+3. Open `config.vero.json` and write which of your Claude Code connectors to read (`fonti.connettori`), your task
+   manager (`taskManager.connettore`) and the folders the assistant must never touch (`protetti.cartelle`). Git ignores
+   this file.
 
 4. Start the panel, the rounds and the brain on your real sources:
 
@@ -200,32 +211,38 @@ You also need [Claude Code](https://docs.anthropic.com/en/docs/claude-code), ins
    ```
 
 The brain runs in that terminal: the first time, type `/mcp` there to log in to your connectors. The panel is at
-`http://127.0.0.1:4991`. To stop everything: `node ferma.mjs --vero`.
+`http://127.0.0.1:4991`, and its **Today** page lists the steps that are left, such as reading the past weeks so that it
+knows the people you work with. To stop everything: `node ferma.mjs --vero`.
 
 ### Option 3: build the app
 
-On a Mac you get a `.dmg` with everything inside, SBK included on Apple Silicon.
+The app carries its own Node and needs nothing from this repository. You still need Claude Code on your account.
 
 ```sh
-sh mac/costruisci.sh            # Apple Silicon, with SBK bundled
-sh mac/costruisci.sh --intel    # Intel, without SBK
+sh mac/costruisci.sh            # on a Mac with Apple Silicon: a .dmg
+sh mac/costruisci.sh --intel    # the same for a Mac with an Intel processor
 ```
+
+On Windows: `powershell -ExecutionPolicy Bypass -File windows\costruisci.ps1`
 
 <details>
 <summary><b>What the build needs and what you get</b></summary>
 
 <br>
 
-You need Apple's Command Line Tools (`xcode-select --install`), and [uv](https://docs.astral.sh/uv/) to bundle SBK. The
-app runs on macOS 13.5 or newer. The first build downloads Node, Python and the Python packages, then keeps them in
-`mac/cache`.
+Both scripts build only from a clean commit. Every download is pinned (version and SHA-256 checksum) and is used only if
+its publisher signed it. The packages install for the current user only, without admin rights. Both take an option for a
+test copy with its own name, port and data folder: `--prova` on the Mac, `-Prova` on Windows.
 
-The script builds only from a clean commit. Every download is pinned (versions, SHA-256 checksums, the SBK commit), and
-Node is used only if the Node.js Foundation signed it. You get `mac/build/Assistente-AI-<version>-<commit>.dmg` with its
-`.sha256`. The package installs for the current user only, without admin rights, in
-`~/Applications/Assistente AI.app`. Add `--prova` for a test copy with its own name, port and data folder.
+**Mac.** You need Apple's Command Line Tools (`xcode-select --install`). The first build downloads Node, then keeps it in
+`mac/cache`. You get `mac/build/Assistente-AI-<version>-<commit>.dmg` with its `.sha256`. It runs on macOS 13.5 or newer
+and installs in `~/Applications/Assistente AI.app`.
 
-The Windows installer is in `windows/`: the [developer diary](docs/diario-sviluppo.md) explains how to build it.
+**Windows.** You need [Inno Setup 6](https://jrsoftware.org/isinfo.php). The first build downloads Node and WebView2,
+then keeps them in `windows\cache`. You get `windows\build\Assistente-AI-Setup-<version>.exe` with its `.sha256`. It
+installs in `%LOCALAPPDATA%\Programs\Assistente AI`.
+
+The [guide](docs/GUIDA.md) has the details, in Italian.
 
 </details>
 
@@ -233,8 +250,8 @@ The Windows installer is in `windows/`: the [developer diary](docs/diario-svilup
 
 ```mermaid
 flowchart LR
-    S["<b>Your sources</b><br/>chat · mail · calendar<br/>tasks · code"] --> A["<b>SBK Assistant</b><br/>panel and rounds<br/>on your computer"]
-    M["<b>SBK</b><br/>memory of people"] <--> A
+    S["<b>Your sources</b><br/>chat · mail · calendar<br/>tasks · code · data"] --> A["<b>AI Assistant</b><br/>panel and rounds<br/>on your computer"]
+    M["<b>The memory</b><br/>who, when, about what<br/>files on your computer"] <--> A
     A <--> B["<b>The brain</b><br/>your Claude Code session"]
     A --> Y["<b>You</b><br/>decide and send"]
 ```
@@ -242,8 +259,9 @@ flowchart LR
 - **The assistant** is the panel in your browser plus a round every few minutes: it updates the page, prepares what is
   next and, every 15 minutes during the working hours you set, has your sources read again. It is plain Node.js, with no
   npm dependencies, and the panel listens only on `127.0.0.1`.
-- **[SBK](https://github.com/BhblastedIT/sbk), Super Brain Kernel,** is the memory: who your people are, what you said to
-  each other, what is still open.
+- **The memory** is made of plain files in the assistant's data folder: the contacts it found in your sources (who, when
+  and the subject), the cards of people, the tasks, your chat and the documents you bring in. The **Your memory** page
+  shows the people and the topics it learned, and removes the ones you don't want it to keep.
 - **The brain** is a Claude Code session on your own account. It follows what you write in the chat and prepares
   briefs and drafts. Every tool it wants to use goes through [the brakes](#the-brakes) first.
 
@@ -300,8 +318,9 @@ The switch takes effect in the hook right away. Restart the brain so that its se
 
 ## Your data stays with you
 
-- **No server of ours.** There is no SBK Assistant cloud and no account to create with us. The assistant writes in its
-  own data folder: `dati/` or `dati-vero/` from source, `~/Library/Application Support/Assistente AI` for the Mac app.
+- **No server of ours.** There is no cloud behind this project and no account to create with us. The assistant writes in
+  its own data folder: `dati/` or `dati-vero/` from source, `~/Library/Application Support/Assistente AI` for the Mac
+  app, `%LOCALAPPDATA%\Assistente AI` for the Windows one.
 - **What goes to Claude.** What the brain reads passes through Claude, on your account, as in any Claude Code session.
 - **What it keeps of your messages.** The history of your contacts holds who, when, where and the subject, never the
   text. For a message that is waiting for your reply it keeps a short excerpt, up to 600 characters, next to the draft.
@@ -315,13 +334,9 @@ The switch takes effect in the hook right away. Restart the brain so that its se
 
 ## Part of something bigger
 
-| Project | What it is |
-|---|---|
-| **[SBK](https://github.com/BhblastedIT/sbk)** | The second brain underneath: your sources in, knowledge out. It works on its own too. |
-| **SBK Assistant** | This repository: the assistant that acts on that memory. |
-| **[BH Blasted open source](https://www.bhblasted.com/open-source)** | The tools we build for ourselves, opened when they are ready. |
-
-SBK Assistant is built by [BH Blasted](https://www.bhblasted.com), a tech company based in Italy. We use it ourselves.
+This is one of the tools that [BH Blasted](https://www.bhblasted.com), a tech company based in Italy, builds for itself
+and opens when they are ready. We use it ourselves. The others are on our
+[open source page](https://www.bhblasted.com/open-source).
 
 ## Known limits
 
@@ -332,8 +347,8 @@ We would rather tell you here than have you find out later.
 - **The Mac app is not notarized by Apple yet.** The first time, Gatekeeper blocks it: open it from System Settings →
   Privacy & Security → "Open Anyway". Check the `.dmg` against its SHA-256 first.
 - **The Intel build** is built but not tested.
-- **From source, on Windows and on Intel Macs** SBK is optional and you connect it yourself. Without it you
-  do not get the network of people or the warnings about who you are losing touch with.
+- **The search compares words, not meanings.** It understands plurals and accents, but a question asked with other words
+  than the ones in your documents can come back empty. With the brain on, it also looks in your sources.
 - **In the installed app** the rounds read who wrote to you and when, not the text. You see who is waiting, and the reply
   is drafted when you ask for it in the chat.
 - **Your task manager connector** must offer tools with these names: `list_tasks`, `get_task`, `config`, `team_workload`
@@ -342,9 +357,10 @@ We would rather tell you here than have you find out later.
 
 ## Documentation
 
-- [Developer diary](docs/diario-sviluppo.md), in Italian: every feature, the installers, the configuration and the tests.
-  When the app points you to the docs, it means its sections.
-- [Data contracts](docs/CONTRATTO.md) and [the contract with SBK](docs/CONTRATTO-SBK.md), in Italian.
+- [Guide](docs/GUIDA.md), in Italian: every feature, the sources, the configuration, the installers and the tests. When
+  the app points you to the docs, it means its sections.
+- [Data contracts](docs/CONTRATTO.md), in Italian: the files, the orders and what the panel and the round say to each
+  other.
 - [Third-party notices](THIRD_PARTY_NOTICES.md): what the builds download, and under which licenses.
 
 ## Contributing
@@ -356,15 +372,14 @@ tests before you send a change:
 node --test "prove/*.test.mjs"
 ```
 
-They use temporary folders, a fake SBK, a fake Claude Code and fake connectors, so they never touch your accounts. On a
-busy machine a test can time out: run it again before blaming the code.
+They use temporary folders, a fake Claude Code and fake connectors, so they never touch your accounts. On a busy machine
+a test can time out: run it again before blaming the code.
 
 Found a way around the brakes? Please don't open a public issue: follow [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE), Copyright (c) 2026 Bhblasted. SBK is a separate project with its own MIT license. The BH Blasted name and
-logo are not covered by the MIT license.
+[MIT](LICENSE). The BH Blasted name and logo are not covered by the MIT license.
 
 <br />
 <p align="center">

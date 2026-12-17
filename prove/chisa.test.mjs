@@ -1,5 +1,5 @@
-// Prove di «chi sa cosa» (lib/sbk/chisa.mjs): chi era nelle riunioni e nei messaggi su un argomento, dal registro di
-// quello che Jarvis dà a SBK (titoli e partecipanti, mai i testi) più i dati di adesso. Persone inventate.
+// Prove di «chi sa cosa» (lib/chisa.mjs): chi era nelle riunioni e nei messaggi su un argomento, dal registro di
+// dei contatti (titoli e partecipanti, mai i testi) più i dati di adesso. Persone inventate.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,14 +7,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { normalizzaConfig } from '../lib/config.mjs';
 import { apriDati } from '../lib/dati.mjs';
-import { chiSaCosa, chiSaCosaDaJarvis, fonteChiSa, paroleDellaDomanda, testoChiSa, tuPerChiSa } from '../lib/sbk/chisa.mjs';
-import { cartellaIngresso } from '../lib/sbk/ingresso.mjs';
+import { chiSaCosa, chiSaCosaDaJarvis, fonteChiSa, paroleDellaDomanda, testoChiSa, tuPerChiSa } from '../lib/chisa.mjs';
+import { cartellaMemoria, fileRegistro } from '../lib/cartella-memoria.mjs';
 import { cartellaTemporanea, orologioFinto } from './aiuti.mjs';
 
 const ADESSO = new Date('2026-11-27T09:00:00Z');
 const giorno = (n) => new Date(ADESSO.getTime() - n * 86400000).toISOString();
 
-/** Un registro come lo scrive lib/sbk/ingresso.mjs: le persone per email (la chiave è l'email) o `nome:…`. */
+/** Un registro come lo scrive lib/registro.mjs: le persone per email (la chiave è l'email) o `nome:…`. */
 function registro() {
   return {
     persone: {
@@ -139,32 +139,19 @@ test('la risposta in una riga: singolari, plurali, «la prossima» (la più vici
   assert.equal(testoChiSa(null, '', ADESSO), 'Dimmi su cosa: «chi sa cosa su» e l\'argomento.');
 });
 
-test('chi sei e i dati di Jarvis: email e nomi di sbk.config.json, email dei tuoi nodi nella rete, il nome in configurazione', (t) => {
+test('chi sei e i dati dell\'assistente: il nome in configurazione, il registro su disco più le riunioni di adesso', (t) => {
   const cartella = cartellaTemporanea(t);
-  const datiSbk = path.join(cartella, 'sbk-dati');
-  fs.mkdirSync(path.join(datiSbk, 'exports'), { recursive: true });
-  const config = normalizzaConfig({ persona: 'Persona Di Prova', cartellaDati: 'dati', sbk: { tipo: 'comando', contratto: 'cli', finto: false, comando: ['sbk'], cartellaDati: datiSbk } }, cartella);
-  // senza sbk.config.json e senza rete: solo il nome in configurazione
+  const config = normalizzaConfig({ persona: 'Persona Di Prova', cartellaDati: 'dati' }, cartella);
   assert.deepEqual(tuPerChiSa(config), { proprie: [], nomiMiei: ['Persona Di Prova'] });
-  fs.writeFileSync(path.join(datiSbk, 'sbk.config.json'), JSON.stringify({ owner: 'Pdp', own_emails: ['io@esempio.example'] }));
-  fs.writeFileSync(path.join(datiSbk, 'exports', 'network-graph.json'), JSON.stringify({ nodes: [
-    { person_id: 'p_owner', name: 'Io', email: 'io@esempio.example', score: 100 },
-    { person_id: 'p_io2', name: 'Io', email: 'alias.mio@esempio.example', score: 100 },
-  ], edges: [] }));
-  // il secondo nodo è tuo solo se SBK lo sa: qui la sua email non è in own_emails, quindi resta un'altra persona
-  assert.deepEqual(tuPerChiSa(config), { proprie: ['io@esempio.example', 'io@esempio.example'], nomiMiei: ['pdp', 'Persona Di Prova'] });
-  // senza SBK: solo il nome
-  assert.deepEqual(tuPerChiSa(normalizzaConfig({ persona: 'Persona Di Prova', sbk: { tipo: 'nessuno' } }, cartella)), { proprie: [], nomiMiei: ['Persona Di Prova'] });
-  assert.deepEqual(tuPerChiSa(normalizzaConfig({ sbk: { tipo: 'nessuno' } }, cartella)), { proprie: [], nomiMiei: [] }, '«Tu», il nome di base, non conta');
-  // dai dati di Jarvis: il registro su disco più le riunioni di adesso
+  assert.deepEqual(tuPerChiSa(normalizzaConfig({}, cartella)), { proprie: [], nomiMiei: [] }, '«Tu», il nome di base, non conta');
   const orologio = orologioFinto('2026-11-27T09:00:00Z');
   const dati = apriDati(config.cartellaDati, { orologio });
-  fs.mkdirSync(cartellaIngresso(config), { recursive: true });
-  fs.writeFileSync(path.join(cartellaIngresso(config), 'registro.json'), JSON.stringify(registro()));
+  fs.mkdirSync(cartellaMemoria(config.cartellaDati), { recursive: true });
+  fs.writeFileSync(fileRegistro(config.cartellaDati), JSON.stringify(registro()));
   dati.salvaRiunioni([{ id: 'cal_9', titolo: 'Acme pilot go-live', inizio: '2026-11-28T10:00:00.000Z', minuti: 30, partecipanti: [{ nome: 'Ada Nuova', email: 'ada@acme.example' }] }]);
   const e = chiSaCosaDaJarvis({ config, dati, domanda: 'Acme pilot', adesso: orologio() });
   assert.deepEqual(e.persone.map((p) => p.nome), ['Mario Rossi', 'Tom Baker', 'Ada Nuova', 'Léa']);
   // un registro rotto non fa cadere niente
-  fs.writeFileSync(path.join(cartellaIngresso(config), 'registro.json'), '{ rotto');
+  fs.writeFileSync(fileRegistro(config.cartellaDati), '{ rotto');
   assert.deepEqual(chiSaCosaDaJarvis({ config, dati, domanda: 'Acme pilot', adesso: orologio() }).persone.map((p) => p.nome), ['Ada Nuova']);
 });

@@ -15,9 +15,10 @@ export const SI = { possibile: true, perche: '' };
 /**
  * Un Mac finto con l'assistente installato. La cartella utente (`casa`) ha:
  * - ~/Applications/Assistente AI.app con il Node del gancio dentro;
- * - ~/Library/Application Support/Assistente AI con la configurazione, i dati e la copia del programma (il kit);
+ * - ~/Library/Application Support/Assistente AI con la configurazione, i dati, la copia del programma (il kit) e la
+ *   cartella con dei dati lasciata da una versione di prima (`sbk/`);
  * - le cartelle di Claude (~/.claude, ~/.claude-lavoro, ~/.claude.json), le chiavi (~/.ssh), i file di avvio (~/.zshrc);
- * - un progetto in ~/progetti/sito (con un .env), la memoria di SBK e la cartella di un altro assistente;
+ * - un progetto in ~/progetti/sito (con un .env) e la cartella di un altro assistente;
  * e accanto un disco collegato finto (/Volumes/Archivio) e il disco del sistema (un collegamento a /).
  * `scelta`: il permessi.json. Il freno si interroga con `prova`, come lo interroga il gancio installato.
  */
@@ -55,7 +56,7 @@ export function macFinto(t, scelta = { file: { acceso: true, cartelle: [], disco
   scrivi(path.join(sito, '.env'), 'CHIAVE=finta\n');
   scrivi(path.join(sito, 'leggimi.md'), '# sito\n');
   scrivi(path.join(casa, 'Documents', 'appunti.txt'), 'appunti\n');
-  scrivi(path.join(casa, 'sbk-data', 'memoria.db'), 'finto\n');
+  scrivi(path.join(supporto, 'sbk', 'memoria.db'), 'finto\n');
   scrivi(path.join(casa, 'altro-assistente', 'dati.json'), '{}\n');
   scrivi(path.join(disco, 'foto', 'a.txt'), 'foto\n');
   fs.symlinkSync('/', path.join(volumi, 'Macintosh HD'));
@@ -65,7 +66,6 @@ export function macFinto(t, scelta = { file: { acceso: true, cartelle: [], disco
     installato: true,
     pannello: { porta: 4986 },
     cartellaDati: dati,
-    sbk: { tipo: 'nessuno', cartellaDati: path.join(casa, 'sbk-data') },
     // il task manager INVENTATO (Acme Tasks): si collega dalla pagina come quello vero
     taskManager: { tipo: 'nessuno', connettore: CONNETTORE_TASK },
     fonti: { connettori: [], strumentiLettura: [] },
@@ -79,7 +79,8 @@ export function macFinto(t, scelta = { file: { acceso: true, cartelle: [], disco
     return applicaPermessi(config, undefined, { casa, disco: SI });
   };
   const opzioni = { casa, node, volumi };
-  const prova = (config, strumento, ingresso, cartella = path.join(kit, 'cervello')) => giudica({ strumento, ingresso, cartella }, zone(config, opzioni));
+  // come il gancio vero, che dice al freno anche qual è il file della configurazione
+  const prova = (config, strumento, ingresso, cartella = path.join(kit, 'cervello')) => giudica({ strumento, ingresso, cartella }, zone(config, { ...opzioni, fileConfig: file }));
   return { base, casa, app, node, supporto, kit, dati, sito, volumi, disco, file, carica, opzioni, prova, scegli: (s) => scrivi(path.join(dati, FILE_PERMESSI), JSON.stringify({ freni: { acceso: true }, ...s })) };
 }
 

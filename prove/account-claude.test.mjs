@@ -31,7 +31,7 @@ function casaInventata(t, { account = { login: 'si', email: 'anna@studio.example
   const casa = cartellaTemporanea(t);
   const assistente = path.join(casa, 'Library', 'Application Support', 'Assistente AI Prova');
   fs.mkdirSync(path.join(assistente, 'dati'), { recursive: true });
-  const config = { modo: 'vero', installato: true, nome: 'Assistente AI', pannello: { porta: 4986 }, cartellaDati: path.join(assistente, 'dati'), sbk: { tipo: 'nessuno' } };
+  const config = { modo: 'vero', installato: true, nome: 'Assistente AI', pannello: { porta: 4986 }, cartellaDati: path.join(assistente, 'dati') };
   fs.writeFileSync(path.join(assistente, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
   const orca = path.join(casa, 'Library', 'Application Support', 'orca', 'claude profiles', 'abc 123', 'home');
   const lavoro = path.join(casa, '.claude-lavoro');
@@ -96,7 +96,7 @@ test('la frase per l\'altra sessione: sul Mac l\'app con «--usa-questo-claude»
   assert.equal(nomeCartella(null), '~/.claude, quello di serie');
   // da riga di comando: --casa, oppure la cartella che mette l'app
   assert.equal(casaDagliArgomenti(['--casa', '/a b/c'], {}), '/a b/c');
-  assert.equal(casaDagliArgomenti([], { JARVIS_SBK_CASA: '/x' }), '/x');
+  assert.equal(casaDagliArgomenti([], { ASSISTENTE_CASA: '/x' }), '/x');
   assert.equal(casaDagliArgomenti([], {}), '');
 });
 
@@ -107,7 +107,7 @@ test('«--usa-questo-claude»: prende l\'account della sessione (con gli spazi n
   const fotoLavoro = fotoDi(c.lavoro);
 
   // dalla sessione di Orca (CLAUDE_CONFIG_DIR con gli spazi), con la cartella dell'assistente come la mette l'app
-  let r = lancia(c, [], { JARVIS_SBK_CASA: c.assistente, CLAUDE_CONFIG_DIR: c.orca, CLAUDECODE: '1' });
+  let r = lancia(c, [], { ASSISTENTE_CASA: c.assistente, CLAUDE_CONFIG_DIR: c.orca, CLAUDECODE: '1' });
   assert.equal(r.codice, 0, r.uscita + r.errori);
   assert.equal(r.uscita, 'Fatto: l\'Assistente AI ora usa il Claude Code di anna@studio.example (~/Library/Application Support/orca/claude profiles/abc 123/home). Se è acceso se ne accorge da solo in pochi secondi.\n');
   let dopo = JSON.parse(fs.readFileSync(c.file, 'utf8'));
@@ -153,7 +153,7 @@ test('«--usa-questo-claude» non fatto: non entrato, login scaduto, cartella ch
   r = lancia(c, ['--casa', c.assistente], { CLAUDE_CONFIG_DIR: path.join(c.casa, 'non-c-è') });
   assert.match(r.uscita, /^Non fatto: la cartella dell'account di questa sessione \(~\/non-c-è\) non c'è\.\n$/);
   // il cervello dell'assistente non lo può lanciare (ha il suo segno nell'ambiente)
-  for (const segno of [{ JARVIS_SBK_SESSIONE: '1' }, { JARVIS_SBK_CONFIG: c.file }]) {
+  for (const segno of [{ ASSISTENTE_SESSIONE: '1' }, { ASSISTENTE_CONFIG: c.file }]) {
     r = lancia(c, ['--casa', c.assistente], { CLAUDE_CONFIG_DIR: c.orca, ...segno });
     assert.match(r.uscita, /^Non fatto: l'account di Claude Code dell'assistente non lo cambia il suo cervello\./);
   }
@@ -179,7 +179,7 @@ test('«--usa-questo-claude» con una configurazione che non è dell\'installato
   assert.equal((await usaQuestoClaude({ casa: c.assistente, ambiente: c.ambiente({ CLAUDE_CONFIG_DIR: c.orca }), casaUtente: c.casa })).frase, 'Non fatto: la configurazione dell\'Assistente AI non si legge.');
   assert.equal(fs.readFileSync(c.file, 'utf8'), '{rotto');
   // Claude Code che non risponde: non scrive
-  fs.writeFileSync(c.file, JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4986 }, cartellaDati: path.join(c.assistente, 'dati'), sbk: { tipo: 'nessuno' } }));
+  fs.writeFileSync(c.file, JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4986 }, cartellaDati: path.join(c.assistente, 'dati') }));
   const muto = (programma, argomenti, opzioni, fatto) => { setImmediate(() => fatto(null, 'boh', '')); return { pid: 0 }; };
   const r = await usaQuestoClaude({ casa: c.assistente, ambiente: c.ambiente({ CLAUDE_CONFIG_DIR: c.orca }), esegui: muto, casaUtente: c.casa });
   assert.equal(r.frase, 'Non fatto: Claude Code non ha risposto alla domanda sul login: riprova fra un momento.');
@@ -188,7 +188,7 @@ test('«--usa-questo-claude» con una configurazione che non è dell\'installato
 
 test('il cervello non può cambiare l\'account: il freno nega il comando, lo script e «Entra», in qualunque forma', (t) => {
   const cartella = cartellaTemporanea(t);
-  const config = normalizzaConfig({ modo: 'vero', installato: true, pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'dati'), sbk: { tipo: 'nessuno' }, protetti: { cartelle: [], porte: [] } }, cartella);
+  const config = normalizzaConfig({ modo: 'vero', installato: true, pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'dati'), protetti: { cartelle: [], porte: [] } }, cartella);
   const comandi = [
     '"/Users/anna/Applications/Assistente AI.app/Contents/MacOS/AssistenteAI" --usa-questo-claude',
     'cd .. && node usa-questo-claude.mjs --casa "/Users/anna/Library/Application Support/Assistente AI"',
@@ -212,7 +212,7 @@ async function pannello(t, c, { claudeCode = null } = {}) {
   const dati = apriDati(config.cartellaDati);
   const aperte = [];
   const server = await avviaServer({
-    config, dati, sbk: null, giro: null, info: () => ({}),
+    config, dati, giro: null, info: () => ({}),
     collegamento: {
       apriTerminale: async (cosa) => { aperte.push(cosa); return { comando: 'x' }; },
       ...(claudeCode ? { claudeCode } : {}), fileConfig: c.file, rileggiAccountMs: 0,
@@ -305,7 +305,7 @@ test('«Entra adesso» apre Claude Code nel Terminale con l\'account del cervell
   assert.equal(p.aperte.length, 1);
   assert.deepEqual(p.aperte[0].comando, [process.execPath, path.join('cervello', 'entra-in-claude.mjs')]);
   assert.equal(p.aperte[0].cartella, RADICE);
-  assert.equal(p.aperte[0].ambiente.JARVIS_SBK_CONFIG, c.file);
+  assert.equal(p.aperte[0].ambiente.ASSISTENTE_CONFIG, c.file);
   stato.claude = { trovato: true, collegato: true };
   assert.equal((await p.chiedi('/api/cervello', { azione: 'ricontrolla' })).json.messaggio, 'Claude Code c\'è, e sei entrato.');
   assert.equal((await p.chiedi('/api/cervello', { azione: 'entra' })).json.messaggio, 'Sei già entrato: puoi accendere il cervello.');
@@ -322,5 +322,5 @@ test('«Entra adesso»: Claude Code con lo stesso account e lo stesso ambiente d
   assert.equal(ambiente.CLAUDE_CONFIG_DIR, c.orca);
   assert.equal(ambiente.CLAUDECODE, undefined);
   assert.equal(ambiente.ORCA_SESSIONE, undefined);
-  assert.equal(ambiente.JARVIS_SBK_CONFIG, c.file);
+  assert.equal(ambiente.ASSISTENTE_CONFIG, c.file);
 });

@@ -10,6 +10,8 @@ import { ambienteSenzaCervello, apriClient, PORTA, testoDi } from './finti/clien
 import { cartellaTemporanea } from './aiuti.mjs';
 import { chiaveFinta } from './finti/chiavi-finte.mjs';
 import { scriviPorta } from '../lib/arrivi/cassetta.mjs';
+import { apriDati } from '../lib/dati.mjs';
+import { aggiungiStorico } from '../lib/registro.mjs';
 import { creaPorta, lanciataDalCervello } from '../mcp/porta.mjs';
 import { SPENTA, FONTI_SPENTE } from '../mcp/strumenti.mjs';
 import { pagina, leggiCursore } from '../mcp/letture.mjs';
@@ -20,17 +22,14 @@ const ANT = `sk-ant-api03-${'x9Y8z7W6v5'.repeat(6)}`;
 const PEM = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7finta';
 const DA_ENV = chiaveFinta('phx_', 'valoreSegretoDaUnFileEnv1234567890abcd');
 
-/** Un assistente di prova: la sua configurazione e la cartella dati; con `sbk` anche una cartella dati di SBK. */
-function assistente(t, { sbk = false } = {}) {
+/** Un assistente di prova: la sua configurazione e la cartella dati. */
+function assistente(t) {
   const casa = cartellaTemporanea(t, 'porta-mcp-');
   const dati = path.join(casa, 'dati');
-  const conf = {
-    modo: 'vero', installato: true, pannello: { porta: 4999 }, cartellaDati: dati, taskManager: { tipo: 'nessuno' },
-    sbk: sbk ? { tipo: 'comando', contratto: 'cli', finto: false, comando: ['python3', path.join(casa, 'sbk-che-non-esiste', 'sbk_cli.py')], cartellaDati: path.join(casa, 'sbk') } : { tipo: 'nessuno' },
-  };
+  const conf = { modo: 'vero', installato: true, pannello: { porta: 4999 }, cartellaDati: dati, taskManager: { tipo: 'nessuno' } };
   const file = path.join(casa, 'config.json');
   fs.writeFileSync(file, `${JSON.stringify(conf, null, 2)}\n`);
-  return { casa, dati, file, sbk: path.join(casa, 'sbk') };
+  return { casa, dati, file };
 }
 
 /** Tutto il testo dei file sotto una cartella (per cercarci un segreto). */
@@ -43,27 +42,22 @@ function tuttoIlTesto(cartella) {
   return testo;
 }
 
-/** Le persone del riassunto di SBK, inventate, con telefono e LinkedIn (che non devono uscire). */
-function scriviRiassuntoSbk(cartellaSbk, persone) {
-  fs.mkdirSync(path.join(cartellaSbk, 'exports'), { recursive: true });
-  fs.writeFileSync(path.join(cartellaSbk, 'exports', 'contacts-summary.json'), JSON.stringify({
-    generated: '2026-12-01T10:00:00Z',
-    total_contacts: persone.length,
-    nodes: persone.map((p, i) => ({
-      name: p.nome, email: p.email, domain: p.email.split('@')[1], score: 40 + i, phone: `+39 333 000 00${i}`, linkedin_url: `https://www.linkedin.example/in/finto${i}`,
-      email_msgs_sent: 3, email_msgs_recv: 4, cal_events: 1, first_contact: '2026-10-01', last_contact: p.ultimo,
-    })),
-  }));
+/** Nella memoria dei contatti, un'email a testa da queste persone inventate, nel giorno `ultimo`. */
+function scriviContatti(a, persone) {
+  fs.mkdirSync(a.dati, { recursive: true });
+  aggiungiStorico({
+    config: { cartellaDati: a.dati },
+    adesso: new Date('2026-12-02T12:00:00Z'),
+    json: { messaggi: persone.map((p) => ({ id: `${p.email} ${p.ultimo}`, fonte: 'gmail', verso: 'ricevuto', quando: `${p.ultimo}T10:00:00Z`, titolo: 'Pilota', persone: [{ nome: p.nome, email: p.email }] })) },
+  });
 }
 
-/** Un profilo della conoscenza di SBK, nella sua forma, con un impegno. */
-function scriviProfilo(cartellaSbk, { id, nome, email, azienda, impegno }) {
-  const cartella = path.join(cartellaSbk, 'knowledge', 'entities', 'person');
-  fs.mkdirSync(cartella, { recursive: true });
-  const fatto = (attribute, value, extra = {}) => ({ fact_id: `${id}-${attribute}`, entity_id: id, entity_type: 'person', attribute, value, confidence: 0.9, valid_from: null, valid_to: null, created_at: '2026-11-20T10:00:00Z', expired_at: null, source: { source_type: 'email', record_id: `r-${id}`, evidence_quote: 'CITAZIONE-CHE-NON-ESCE' }, superseded_by: null, ...extra });
-  const fatti = [fatto('identity.name', nome), fatto('contact.email', email), fatto('employment.company', azienda), fatto('contact.phone', '+39 02 999999')];
-  if (impegno) fatti.push(fatto('relationship.commitment', impegno));
-  fs.writeFileSync(path.join(cartella, `${id}.json`), JSON.stringify({ entity_id: id, entity_type: 'person', canonical_name: nome, facts: fatti, created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-25T10:00:00Z', version: 1 }));
+/** La scheda di una persona, come la tiene l'assistente, con un impegno; e cose che dalla porta non devono uscire. */
+function scriviScheda(a, { nome, email, azienda, impegno }) {
+  apriDati(a.dati).ricordaPersona({
+    nome, email, azienda, ruolo: 'Acquisti', ultimoContatto: '2026-11-20', provvisoria: true, note: 'NOTA-CHE-NON-ESCE', telefono: '+39 02 999999', linkedin: 'https://www.linkedin.example/in/finto',
+    storia: { ruoli: [], contatti: [{ quando: '2026-11-20', fonte: 'email', titolo: 'CONTATTO-CHE-NON-ESCE' }], promesse: impegno ? [{ testo: impegno, scadenza: '2026-12-05', aperta: true }, { testo: 'Cosa già fatta', scadenza: null, aperta: false }] : [] },
+  });
 }
 
 async function client(t, a, ambiente) {
@@ -108,7 +102,7 @@ test('elenco degli strumenti e dei prompt, con le annotazioni; errori del protoc
   for (const nome of ['stato', 'persone', 'conoscenza', 'impegni', 'fonti']) assert.equal(strumenti.find((s) => s.name === nome).annotations.readOnlyHint, true, nome);
   for (const nome of ['manda_persone', 'manda_fatti', 'manda_documenti']) assert.equal(strumenti.find((s) => s.name === nome).annotations.destructiveHint, false, nome);
   const prompt = (await c.richiesta('prompts/list')).result.prompts;
-  assert.deepEqual(prompt.map((p) => p.name), ['sincronizza-sbk', 'sincronizza-jarvis', 'manda-md', 'travasa-jarvis']);
+  assert.deepEqual(prompt.map((p) => p.name), ['sincronizza-jarvis', 'manda-md', 'travasa-jarvis']);
   assert.equal(prompt.find((p) => p.name === 'manda-md').arguments[0].name, 'cartella');
 
   assert.equal((await c.richiesta('resources/list')).error.code, -32601);
@@ -144,8 +138,8 @@ test('un messaggio più grande di 4 MB si scarta con un errore, e la porta conti
 // ----- spenta, accesa --------------------------------------------------------------------------------------------
 
 test('porta spenta (di serie): ogni strumento dice solo che è spenta e dove si accende, e non scrive niente', async (t) => {
-  const a = assistente(t, { sbk: true });
-  scriviRiassuntoSbk(a.sbk, [{ nome: 'Mario Rossi', email: 'mario.rossi@acme.example', ultimo: '2026-11-30' }]);
+  const a = assistente(t);
+  scriviContatti(a, [{ nome: 'Mario Rossi', email: 'mario.rossi@acme.example', ultimo: '2026-11-30' }]);
   const c = await client(t, a);
   const chiamate = {
     stato: {}, persone: {}, conoscenza: {}, impegni: {}, fonti: {},
@@ -162,9 +156,9 @@ test('porta spenta (di serie): ogni strumento dice solo che è spenta e dove si 
     assert.equal(testoDi(r), SPENTA, nome);
     assert.equal(r.structuredContent, undefined, nome);
   }
-  const p = (await c.richiesta('prompts/get', { name: 'sincronizza-sbk' })).result;
+  const p = (await c.richiesta('prompts/get', { name: 'sincronizza-jarvis' })).result;
   assert.match(p.messages[0].content.text, /spenta/);
-  assert.doesNotMatch(p.messages[0].content.text, /sbk lookup/);
+  assert.doesNotMatch(p.messages[0].content.text, /manda_persone/);
   assert.ok(!c.righe.some((r) => r.includes('mario.rossi@acme.example')), 'da spenta non esce niente');
   assert.ok(!fs.existsSync(path.join(a.dati, 'arrivi', 'cassetta.json')));
   assert.match(SPENTA, /Collega/);
@@ -179,7 +173,7 @@ test('l\'interruttore si rilegge a ogni chiamata: accesa dalla pagina, risponde;
   assert.equal(s.isError, undefined);
   assert.equal(s.structuredContent.porta.accesa, true);
   assert.equal(s.structuredContent.porta.collegaFonti, false, '«può collegarmi le fonti» è spento di serie anche a porta accesa');
-  assert.deepEqual(Object.keys(s.structuredContent).sort(), ['assistente', 'cassetta', 'memoria', 'modalita', 'porta', 'sbk', 'soloStessoComputer']);
+  assert.deepEqual(Object.keys(s.structuredContent).sort(), ['assistente', 'cassetta', 'memoria', 'modalita', 'porta', 'soloStessoComputer']);
   scriviPorta(a.dati, { acceso: false });
   assert.equal(testoDi(await c.strumento('stato')), SPENTA);
 });
@@ -194,21 +188,21 @@ test('invio di persone e fatti: arrivano nella cassetta con l\'origine, rimandat
     { nome: 'Mario Rossi', email: 'mario.rossi@acme.example', azienda: 'Acme', ruolo: 'Acquisti' },
     { nome: 'Giulia Conti', email: 'giulia.conti@globex.example' },
   ];
-  const r1 = await c.strumento('manda_persone', { sistema: 'il mio SBK', persone });
+  const r1 = await c.strumento('manda_persone', { sistema: 'il mio archivio', persone });
   assert.equal(r1.structuredContent.nuove, 2);
-  assert.match(testoDi(r1), /«il mio SBK»/);
+  assert.match(testoDi(r1), /«il mio archivio»/);
   // non dice mai se per questa origine c'è «tieni sempre»
   assert.match(testoDi(r1), /lo decide la persona/);
   assert.doesNotMatch(testoDi(r1), /tieni sempre/i);
-  const r2 = await c.strumento('manda_persone', { sistema: 'il mio SBK', persone });
+  const r2 = await c.strumento('manda_persone', { sistema: 'il mio archivio', persone });
   assert.equal(r2.structuredContent.nuove, 0);
   assert.equal(r2.structuredContent.giaViste, 2);
-  const f = await c.strumento('manda_fatti', { sistema: 'il mio SBK', fatti: [{ persona: 'mario.rossi@acme.example', testo: 'Preferisce le chiamate al mattino' }] });
+  const f = await c.strumento('manda_fatti', { sistema: 'il mio archivio', fatti: [{ persona: 'mario.rossi@acme.example', testo: 'Preferisce le chiamate al mattino' }] });
   assert.equal(f.structuredContent.nuove, 1);
   const cassetta = JSON.parse(fs.readFileSync(path.join(a.dati, 'arrivi', 'cassetta.json'), 'utf8'));
   assert.equal(Object.keys(cassetta.voci).length, 3);
-  assert.equal(cassetta.origini['porta-il-mio-sbk'].via, 'porta');
-  assert.equal(cassetta.origini['porta-il-mio-sbk'].programma, 'claude-code', 'il nome con cui si è presentato il programma');
+  assert.equal(cassetta.origini['porta-il-mio-archivio'].via, 'porta');
+  assert.equal(cassetta.origini['porta-il-mio-archivio'].programma, 'claude-code', 'il nome con cui si è presentato il programma');
   assert.ok(!fs.existsSync(path.join(a.dati, 'arrivi', 'tenuti.json')), 'niente nella memoria senza «Tieni»');
   // senza `sistema` l'origine è il programma che si è presentato
   const senza = await c.strumento('manda_persone', { persone: [{ nome: 'Anna Verdi', email: 'anna@initech.example' }] });
@@ -315,13 +309,12 @@ test('limiti: per chiamata (persone, file, byte), al minuto, e il messaggio senz
 
 // ----- letture: cursore e pagine --------------------------------------------------------------------------------
 
-test('letture a pagine con il cursore: tutte una volta sola, poi solo le novità; mai telefono, LinkedIn o citazioni', async (t) => {
-  const a = assistente(t, { sbk: true });
+test('letture a pagine con il cursore: tutte una volta sola, poi solo le novità; mai telefono, LinkedIn, note o contatti', async (t) => {
+  const a = assistente(t);
   const persone = Array.from({ length: 7 }, (_, i) => ({ nome: `Persona Prova ${i}`, email: `prova${i}@acme.example`, ultimo: `2026-11-1${i}` }));
-  scriviRiassuntoSbk(a.sbk, persone);
-  scriviProfilo(a.sbk, { id: 'person_mario', nome: 'Mario Rossi', email: 'mario.rossi@acme.example', azienda: 'Acme', impegno: 'Mandare il preventivo del pilota' });
-  scriviProfilo(a.sbk, { id: 'person_giulia', nome: 'Giulia Conti', email: 'giulia.conti@globex.example', azienda: 'Globex' });
-  fs.mkdirSync(a.dati, { recursive: true });
+  scriviContatti(a, persone);
+  scriviScheda(a, { nome: 'Mario Rossi', email: 'mario.rossi@acme.example', azienda: 'Acme', impegno: 'Mandare il preventivo del pilota' });
+  scriviScheda(a, { nome: 'Giulia Conti', email: 'giulia.conti@globex.example', azienda: 'Globex' });
   fs.writeFileSync(path.join(a.dati, 'task.json'), JSON.stringify({ aggiornato: '2026-12-02T09:00:00Z', task: [{ id: 'man_ES-7', fonte: 'manager', codice: 'ES-7', titolo: 'Preparare la demo per Acme', stato: 'in corso', scadenza: '2026-12-10', persona: 'Mario Rossi', tipoEtichetta: 'task manager', link: 'https://tasks.example/ES-7' }] }));
   scriviPorta(a.dati, { acceso: true });
   const c = await client(t, a);
@@ -337,8 +330,8 @@ test('letture a pagine con il cursore: tutte una volta sola, poi solo le novità
     cursore = r.structuredContent.cursore;
     if (r.structuredContent.finite) break;
   }
-  assert.deepEqual(pagine, [3, 3, 1]);
-  assert.equal(new Set(visti).size, 7);
+  assert.deepEqual(pagine, [3, 3, 3]);
+  assert.equal(new Set(visti).size, 9, 'sette dai contatti e due che hanno solo la scheda');
   const niente = await c.strumento('persone', { cursore });
   assert.equal(niente.structuredContent.persone.length, 0);
   assert.match(testoDi(niente), /Niente di nuovo/);
@@ -346,7 +339,7 @@ test('letture a pagine con il cursore: tutte una volta sola, poi solo le novità
 
   // una persona con un contatto nuovo torna, da sola
   persone[2].ultimo = '2026-12-02';
-  scriviRiassuntoSbk(a.sbk, persone);
+  scriviContatti(a, [persone[2]]);
   await new Promise((r) => setTimeout(r, 30));
   const nuove = await c.strumento('persone', { cursore });
   assert.deepEqual(nuove.structuredContent.persone.map((p) => p.email), ['prova2@acme.example']);
@@ -354,18 +347,20 @@ test('letture a pagine con il cursore: tutte una volta sola, poi solo le novità
 
   const k = await c.strumento('conoscenza', { persona: 'mario' });
   assert.equal(k.structuredContent.conoscenza.length, 1);
-  assert.deepEqual(k.structuredContent.conoscenza[0].aziende, ['Acme']);
+  const { id, quando, ...scheda } = k.structuredContent.conoscenza[0];
+  assert.ok(id && quando);
+  assert.deepEqual(scheda, { nome: 'Mario Rossi', email: ['mario.rossi@acme.example'], aziende: ['Acme'], ruoli: ['Acquisti'], ultimoContatto: '2026-11-20', impegni: [{ titolo: 'Mandare il preventivo del pilota', scadenza: '2026-12-05' }] });
   const imp = await c.strumento('impegni');
   const titoli = imp.structuredContent.impegni.map((i) => `${i.tipo}:${i.titolo}`).sort();
   assert.deepEqual(titoli, ['impegno:Mandare il preventivo del pilota', 'task:Preparare la demo per Acme']);
 
   const tutto = c.righe.join('\n');
-  for (const vietato of ['+39 333', 'linkedin', '+39 02 999999', 'CITAZIONE-CHE-NON-ESCE', 'tasks.example']) assert.ok(!tutto.toLowerCase().includes(vietato.toLowerCase()), `è uscito ${vietato}`);
+  for (const vietato of ['linkedin', '+39 02 999999', 'NOTA-CHE-NON-ESCE', 'CONTATTO-CHE-NON-ESCE', 'tasks.example']) assert.ok(!tutto.toLowerCase().includes(vietato.toLowerCase()), `è uscito ${vietato}`);
 
   // un cursore che non è dei nostri, e un limite fuori misura
   assert.match(testoDi(await c.strumento('persone', { cursore: 'non-valido!' })), /cursore/);
   assert.equal((await c.strumento('persone', { limite: 0 })).isError, true);
-  assert.equal((await c.strumento('persone', { limite: 5000 })).structuredContent.persone.length, 8 - 1, 'il limite si ferma a 200');
+  assert.equal((await c.strumento('persone', { limite: 5000 })).structuredContent.persone.length, 9, 'il limite si ferma a 200');
 });
 
 test('la pagina non supera la grandezza massima, e il cursore resta opaco e controllato', () => {
@@ -465,12 +460,9 @@ test('i prompt pronti: solo letture dalla sua parte, le chiavi mai lette, la car
   scriviPorta(a.dati, { acceso: true });
   const c = await client(t, a);
   const prendi = async (name, args) => (await c.richiesta('prompts/get', { name, ...(args ? { arguments: args } : {}) })).result.messages[0].content.text;
-  const sbk = await prendi('sincronizza-sbk');
-  assert.match(sbk, /sbk lookup "<email>" --json/);
-  assert.match(sbk, /sbk tasks --json --dry-run/);
-  assert.match(sbk, /SBK_DATA_ROOT/);
-  assert.match(sbk, /MAI `sbk pipeline`/);
-  for (const nome of ['sincronizza-sbk', 'sincronizza-jarvis', 'manda-md', 'travasa-jarvis']) {
+  const jarvis = await prendi('sincronizza-jarvis');
+  assert.match(jarvis, /manda_documenti[\s\S]*manda_persone[\s\S]*manda_fatti/);
+  for (const nome of ['sincronizza-jarvis', 'manda-md', 'travasa-jarvis']) {
     const testo = await prendi(nome);
     assert.match(testo, /SOLO letture/, nome);
     assert.match(testo, /Non mandare mai chiavi/, nome);
@@ -505,16 +497,16 @@ function lancia(argomenti, ambiente) {
 test('il cervello non la lancia: con il segno della sua sessione la porta non parte', async (t) => {
   const a = assistente(t);
   scriviPorta(a.dati, { acceso: true });
-  for (const segno of [{ JARVIS_SBK_SESSIONE: '2026-12-03T09:00:00.000Z' }, { JARVIS_SBK_CONFIG: a.file }]) {
+  for (const segno of [{ ASSISTENTE_SESSIONE: '2026-12-03T09:00:00.000Z' }, { ASSISTENTE_CONFIG: a.file }]) {
     const r = await lancia(['--config', a.file], ambienteSenzaCervello(segno));
     assert.equal(r.codice, 3, JSON.stringify(segno));
     assert.equal(r.fuori, '');
     assert.match(r.errori, /non si lancia dal cervello/);
   }
   assert.equal(lanciataDalCervello({ PATH: '/usr/bin' }), false);
-  // svuotata resta un segno: `JARVIS_SBK_SESSIONE= node …` non la fa partire
-  assert.equal(lanciataDalCervello({ JARVIS_SBK_SESSIONE: '' }), true);
-  assert.equal(lanciataDalCervello({ JARVIS_SBK_CONFIG: '' }), true);
+  // svuotata resta un segno: `ASSISTENTE_SESSIONE= node …` non la fa partire
+  assert.equal(lanciataDalCervello({ ASSISTENTE_SESSIONE: '' }), true);
+  assert.equal(lanciataDalCervello({ ASSISTENTE_CONFIG: '' }), true);
 });
 
 test('senza --config (o con un percorso relativo, o una configurazione che non c\'è) non parte', async (t) => {

@@ -1,8 +1,8 @@
-// La prova nel browser vero: accende tutto come la prova d'insieme (sostituto di SBK, cartelle temporanee,
-// porta scelta dal sistema) e guida un browser senza finestra sulla pagina: clic, testo, tasti.
+// La prova nel browser vero: accende tutto come la prova d'insieme (dati di esempio, cartelle temporanee, porta
+// scelta dal sistema) e guida un browser senza finestra sulla pagina: clic, testo, tasti.
 //
 // È a richiesta, perché serve un browser installato: si lancia indicando l'eseguibile di Chrome o Edge in
-// JARVIS_SBK_BROWSER. Senza quella variabile si salta. Il browser parte con un profilo temporaneo e vuoto:
+// ASSISTENTE_BROWSER. Senza quella variabile si salta. Il browser parte con un profilo temporaneo e vuoto:
 // non tocca quello della persona e apre solo la pagina locale del pannello.
 //
 // Nessuna dipendenza: parla col browser con il protocollo DevTools sul WebSocket di Node.
@@ -22,8 +22,8 @@ import { chiaveFinta } from './finti/chiavi-finte.mjs';
 import { INDIRIZZO, TOKEN } from './finti/dirette-finte.mjs';
 import { GH, SEGRETO, serviziFinti } from './finti/strumenti-finti.mjs';
 
-const BROWSER = process.env.JARVIS_SBK_BROWSER;
-const FOTO = process.env.JARVIS_SBK_FOTO; // facoltativa: una cartella dove salvare gli screenshot dei passi
+const BROWSER = process.env.ASSISTENTE_BROWSER;
+const FOTO = process.env.ASSISTENTE_FOTO; // facoltativa: una cartella dove salvare gli screenshot dei passi
 
 /**
  * Lancia il browser senza finestra e restituisce una sessione sulla pagina, con gli attrezzi per guidarla.
@@ -196,15 +196,15 @@ async function collega(processo, chiudi, tieni) {
   return { vai: (url) => pagina('Page.navigate', { url }), valuta, aspetta, clic, scrivi, invio, foto, misura, trascina, tasto, problemi, q, chiudi };
 }
 
-test('nel browser vero: la pagina si carica senza errori e ogni azione arriva fino ai dati', { skip: !BROWSER && 'serve JARVIS_SBK_BROWSER con il percorso di Chrome o Edge', timeout: 180000 }, async (t) => {
+test('nel browser vero: la pagina si carica senza errori e ogni azione arriva fino ai dati', { skip: !BROWSER && 'serve ASSISTENTE_BROWSER con il percorso di Chrome o Edge', timeout: 180000 }, async (t) => {
   const cartella = cartellaTemporanea(t);
   const config = configDiProva(cartella, {
-    sbk: { finto: true, comando: ['node', path.join(RADICE, 'sbk-finto', 'sbk.mjs')], cartellaDati: 'sbk-data', tempoMassimoSecondi: 60 },
+    // i task di esempio che arrivano con il programma: uno per ogni stato
+    taskManager: { tipo: 'file', file: path.join(RADICE, 'esempio', 'task-manager.json') },
     // le fonti a cui collegarsi, per il riquadro in fondo alla barra: una per stato (quelle «fisse» non controllano niente)
     fonti: {
       elenco: [
-        { id: 'sbk', nome: 'SBK', tipo: 'sbk', come: 'Parte da solo insieme al pannello.' },
-        { id: 'task', nome: 'Task manager', tipo: 'fisso', stato: 'collegata' },
+        { id: 'task', nome: 'Task manager', tipo: 'fisso', stato: 'collegata', come: 'Si collega dalle impostazioni dei task.' },
         { id: 'posta', nome: 'Posta', tipo: 'fisso', stato: 'da-collegare', come: 'Collega la posta dalle impostazioni.' },
         { id: 'codice', nome: 'Codice', tipo: 'fisso', stato: 'errore', come: 'Rifai l\'accesso dal terminale.' },
         // una fonte che si controlla davvero, senza lanciare niente: una cartella che all'inizio non c'è
@@ -227,14 +227,13 @@ test('nel browser vero: la pagina si carica senza errori e ogni azione arriva fi
   }
 });
 
-test('nel browser vero, con i dati veri: il benvenuto collega Slack, calendario e GitHub (finti), legge e dice cosa ha capito', { skip: !BROWSER && 'serve JARVIS_SBK_BROWSER con il percorso di Chrome o Edge', timeout: 180000 }, async (t) => {
+test('nel browser vero, con i dati veri: il benvenuto collega Slack, calendario e GitHub (finti), legge e dice cosa ha capito', { skip: !BROWSER && 'serve ASSISTENTE_BROWSER con il percorso di Chrome o Edge', timeout: 180000 }, async (t) => {
   const cartella = cartellaTemporanea(t);
   const config = normalizzaConfig({
     modo: 'vero',
     pannello: { porta: 0 },
     cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 },
-    sbk: { tipo: 'nessuno' },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 },
     taskManager: { tipo: 'nessuno' },
     fonti: { minuti: 15, orario: { giorni: [1, 2, 3, 4, 5, 6, 7], dalle: '00:00', alle: '23:59' }, github: { attivo: false } },
     protetti: { cartelle: [], porte: [] },
@@ -242,7 +241,7 @@ test('nel browser vero, con i dati veri: il benvenuto collega Slack, calendario 
   const dati = apriDati(config.cartellaDati);
   // Slack, calendario, GitHub e Sentry finti: il server li chiama al posto di quelli veri, e nessuna richiesta esce
   // dal computer
-  const server = await avviaServer({ config, dati, sbk: null, giro: null, info: () => ({}), collegamento: { dirette: serviziFinti().prove } });
+  const server = await avviaServer({ config, dati, giro: null, info: () => ({}), collegamento: { dirette: serviziFinti().prove } });
   let b = null;
   try {
     b = await apriBrowser(path.join(cartella, 'profilo-browser'));
@@ -487,7 +486,7 @@ async function passi({ b, acceso, dati, config }) {
   // 1. «Modifica la home»: aggiungo dal catalogo, cambio una misura con il mouse e ne sposto uno con la tastiera
   await b.clic('[data-azione="home-modifica"]');
   await b.aspetta(`Boolean(${b.q('.home-modifica')})`, 'la home in modifica');
-  for (const tipo of ['riunioni', 'decidere', 'urgenze', 'avvisi', 'giorno', 'raffreddano', 'risposte', 'task', 'chat']) {
+  for (const tipo of ['riunioni', 'decidere', 'urgenze', 'giorno', 'risposte', 'task', 'chat']) {
     await b.clic('.zona');
     await b.aspetta(`Boolean(${b.q('.catalogo')})`, 'il catalogo');
     await b.clic(`[data-azione="home-scegli"][data-id="${tipo}"]`);
@@ -497,31 +496,26 @@ async function passi({ b, acceso, dati, config }) {
   }
   await spostaERidimensiona(b, config, acceso.indirizzo);
   await b.clic('[data-azione="home-fatto"]');
-  await b.aspetta(`!${b.q('.home-modifica')} && ${b.q('#contenuto')}?.innerText.includes('Globex call')`, 'la home composta, con la riunione');
+  await b.aspetta(`!${b.q('.home-modifica')} && ${b.q('#contenuto')}?.innerText.includes('Call con Globex')`, 'la home composta, con la riunione');
 
   const oggi = await testo('#contenuto');
   // nel primo riquadro la frase di quello che tocca a te; poi i riquadri, nell'ordine scelto
-  assert.match(oggi, /^Oggi\s[\s\S]*?Tra \d+ minuti c'è «Globex call»: il brief è pronto\.\s+Prima rispondi a una domanda\. Poi 1 urgenza, 1 avviso di SBK, 3 risposte da dare e \d+ task che aspetta(no)? te\. Più tardi un'altra riunione, (alle \d\d:\d\d|tra \d+ minuti)\./);
+  assert.match(oggi, /^Oggi\s[\s\S]*?Tra \d+ minuti c'è «Call con Globex»: il brief è pronto\.\s+Prima rispondi a una domanda\. Poi 1 urgenza, 4 risposte da dare e 1 task che aspetta te\. Più tardi altre 2 riunioni, la prima (alle \d\d:\d\d|tra \d+ minuti)\./);
   assert.match(oggi, /DA DECIDERE/i);
-  assert.match(oggi, /Chiara Fontana si sta raffreddando/);
+  assert.match(oggi, /Per la call con Noah Fischer metto martedì mattina come prima scelta\?/);
   assert.match(oggi, /TRA POCO/i);
-  // chi c'è nella riunione, con quello che ne sa SBK (al posto della riga «Con …»)
-  assert.match(oggi, /CHI C'È, SECONDO SBK\s+GC\s+Giulia Conti\s+la conosci\s+cerchia [^\n]+ · Globex\s+MF\s+Marco Ferri\s+la conosci\s+cerchia [^\n]+\s+Fra loro: Giulia Conti e Marco Ferri si sono visti \d+ volte/i);
-  assert.doesNotMatch(oggi, /Con Giulia Conti, Marco Ferri/, 'la riga «Con …» lascia il posto al blocco di SBK');
-  assert.match(oggi, /Globex terms/);
-  // gli avvisi di SBK: qui gli impegni del sostituto che scadono oggi o domani
-  // (il riquadro è entrato in una casella sola, quella del «+» premuto: a quella misura dice quanti sono)
-  assert.match(await testo('#oggi-avvisi'), /\d+ impegn[oi] entro domani/i);
+  assert.match(oggi, /Con Giulia Conti, Marco Ferri/, 'chi c\'è nella riunione');
+  assert.match(oggi, /Rinnovo Globex/);
   // del brief si vede la riga che dice cosa c'è dentro («punti aperti», in minuscolo); il titolo «Punti aperti» sta dentro.
   // La riunione più tardi, nel riquadro grande, si vede subito.
   assert.match(oggi, /Brief\s+2 persone · \d promess[ae] apert[ae] · punti aperti/);
   assert.doesNotMatch(oggi, /Punti aperti/);
-  assert.match(await testo('#contenuto [data-k="q-riunioni"]'), /Più tardi[\s\S]*Acme pilot review/i);
+  assert.match(await testo('#contenuto [data-k="q-riunioni"]'), /Più tardi[\s\S]*Punto sul pilota Acme/i);
   assert.equal(await b.valuta(`document.querySelectorAll('#contenuto details[open]').length`), 0, 'in Oggi niente nasce aperto');
   assert.match(await testo('#barra'), /dati di esempio/i);
   // la chat è un riquadro della home
   assert.equal(await b.valuta(`${b.q('#chat')}.closest('[data-k="q-chat"]') !== null`), true, 'la chat sta nel suo riquadro');
-  assert.match(await testo('#chat-messaggi'), /Il brief di oggi è pronto/);
+  assert.match(await testo('#chat-messaggi'), /Le bozze sono pronte in Da rispondere/);
   assert.match(await testo('#chat-aiuto'), /chi è Mario Rossi/, 'con i dati di esempio la riga d\'aiuto fa i suoi esempi');
   // il colore d'accento arriva dalla configurazione senza stili in linea nell'HTML
   assert.equal(await b.valuta("getComputedStyle(document.documentElement).getPropertyValue('--accento').trim()"), '#22c55e');
@@ -542,10 +536,10 @@ async function passi({ b, acceso, dati, config }) {
 
   // 1c. il riquadro «Fonti»: in fondo alla barra, a sinistra, con tutte le fonti e il loro stato
   const fonti = await testo('#barra .fonti-riquadro');
-  assert.match(fonti, /^Fonti\s+2 su 5 collegate/);
-  assert.match(fonti, /Codice\s+errore\s+Rifai l'accesso dal terminale\.\s+Posta\s+da collegare\s+Collega la posta dalle impostazioni\.\s+Appunti\s+da collegare · La cartella non c'è su questo computer\.\s+SBK\s/);
+  assert.match(fonti, /^Fonti\s+1 su 4 collegate/);
+  assert.match(fonti, /Codice\s+errore\s+Rifai l'accesso dal terminale\.\s+Posta\s+da collegare\s+Collega la posta dalle impostazioni\.\s+Appunti\s+da collegare · La cartella non c'è su questo computer\.\s+Task manager\s/);
   assert.match(fonti, /Task manager\s+collegata/);
-  assert.doesNotMatch(fonti, /Parte da solo insieme al pannello/, 'di una fonte collegata non si dice come collegarsi');
+  assert.doesNotMatch(fonti, /Si collega dalle impostazioni dei task/, 'di una fonte collegata non si dice come collegarsi');
   const posto = await b.valuta(`(() => { const f = ${b.q('#barra .fonti-riquadro')}.getBoundingClientRect(); const a = ${b.q('#barra')}.getBoundingClientRect();
     const g = ${b.q('#barra [data-azione="giro"]')}.getBoundingClientRect(); const v = ${b.q('#barra .fonti-voci')};
     return { sinistra: f.left, sottoIlGiro: f.top >= g.bottom, daFondo: a.bottom - f.bottom, finestra: innerHeight - a.bottom, scorre: v.scrollHeight > v.clientHeight + 1 }; })()`);
@@ -586,24 +580,24 @@ async function passi({ b, acceso, dati, config }) {
   await b.clic('#fonte-appunti [data-azione="fonte-verifica"]');
   await b.aspetta(`/Appunti: collegata\\./.test(${b.q('#fonte-appunti .fonte-esito')}?.innerText ?? '')`, 'la verifica dice che adesso è collegata');
   await b.aspetta(`Boolean(${b.q('#barra li.fonte-collegata[data-k="appunti"]')})`, 'nel riquadro diventa collegata');
-  assert.match(await testo('#barra .fonti-riquadro'), /^Fonti\s+3 su 5 collegate/);
+  assert.match(await testo('#barra .fonti-riquadro'), /^Fonti\s+2 su 4 collegate/);
   assert.match(await testo('#contenuto #fonte-appunti'), /^Appunti\s+collegata · letta/);
   await b.foto('1d-fonte-collegata');
   // il titolo del riquadro porta alla pagina con tutte le fonti; poi si torna a Oggi
   await b.clic('#barra a.fonti-titolo-link');
-  await b.aspetta(`location.hash === '#fonti' && document.querySelectorAll('#contenuto .fonte-scheda').length === 5 && !${b.q('#contenuto .fonte-aperta')}`, 'la pagina con tutte le fonti');
+  await b.aspetta(`location.hash === '#fonti' && document.querySelectorAll('#contenuto .fonte-scheda').length === 4 && !${b.q('#contenuto .fonte-aperta')}`, 'la pagina con tutte le fonti');
   await b.valuta("location.hash = '#oggi'");
-  await b.aspetta(`${b.q('#contenuto')}?.innerText.includes('Globex call')`, 'si torna a Oggi');
+  await b.aspetta(`${b.q('#contenuto')}?.innerText.includes('Call con Globex')`, 'si torna a Oggi');
 
   // 2. la chat: scrivo, Invio manda, la risposta di Jarvis arriva da sola
   await b.scrivi('#chat-testo', 'chi è Mario Rossi?');
   await b.invio();
-  await b.aspetta(`${b.q('#chat-messaggi')}.innerText.includes('Mario Rossi, Acme. Punteggio 72,4')`, 'arriva la scheda in chat');
+  await b.aspetta(`${b.q('#chat-messaggi')}.innerText.includes('Mario Rossi, Acme. Ultimo contatto')`, 'arriva la scheda in chat');
   assert.equal(await b.valuta(`${b.q('#chat-testo')}.value`), '', 'la casella si svuota dopo l\'invio');
-  await b.scrivi('#chat-testo', 'What did we agree with Acme on the pilot?');
+  await b.scrivi('#chat-testo', 'Cosa abbiamo deciso con Acme sul pilota?');
   await b.clic('#chat-invia');
-  await b.aspetta(`${b.q('#chat-messaggi')}.innerText.includes('six-week pilot')`, 'arriva la risposta dalla memoria');
-  assert.match(await testo('#chat-messaggi'), /Re: pilot scope/);
+  await b.aspetta(`${b.q('#chat-messaggi')}.innerText.includes('Un pilota di sei settimane su due sedi')`, 'arriva la risposta dalla memoria');
+  assert.match(await testo('#chat-messaggi'), /Ecco cosa ho trovato nella tua conoscenza[\s\S]*acme-pilot\.md/);
   // chi sa cosa: risponde Jarvis da solo, dalle riunioni che ha visto (titoli e partecipanti)
   await b.scrivi('#chat-testo', 'chi sa cosa su Globex?');
   await b.invio();
@@ -613,17 +607,16 @@ async function passi({ b, acceso, dati, config }) {
   assert.deepEqual(await b.valuta(`(() => { const d = document.scrollingElement; return [d.scrollTop, d.scrollHeight - d.clientHeight, Math.round(${b.q('#barra')}.getBoundingClientRect().top)]; })()`), [0, 0, 0]);
   await b.foto('2-chat');
 
-  // 3. Da decidere: il Sì chiude la domanda e fa arrivare la bozza per riallacciare
+  // 3. Da decidere: il Sì chiude la domanda e la risposta aspetta il cervello
   // e la frase in cima cambia: la domanda non c'è più, e il cambio si vede (il testo nuovo entra con un movimento)
   await b.valuta(`(() => { window.mossaFrase = 0; const anima = Element.prototype.animate;
     Element.prototype.animate = function (...a) { if (this.classList.contains('adesso-testo')) window.mossaFrase += 1; return anima.apply(this, a); }; })()`);
   const decisione = dati.leggiDecisioni()[0];
   await b.clic(`[data-azione="decisione-si"][data-id="${decisione.id}"]`);
   // (nel riquadro «Da decidere»: la chat, che sta anche lei nella home, scrive a cosa hai risposto)
-  await b.aspetta(`!${b.q('#oggi-decidere')}.innerText.includes('Chiara Fontana si sta raffreddando. Preparo')`, 'la domanda sparisce');
-  await b.aspetta(`${b.q('#chat-messaggi')}.innerText.includes('Bozza per riallacciare con Chiara Fontana pronta')`, 'Jarvis dice che la bozza è pronta');
+  await b.aspetta(`!${b.q('#oggi-decidere')}.innerText.includes('Per la call con Noah Fischer')`, 'la domanda sparisce');
+  await b.aspetta(`${b.q('#chat-messaggi')}.innerText.includes('Risposta registrata: il cervello la legge appena si riaccende.')`, 'l\'assistente dice che la risposta è registrata');
   assert.equal(dati.leggiDecisioni()[0].stato, 'si');
-  assert.ok(dati.leggiBozze().some((x) => x.motivo === 'riallaccio' && x.persona.nome === 'Chiara Fontana'));
   await b.aspetta(`!${b.q('#contenuto .adesso')}.innerText.includes('Prima rispondi') && window.mossaFrase > 0`, 'la frase cambia e si vede');
 
   // 4. Da rispondere: la prima bozza è aperta, le altre chiuse; ritocco una bozza, salvo, e dico che l'ho inviata
@@ -633,20 +626,20 @@ async function passi({ b, acceso, dati, config }) {
   const scheda = (id) => `article.bozza[data-k="${id}"]`;
   assert.equal(await aperto(`${scheda(giulia.id)} > details`), true, 'la prima bozza nasce aperta');
   assert.equal(await aperto(`${scheda(mario.id)} > details`), false, 'le altre nascono chiuse');
-  assert.match(await testo(`${scheda(mario.id)} summary`), /Mario Rossi[\s\S]*Bozza: Hi Mario/, 'chiusa, mostra chi è e una riga della bozza');
-  assert.match(await b.valuta(`${b.q(`textarea[data-bozza="${giulia.id}"]`)}.value`), /^Hi Giulia, thanks for the markup/);
+  assert.match(await testo(`${scheda(mario.id)} summary`), /Mario Rossi[\s\S]*Bozza: Ciao Mario/, 'chiusa, mostra chi è e una riga della bozza');
+  assert.match(await b.valuta(`${b.q(`textarea[data-bozza="${giulia.id}"]`)}.value`), /^Ciao Giulia, grazie per le note/);
   assert.equal(await b.valuta(`Boolean(${b.q(`[data-azione="bozza-salva"][data-id="${giulia.id}"]`)})`), false, '«Salva» non c\'è finché non cambio il testo');
-  await b.scrivi(`textarea[data-bozza="${giulia.id}"]`, 'Hi Giulia, my own words.', { svuota: true });
+  await b.scrivi(`textarea[data-bozza="${giulia.id}"]`, 'Ciao Giulia, con parole mie.', { svuota: true });
   await b.foto('3-bozza-ritoccata');
   await b.clic(`[data-azione="bozza-salva"][data-id="${giulia.id}"]`);
-  await b.aspetta(`${b.q(`[data-azione="bozza-ripristina"][data-id="${giulia.id}"]`)}`, 'compare «Torna alla bozza di SBK»');
-  assert.equal(dati.leggiBozze()[0].testo, 'Hi Giulia, my own words.');
+  await b.aspetta(`${b.q(`[data-azione="bozza-ripristina"][data-id="${giulia.id}"]`)}`, 'compare «Torna alla bozza proposta»');
+  assert.equal(dati.leggiBozze()[0].testo, 'Ciao Giulia, con parole mie.');
   assert.equal(dati.leggiBozze()[0].modificata, true);
   // un giro del pannello (3 secondi) non deve cancellare quello che è scritto nella casella
   await pausa(3500);
-  assert.equal(await b.valuta(`${b.q(`textarea[data-bozza="${giulia.id}"]`)}.value`), 'Hi Giulia, my own words.');
+  assert.equal(await b.valuta(`${b.q(`textarea[data-bozza="${giulia.id}"]`)}.value`), 'Ciao Giulia, con parole mie.');
   const mailto = await b.valuta(`document.querySelector('a[href^="mailto:"]').getAttribute('href')`);
-  assert.match(mailto, /^mailto:giulia\.conti@globex\.example\?subject=Re%3A%20Term%20sheet%20markup&body=Hi%20Giulia/);
+  assert.match(mailto, /^mailto:giulia\.conti@globex\.example\?subject=Re%3A%20Term%20sheet%2C%20le%20nostre%20note&body=Ciao%20Giulia/);
 
   // la bozza di Mario è chiusa: la apro con un clic sulla sua riga, poi dico che l'ho inviata
   await b.clic(`${scheda(mario.id)} summary .bozza-anteprima`);
@@ -654,10 +647,9 @@ async function passi({ b, acceso, dati, config }) {
   await b.clic(`[data-azione="bozza-inviata"][data-id="${mario.id}"]`);
   await b.aspetta(`!${b.q(`textarea[data-bozza="${mario.id}"]`)}`, 'la bozza inviata esce da quelle pronte');
   assert.equal(dati.leggiBozze()[1].stato, 'inviata');
-  assert.equal(dati.leggiTask().find((x) => x.collegato?.id === mario.id).stato, 'fatto');
   await b.foto('4-rispondere');
 
-  // 5. Task: i gruppi, il filtro per fonte, apro una riga, segno fatto
+  // 5. Task: i gruppi, apro una riga, segno fatto
   await b.clic('#barra a[href="#task"]');
   await b.aspetta(`${b.q('#contenuto .gruppi')}`, 'compare la vista Task');
   const gruppi = await b.valuta(`[...document.querySelectorAll('#contenuto .gruppo')].map((g) => [g.querySelector('.gruppo-nome').textContent, g.open, g.querySelectorAll('.task').length === Number(g.querySelector('.conta').textContent)])`);
@@ -669,10 +661,8 @@ async function passi({ b, acceso, dati, config }) {
   // un gruppo chiuso a mano resta chiuso quando la pagina si ridisegna
   await b.clic('#contenuto .gruppo-dafare > summary');
   await b.aspetta(`!${b.q('#contenuto .gruppo-dafare')}.open`, 'il gruppo «Da fare» si chiude');
-  await b.clic('[data-azione="task-filtro"][data-filtro="manager"]');
-  await b.aspetta(`document.querySelectorAll('[data-azione="task-apri"]').length === 2`, 'restano i due task del task manager');
+  await pausa(3500);
   assert.equal(await aperto('#contenuto .gruppo-dafare'), false, 'dopo il ridisegno il gruppo è ancora chiuso');
-  assert.equal(await b.valuta(`document.querySelectorAll('#contenuto .etichetta-fonte').length`), 0, 'con una fonte sola la fonte non si ripete sulle righe');
   await b.clic('#contenuto .gruppo-dafare > summary');
   await b.clic('[data-azione="task-apri"][data-id="man_ES-18"]');
   await b.aspetta(`${b.q('#contenuto')}.innerText.includes('Far partire Initech da sola')`, 'si vedono scopo e metodo');
@@ -719,45 +709,24 @@ async function passi({ b, acceso, dati, config }) {
   await b.clic('[data-azione="aspetto-accento"][data-valore="verde"]');
   await b.aspetta(`document.documentElement.dataset.tema === 'scuro' && getComputedStyle(document.documentElement).getPropertyValue('--accento').trim() === '#22c55e'`, 'si torna come prima');
 
-  // 6. Persone: l'elenco è la memoria di SBK (qui quella del sostituto), con quanto conosce in cima;
-  // poi cerco una persona per nome e apro la sua scheda
+  // 6. Persone: l'elenco è la memoria dell'assistente, con quante ne conosce in cima; poi cerco una persona per nome e
+  // apro la sua scheda
   await b.clic('#barra a[href="#persone"]');
-  await b.aspetta(`/SBK conosce/.test(${b.q('#contenuto .memoria-conto')}?.innerText ?? '')`, 'in cima all\'elenco quanto conosce SBK');
-  assert.match(await testo('#contenuto .memoria-conto'), /SBK conosce\s+16\s+persone · aggiornata/);
-  assert.equal(await b.valuta(`document.querySelectorAll('#contenuto .persone-lista li').length`), 16);
-  assert.match(await testo('#contenuto .persone-lista li:first-child'), /^GC\s+Giulia Conti\s+globex\.example\s+cerchia attiva · .+\s+82$/);
+  await b.aspetta(`document.querySelectorAll('#contenuto .persone-lista li').length === 16`, 'l\'elenco delle persone');
+  assert.match(await testo('#contenuto'), /Conosco\s+16\s+persone/);
+  assert.match(await testo('#contenuto .persone-lista li:first-child'), /^GC\s+Giulia Conti\s+Globex\s+.+ · \d+ contatti\s+scheda$/);
   await b.foto('6a-persone-memoria');
   await b.scrivi('#cerca-persona', 'Lucia Bianchi');
   await b.invio();
-  await b.aspetta(`${b.q('#contenuto')}.innerText.includes('lucia.bianchi@mail.example')`, 'compare la scheda di Lucia Bianchi');
-  const schedaPersona = await testo('#contenuto');
+  await b.aspetta(`/lucia\\.bianchi@mail\\.example/.test(${b.q('#contenuto .scheda-persona')}?.innerText ?? '')`, 'compare la scheda di Lucia Bianchi');
+  const schedaPersona = await testo('#contenuto .scheda-persona');
   assert.match(schedaPersona, /RUOLI NEL TEMPO/i);
-  assert.match(schedaPersona, /ULTIME 18 SETTIMANE/i);
-  // quello che SBK ha estratto su di lei (la conoscenza del sostituto, nella forma di SBK vero)
-  assert.match(schedaPersona, /COSA SA SBK\s+Dai fatti che SBK ha estratto · aggiornata/i);
-  assert.match(schedaPersona, /PRIMO E ULTIMO CONTATTO\s+Email\s+dal \d+ \w+ \d{4} al \d+ \w+ \d{4}/i);
-  await b.valuta(`${b.q('#contenuto [data-k=conoscenza]')}.scrollIntoView({ block: 'center' })`);
-  await b.foto('6b-persona-conoscenza');
+  assert.match(schedaPersona, /ULTIMI CONTATTI/i);
+  await b.foto('6b-persona');
   await b.scrivi('#cerca-persona', 'Persona Che Non Esiste', { svuota: true });
   await b.invio();
-  await b.aspetta(`${b.q('#contenuto')}.innerText.includes('SBK non conosce «Persona Che Non Esiste»')`, 'dice chiaro che SBK non la conosce');
+  await b.aspetta(`${b.q('#contenuto')}.innerText.includes('Non ho ancora una scheda di «Persona Che Non Esiste»')`, 'dice chiaro che la scheda non c\'è, e come chiederla');
   await b.foto('6-persone');
-
-  // 6c. Rete: la rete di SBK (qui quella del sostituto): numeri, gruppi, chi si raggiunge solo attraverso altri, ponti;
-  // un clic su una persona lontana apre la sua scheda con chi può presentartela
-  await b.clic('#barra a[href="#rete"]');
-  await b.aspetta(`location.hash === '#rete' && Boolean(${b.q('#contenuto .sez-gruppi')})`, 'la pagina della rete');
-  const paginaRete = await testo('#contenuto');
-  assert.match(paginaRete, /16\s+persone/);
-  assert.match(paginaRete, /GRUPPI/i);
-  assert.match(paginaRete, /SOLO ATTRAVERSO ALTRI\s+3/i);
-  assert.match(paginaRete, /CHI FA DA PONTE/i);
-  await b.foto('6c-rete');
-  await b.clic('#contenuto .sez-lontane .persona-rete');
-  await b.aspetta(`location.hash.startsWith('#persone/') && Boolean(${b.q('#contenuto [data-k=presentazioni]')})`, 'la scheda con chi può presentartela');
-  assert.match(await testo('#contenuto [data-k=presentazioni]'), /CHI PUÒ PRESENTARTELA\s+Tu\s*→\s*.+→.+la strada più forte/is);
-  await b.valuta(`${b.q('#contenuto [data-k=presentazioni]')}.scrollIntoView({ block: 'center' })`);
-  await b.foto('6d-presentazione');
 
   // 7. «Fai un giro adesso» dalla barra
   const giri = dati.leggiStato().giro.numero;

@@ -1,7 +1,7 @@
 // I prompt pronti della porta: in Claude Code diventano comandi (`/mcp__<nome della porta>__<prompt>`). Dentro ci sono i
-// passi che il Claude dell'altra parte deve fare: SOLO letture dalla sua parte (i suoi file, i comandi di lettura del
-// suo SBK) e i nostri strumenti. Niente che invii o modifichi qualcosa fuori, e le chiavi non passano mai: per le fonti
-// si dice solo DOVE sta una chiave (lo strumento `collega_fonte`), e la legge l'assistente.
+// passi che il Claude dell'altra parte deve fare: SOLO letture dalla sua parte (i suoi file) e i nostri strumenti.
+// Niente che invii o modifichi qualcosa fuori, e le chiavi non passano mai: per le fonti si dice solo DOVE sta una
+// chiave (lo strumento `collega_fonte`), e la legge l'assistente.
 
 import { ErroreParametri } from './protocollo.mjs';
 
@@ -15,7 +15,7 @@ const REGOLE = [
   '- Rispetta i limiti che gli strumenti dicono (per esempio 100 file e 2 MB per volta): manda a gruppi.',
 ].join('\n');
 
-const FINE = 'Alla fine: `a_che_punto` con `passo: "fine"` e un riassunto breve, e scrivi alla persona in parole semplici cosa è passato (quante persone, fatti, regole, ricordi, documenti), cosa aspetta il suo «Tieni» nella pagina dell\'assistente (Collega, «Il tuo SBK, il tuo Jarvis, i tuoi md») e cosa non è riuscito, con il motivo.';
+const FINE = 'Alla fine: `a_che_punto` con `passo: "fine"` e un riassunto breve, e scrivi alla persona in parole semplici cosa è passato (quante persone, fatti, regole, ricordi, documenti), cosa aspetta il suo «Tieni» nella pagina dell\'assistente (Collega, «Un altro assistente e i tuoi md») e cosa non è riuscito, con il motivo.';
 
 const MD = (cartella) => [
   `Trova i file .md, .markdown e .txt ${cartella ? `nella cartella «${cartella}» (e nelle sue sottocartelle, ma non in .git, node_modules e cartelle di dipendenze)` : 'del tuo lavoro: il CLAUDE.md della cartella in cui lavori e quelli delle cartelle sopra, la tua memoria di Claude Code (la cartella memory/ del progetto, con un file per fatto), i passaggi di lavoro (handoffs/*/INDEX.md e i file che collega), le schede di stile per persona e gli appunti'}.`,
@@ -24,24 +24,6 @@ const MD = (cartella) => [
 ].join('\n');
 
 export const PROMPT = [
-  {
-    name: 'sincronizza-sbk',
-    title: 'Sincronizza il mio SBK',
-    description: 'Porta nell\'assistente le persone e i fatti che sa il tuo SBK (quello che usi con Claude Code), con le sole letture di SBK.',
-    arguments: [],
-    testo: () => [
-      'Porta nell\'assistente AI di questo computer quello che sa il mio SBK, attraverso la porta MCP dell\'assistente.',
-      REGOLE,
-      '',
-      'Passi:',
-      '1. `stato` della porta, poi `a_che_punto` con `passo: "inizio"` e `sistema: "il mio SBK"` (usa lo stesso `sistema` in tutte le chiamate).',
-      '2. Trova la cartella dati del mio SBK: quella in SBK_DATA_ROOT se è impostata, altrimenti ~/.sbk-data. Usa SOLO letture di SBK: i file `exports/contacts-summary.json` e `knowledge/entities/person/*.json` di quella cartella, e i comandi `sbk lookup "<email>" --json` e `sbk tasks --json --dry-run`. MAI `sbk pipeline`, `sbk monitor`, `sbk draft`, `sbk brief`, `sbk search` con la sintesi, `sbk decay` senza `--dry-run`, o altri comandi che scrivono, inviano o chiamano un modello.',
-      '3. Le persone: dal riassunto dei contatti e dai profili, per ognuna nome, email, azienda e ruolo (niente telefono, indirizzi, LinkedIn). Mandale con `manda_persone`, al massimo 500 per volta; dopo ogni gruppo `a_che_punto` con `passo: "persone"`, quante fatte su quante.',
-      '4. I fatti: dai profili, i fatti validi oggi su ogni persona in una frase breve («lavora in Acme come responsabile acquisti», «ha promesso il preventivo entro venerdì»), con `persona` = la sua email. Mandali con `manda_fatti`, al massimo 500 per volta. Niente dati di contratto, bancari o personali.',
-      '5. Se il mio SBK ha i suoi md (il suo CLAUDE.md, appunti), mandali con `manda_documenti`.',
-      `6. ${FINE}`,
-    ].join('\n'),
-  },
   {
     name: 'sincronizza-jarvis',
     title: 'Sincronizza il mio Jarvis o orchestratore',

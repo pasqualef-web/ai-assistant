@@ -42,9 +42,9 @@ test('il gancio degli errori tiene solo il tipo, il dettaglio e la riga dell\'er
 test('il gancio vero, lanciato come lo lancerebbe Claude Code: scrive per il pannello e non disturba mai', (t) => {
   const cartella = cartellaTemporanea(t);
   const file = path.join(cartella, 'config.json');
-  fs.writeFileSync(file, JSON.stringify({ cartellaDati: path.join(cartella, 'dati'), sbk: { finto: true, comando: ['node', 'x.mjs'], cartellaDati: path.join(cartella, 'sbk') } }));
+  fs.writeFileSync(file, JSON.stringify({ cartellaDati: path.join(cartella, 'dati') }));
   const gancio = path.join(RADICE, 'cervello', 'ganci', 'errore.mjs');
-  const lancia = (ingresso) => spawnSync(process.execPath, [gancio], { input: ingresso, encoding: 'utf8', env: { ...process.env, JARVIS_SBK_CONFIG: file }, cwd: path.join(RADICE, 'cervello') });
+  const lancia = (ingresso) => spawnSync(process.execPath, [gancio], { input: ingresso, encoding: 'utf8', env: { ...process.env, ASSISTENTE_CONFIG: file }, cwd: path.join(RADICE, 'cervello') });
   const fatto = lancia(JSON.stringify({ hook_event_name: 'StopFailure', error: 'rate_limit', last_assistant_message: 'You\'ve hit your session limit · resets 2pm' }));
   assert.deepEqual([fatto.status, fatto.stdout, fatto.stderr], [0, '', '']);
   const dati = apriDati(path.join(cartella, 'dati'));
@@ -61,7 +61,7 @@ test('il gancio vero, lanciato come lo lancerebbe Claude Code: scrive per il pan
   assert.equal(leggiVita(dati), null);
   const freno = spawnSync(process.execPath, [path.join(RADICE, 'cervello', 'ganci', 'freno.mjs')], {
     input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: path.join(RADICE, 'cervello'), tool_name: 'Read', tool_input: { file_path: path.join(RADICE, 'cervello', 'CLAUDE.md') } }),
-    encoding: 'utf8', env: { ...process.env, JARVIS_SBK_CONFIG: file },
+    encoding: 'utf8', env: { ...process.env, ASSISTENTE_CONFIG: file },
   });
   assert.equal(freno.status, 0);
   assert.ok(leggiVita(dati));
@@ -210,7 +210,7 @@ test('fermo alle domande della prima volta (nessun segno di vita da questa accen
 test('il freno: l\'uscita dell\'attesa in sottofondo non si legge, e la frase dice di non riprovare', (t) => {
   const cartella = cartellaTemporanea(t);
   for (const modo of ['esempio', 'vero']) {
-    const extra = modo === 'vero' ? { modo: 'vero', sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'fonti' } } : {};
+    const extra = modo === 'vero' ? { modo: 'vero', taskManager: { tipo: 'fonti' } } : {};
     const z = zone(normalizzaConfig({ cartellaDati: 'dati', ...extra }, cartella), { casa: path.join(cartella, 'casa') });
     const qui = path.join(RADICE, 'cervello');
     const uscita = 'C:\\Users\\Persona\\AppData\\Local\\Temp\\claude\\abc\\def\\tasks\\b7x2k.output';

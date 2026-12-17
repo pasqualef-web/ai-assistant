@@ -1,12 +1,11 @@
 // Il server del pannello. Ascolta solo su 127.0.0.1, dà alla pagina lo stato letto dai file e scrive su file
-// le azioni della persona. Fuori chiede solo la scheda di una persona a SBK, in sola lettura, attraverso
-// l'adattatore. Comandi ne lancia solo due, e solo dalla configurazione, mai dalla pagina: il controllo innocuo di
-// una fonte («Verifica adesso») e la finestra con il login ufficiale di una fonte («Avvia il collegamento»), dove
-// il login lo fa la persona. In più, solo sul Mac e solo con un indirizzo fisso, `open` sulla pagina «Accesso completo al
-// disco» delle Impostazioni di sistema, quando la persona preme il tasto in «Cosa può fare»: la apre e basta, non cambia
-// niente. E il tunnel del database a richiesta (lib/collega/tunnel.mjs): il comando che la persona ha scritto nella scheda
-// del Database, senza shell, solo quando serve una lettura e la porta non risponde; si chiude dopo 5 minuti senza
-// letture e quando il pannello si spegne. Le regole di sicurezza stanno in docs/CONTRATTO.md.
+// le azioni della persona. Comandi ne lancia solo due, e solo dalla configurazione, mai dalla pagina: il controllo
+// innocuo di una fonte («Verifica adesso») e la finestra con il login ufficiale di una fonte («Avvia il collegamento»),
+// dove il login lo fa la persona. In più, solo sul Mac e solo con un indirizzo fisso, `open` sulla pagina «Accesso
+// completo al disco» delle Impostazioni di sistema, quando la persona preme il tasto in «Cosa può fare»: la apre e
+// basta, non cambia niente. E il tunnel del database a richiesta (lib/collega/tunnel.mjs): il comando che la persona ha
+// scritto nella scheda del Database, senza shell, solo quando serve una lettura e la porta non risponde; si chiude dopo
+// 5 minuti senza letture e quando il pannello si spegne. Le regole di sicurezza stanno in docs/CONTRATTO.md.
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -19,17 +18,11 @@ import { frenoVerificato, statoCervello } from '../lib/cervello.mjs';
 import { leggiCollegamenti, verificaFonte } from '../lib/collegamenti.mjs';
 import { apriTerminale as apriTerminaleVero } from '../lib/terminale.mjs';
 import { rispondiRichiesta } from '../lib/conferme.mjs';
-import { ErroreJarvis, ErroreSbk } from '../lib/errori.mjs';
+import { ErroreJarvis } from '../lib/errori.mjs';
 import { leggiStatoFonti, leggiTaskFonti, ultimiTaskFonti } from '../lib/fonti.mjs';
-import { leggiRegistro, riassuntoDalDisco, storiaDaRegistro } from '../lib/sbk/ingresso.mjs';
+import { leggiRegistro, riassuntoDalDisco } from '../lib/registro.mjs';
+import { fileRegistro } from '../lib/cartella-memoria.mjs';
 import { primoAvvio } from '../lib/primoavvio.mjs';
-import { conoscenzaDi, leggiConoscenza } from '../lib/sbk/conoscenza.mjs';
-import { leggiRete, presentazioniPer, riassuntoRete } from '../lib/sbk/rete.mjs';
-import { riunioniConSbk, sbkPerRiunioni } from '../lib/sbk/riunioni.mjs';
-import { mattinoDaSbk } from '../lib/sbk/mattino.mjs';
-import { avvisiDaJarvis } from '../lib/sbk/avvisi.mjs';
-import { azioneMemoriaSbk, statoMemoriaSbk } from '../lib/sbk/collega-sbk.mjs';
-import { arricchisciScheda, leggiMemoria, voceDellaMemoria } from '../lib/sbk/memoria.mjs';
 import { cervelloPartito, leggiSveglia } from '../lib/sveglia.mjs';
 import { giornoLocale } from '../lib/ore.mjs';
 import { applicaAspetto, baseDi, icoDaPagina, leggiScelte, salvaScelte, scriviIconaDesktop } from '../lib/aspetto.mjs';
@@ -45,7 +38,7 @@ import { dimenticaArgomento, dimenticaPersona, dimenticaTutto, memoriaPerLaPagin
 import { arriviPerLaPagina, azioneArrivi } from '../lib/arrivi/pagina.mjs';
 import { azioneStile, stilePerLaPagina } from '../lib/stile.mjs';
 import { CONNETTORI, FONTI_CON_CLAUDE, applicaConnettori, chiediLettura, conClaude, conStradeClaude, connettoriPerLaPagina, ioDaiConnettori, leggiConnettori, scollegaConnettore, segnaVerifica, storiaDaiConnettori, verificaConnettore } from '../lib/collega/connettori.mjs';
-import { diCosaSiOccupa } from '../lib/sbk/occupazioni.mjs';
+import { diCosaSiOccupa } from '../lib/occupazioni.mjs';
 import { azionePermessi, leggiPermessi, permessiPerLaPagina } from '../lib/permessi.mjs';
 import { annullaInvio, applicaInvii, controlloreSlack, inviiPerLaPagina, inviiPuliti, maturaInvii, ricontrollaSlack, slackChiaveRotta, strumentiDiInvio } from '../lib/invii.mjs';
 import { azioneSuMisura, chiudiOrdiniDi, suMisuraPerLaPagina, togliDallaHome } from '../lib/sumisura.mjs';
@@ -190,59 +183,13 @@ export function creaSpegnimentoDaSolo({ ore, chiedi, orologio = () => new Date()
   return { visto, controlla, ferma: () => clearInterval(timer) };
 }
 
-/**
- * Le riunioni con quello che SBK sa dei partecipanti (tu escluso, anche per il nome in configurazione); senza SBK, o
- * se qualcosa non si legge, come sono.
- */
-function riunioniSicure(riunioni, letto) {
-  if (!letto || letto.mancano === null || !riunioni.length) return riunioni;
-  try {
-    return riunioniConSbk(riunioni, letto.sbkDati);
-  } catch {
-    return riunioni;
-  }
-}
-
-/** I file di SBK che servono a riunioni e mattino, letti una volta per richiesta. `null` senza SBK. */
-function sbkSicuro(config, adesso) {
-  if (config.sbk.tipo !== 'comando') return null;
-  try {
-    return sbkPerRiunioni(config, adesso);
-  } catch {
-    return { sbkDati: {}, mancano: null };
-  }
-}
-
-/**
- * Il mattino secondo SBK (lib/sbk/mattino.mjs), solo con SBK e solo finché non c'è il riassunto di oggi (quello di
- * ieri resta in `giorno.json` finché il cervello non scrive il nuovo). Le riunioni arrivano già con il loro `sbk`
- * (riunioniSicure, tenuto in memoria): non si ricalcola. `null` se non c'è niente da dire o se qualcosa non si legge.
- */
-function mattinoSicuro({ letto, giornoDiOggi, riunioni, bozze, raffreddamento, adesso }) {
-  if (!letto || letto.mancano === null || giornoDiOggi) return null;
-  try {
-    return mattinoDaSbk({ riunioni, bozze, raffreddamento, sbk: letto.sbkDati, mancano: letto.mancano, adesso });
-  } catch {
-    return null;
-  }
-}
-
 /** I passi del primo avvio (lib/primoavvio.mjs), solo in modalità vero; se qualcosa non si legge, niente. */
-function primoAvvioSicuro({ config, dati, memoria, adesso }) {
+function primoAvvioSicuro({ config, dati, adesso }) {
   if (config.modo !== 'vero') return null;
   try {
-    return primoAvvio({ config, statoFonti: leggiStatoFonti(dati), registro: riassuntoDalDisco(config), memoria, dirette: direttePerLaPagina(config), adesso });
+    return primoAvvio({ config, statoFonti: leggiStatoFonti(dati), registro: riassuntoDalDisco(config), dirette: direttePerLaPagina(config), adesso });
   } catch {
     return null;
-  }
-}
-
-/** Il riassunto della rete di SBK per la vista «Rete»: se il file non si legge, la pagina lo dice; mai un errore qui. */
-function reteSicura(config) {
-  try {
-    return riassuntoRete(leggiRete(config));
-  } catch {
-    return { assente: true, errore: 'La rete di SBK non si legge adesso.' };
   }
 }
 
@@ -254,7 +201,7 @@ function reteSicura(config) {
  * @param {() => { prossimo?: string|null, inCorso?: boolean }} [cosa.info] quello che sa chi tiene acceso il giro
  * @param {() => Date} [cosa.orologio]
  */
-export function componiTutto({ config, dati, info = () => ({}), orologio = () => new Date(), claude = claudeCodeVisto, connettore = connettoreVisto, gh = ghVisto, fileConfig = process.env.JARVIS_SBK_CONFIG, tunnel = null }) {
+export function componiTutto({ config, dati, info = () => ({}), orologio = () => new Date(), claude = claudeCodeVisto, connettore = connettoreVisto, gh = ghVisto, fileConfig = process.env.ASSISTENTE_CONFIG, tunnel = null }) {
   // c'è Claude Code su questo computer, ed è collegato all'account che userà il cervello? Con quale account, e (solo
   // nell'installato) la frase da dire a un'altra sessione di Claude Code per fargli usare il suo
   const claudeCode = conAccount(claude(config), config, fileConfig);
@@ -268,17 +215,12 @@ export function componiTutto({ config, dati, info = () => ({}), orologio = () =>
   const prDaGithub = config.fonti.github.attivo !== true && dirette?.github?.collegata === true;
   const vivo = info() ?? {};
   const giorno = dati.leggiGiorno();
-  const giornoDiOggi = giorno?.giorno?.data === oggi;
 
   const riunioni = dati
     .leggiRiunioni()
     .filter((r) => new Date(r.inizio).getTime() + r.minuti * 60000 > adesso.getTime())
     .filter((r) => [oggi, domani].includes(giornoLocale(new Date(r.inizio))))
     .map((r) => ({ ...r, traMinuti: Math.round((new Date(r.inizio).getTime() - adesso.getTime()) / 60000) }));
-  const memoria = leggiMemoria(config);
-  // con SBK, ogni riunione porta quello che SBK sa di chi c'è (lib/sbk/riunioni.mjs); serve anche al mattino
-  const letto = sbkSicuro(config, adesso);
-  const riunioniSbk = riunioniSicure(riunioni, letto);
 
   const bozze = dati
     .leggiBozze()
@@ -286,10 +228,9 @@ export function componiTutto({ config, dati, info = () => ({}), orologio = () =>
     .sort((a, b) => Number(a.stato !== 'pronta') - Number(b.stato !== 'pronta') || (a.creata < b.creata ? -1 : 1));
 
   const persone = Object.values(dati.leggiPersone())
-    .map((p) => ({ nome: p.nome, email: p.email ?? null, azienda: p.azienda ?? null, punteggio: p.punteggio ?? null, ultimoContatto: p.ultimoContatto ?? null }))
-    .sort((a, b) => (b.punteggio ?? -1) - (a.punteggio ?? -1) || a.nome.localeCompare(b.nome));
+    .map((p) => ({ nome: p.nome, email: p.email ?? null, azienda: p.azienda ?? null, ultimoContatto: p.ultimoContatto ?? null }))
+    .sort((a, b) => a.nome.localeCompare(b.nome));
 
-  const raffreddamento = dati.leggiRaffreddamento();
   const errori = (stato.giro?.passi ?? []).filter((p) => p.esito === 'errore').map((p) => `${p.nome}: ${p.errore}`);
   // le scelte della persona (nomi, colori, icona, home, benvenuto) sopra i valori della configurazione;
   // `desktop`: c'è un collegamento sul Desktop che prende la stessa icona
@@ -304,7 +245,6 @@ export function componiTutto({ config, dati, info = () => ({}), orologio = () =>
     aspetto,
     // ogni quanto si rileggono le fonti (per i riquadri che lo dicono, come i messaggi di Slack)
     aggiornamento: { fontiMinuti: config.fonti.minuti },
-    sbk: { tipo: config.sbk.tipo, finto: config.sbk.finto, ok: stato.sbk?.ok !== false, ...(stato.sbk?.ok === false ? { errore: stato.sbk.errore } : {}) },
     giro: {
       ultimo: stato.giro?.fine ?? null,
       prossimo: vivo.prossimo ?? null,
@@ -316,16 +256,11 @@ export function componiTutto({ config, dati, info = () => ({}), orologio = () =>
     },
     giorno: giorno ? { ...giorno.giorno, aggiornato: giorno.aggiornato } : null,
     // in modalità vero, i passi per cominciare (lib/primoavvio.mjs); null fuori dalla modalità vero
-    primoAvvio: primoAvvioSicuro({ config, dati, memoria, adesso }),
-    // gli avvisi di SBK (lib/sbk/avvisi.mjs): preparazione, dati vecchi, impegni, disco; senza SBK nessuno
-    avvisi: avvisiDaJarvis({ config, dati, adesso }),
-    // con SBK e senza il riassunto di oggi: il mattino secondo SBK (lib/sbk/mattino.mjs)
-    mattino: mattinoSicuro({ letto, giornoDiOggi, riunioni: riunioniSbk, bozze, raffreddamento, adesso }),
-    riunioni: riunioniSbk,
+    primoAvvio: primoAvvioSicuro({ config, dati, adesso }),
+    riunioni,
     bozze,
     task: dati.leggiTask(),
     decisioni: dati.leggiDecisioni().filter((d) => d.stato === 'aperta'),
-    raffreddamento: raffreddamento ? { aggiornato: raffreddamento.aggiornato, righe: raffreddamento.righe, avvisi: raffreddamento.avvisi ?? null } : null,
     persone,
     chat: dati.chat(200),
     ordini: { aperti: dati.ordiniAperti().length },
@@ -339,10 +274,6 @@ export function componiTutto({ config, dati, info = () => ({}), orologio = () =>
     fonti: config.modo === 'vero' ? leggiStatoFonti(dati) : null,
     // le fonti a cui la persona si deve collegare, dall'elenco della configurazione; `null` se l'elenco non c'è
     collegamenti: leggiCollegamenti({ config, dati, stato }),
-    // la memoria di SBK: le persone che conosce (dal riassunto che scrive lui); `null` se il pannello non ha SBK
-    memoria,
-    // la rete di SBK (gruppi, ponti, legami forti, chi si raggiunge solo attraverso altri); `null` senza SBK
-    rete: reteSicura(config),
     // le PR si leggono da GitHub solo se la configurazione lo dice: senza, il riquadro «Le tue PR» non si offre
     prAttive: config.modo === 'vero' && (config.fonti.github.attivo === true || dirette?.github?.collegata === true),
     // Slack, posta e calendario collegati dal pannello (lib/collega/dirette.mjs): stato, chi, avanzamento della
@@ -351,13 +282,13 @@ export function componiTutto({ config, dati, info = () => ({}), orologio = () =>
     // le impostazioni dell'app di Slack da incollare (solo lettura): non c'è niente di segreto
     manifestSlack: manifestSicuro(config),
     // cosa ha capito dalle letture: le persone con cui lavori di più e di cosa ti occupi (provvisorio). Solo con i
-    // dati veri: con quelli di esempio il registro è del sostituto
+    // dati veri: con quelli di esempio non è la persona che guarda
     capito: config.modo === 'vero' ? capitoSicuro(config) : null,
     // c'è Claude Code su questo computer, ed è collegato a un account? Il cervello lo usa: il benvenuto dice cosa
     // aggiunge e come averlo; nell'assistente installato si accende dalla pagina
     claudeCode,
-    // «La tua memoria»: quello che ha imparato su persone e argomenti (solo con i dati veri)
-    tuaMemoria: config.modo === 'vero' ? memoriaSicura(config) : null,
+    // «La tua memoria»: quello che ha imparato su persone e argomenti; con i dati di esempio, quelli inventati
+    tuaMemoria: memoriaSicura(config),
     // «Come scrivo» (lib/stile.mjs): le regole per le bozze, le proposte, l'interruttore e dove sta il file; null se
     // adesso non si legge
     stile: stilePerLaPagina(config.cartellaDati),
@@ -374,10 +305,7 @@ export function componiTutto({ config, dati, info = () => ({}), orologio = () =>
     // il task manager attraverso il connettore del Claude Code della persona: solo nell'assistente
     // installato, dove si collega dalla pagina «Collega»; null altrove
     taskManager: config.modo === 'vero' && config.installato === true ? taskManagerPerLaPagina(config, dati, connettore) : null,
-    // «Memoria SBK» in Collega (lib/sbk/collega-sbk.mjs): SBK incluso nell'assistente installato, acceso o spento, quante
-    // persone conosce, l'ultima preparazione passo per passo; null fuori dall'installato con SBK incluso
-    memoriaSbk: config.modo === 'vero' ? statoMemoriaSbk({ config, dati, adesso }) : null,
-    // «Il tuo SBK, il tuo Jarvis, i tuoi md» in Collega (lib/arrivi/pagina.mjs): la porta MCP, la cassetta degli arrivi,
+    // «Un altro assistente e i tuoi md» in Collega (lib/arrivi/pagina.mjs): la porta MCP, la cassetta degli arrivi,
     // quello che la persona ha tenuto; solo con i dati veri
     arrivi: config.modo === 'vero' ? arriviPerLaPagina(config, { fileConfig }) : null,
     // Slack, posta e calendario «con Claude» (lib/collega/connettori.mjs): la scelta, l'ultima verifica, l'ultima
@@ -452,14 +380,14 @@ function perLaPagina(c, config) {
  * Con quale account parte il cervello (la cartella di `cervello.ambiente`, o quella di serie), per la pagina. La frase
  * per l'altra sessione porta la cartella dell'assistente (quella della configurazione) quando non è l'app per Mac.
  */
-function conAccount(c, config, fileConfig = process.env.JARVIS_SBK_CONFIG) {
+function conAccount(c, config, fileConfig = process.env.ASSISTENTE_CONFIG) {
   if (!c || typeof c !== 'object') return c;
   const cartella = typeof config?.cervello?.ambiente?.CLAUDE_CONFIG_DIR === 'string' && config.cervello.ambiente.CLAUDE_CONFIG_DIR ? config.cervello.ambiente.CLAUDE_CONFIG_DIR : null;
   return {
     ...c,
     account: { cartella: nomeCartella(cartella, casaDi(process.env)), diSerie: !cartella },
     ...(config?.installato === true
-      ? { altraSessione: testoPerAltraSessione({ casa: process.env.JARVIS_SBK_CASA || (fileConfig ? path.dirname(fileConfig) : undefined) }) }
+      ? { altraSessione: testoPerAltraSessione({ casa: process.env.ASSISTENTE_CASA || (fileConfig ? path.dirname(fileConfig) : undefined) }) }
       : {}),
   };
 }
@@ -549,7 +477,7 @@ let connettoreTenuto = { quando: 0, valore: { trovato: false, server: null, tipo
  * con quelle di `cervello.ambiente`): la prova e il connettore guardano lo stesso Claude Code che leggerà i task.
  */
 function ambienteDelCervelloPer(config) {
-  return ambientePulito(process.env, process.env.JARVIS_SBK_CONFIG ?? '', config?.cervello?.ambiente ?? {});
+  return ambientePulito(process.env, process.env.ASSISTENTE_CONFIG ?? '', config?.cervello?.ambiente ?? {});
 }
 const casaDi = (ambiente) => (process.platform === 'win32' ? ambiente.USERPROFILE : ambiente.HOME) || os.homedir();
 
@@ -625,9 +553,10 @@ function taskManagerPerLaPagina(config, dati, connettore) {
 const memorieTenute = new Map();
 function memoriaSicura(config) {
   try {
-    const impronta = ['sbk-ingresso/registro.json', 'persone.json', 'memoria-dimenticati.json'].map((nome) => {
+    const nella = (nome) => path.join(config.cartellaDati, nome);
+    const impronta = [fileRegistro(config.cartellaDati), nella('persone.json'), nella('memoria-dimenticati.json')].map((file) => {
       try {
-        const s = fs.statSync(path.join(config.cartellaDati, nome));
+        const s = fs.statSync(file);
         return `${s.mtimeMs}:${s.size}`;
       } catch {
         return '-';
@@ -708,7 +637,7 @@ function capitoSicuro(config) {
     const io = ioDaiConnettori(config.cartellaDati, ioDalleDirette(config.cartellaDati, config));
     const c = capito({ registro, io });
     if (!c || typeof c !== 'object') return c;
-    // accanto a `capito()` (che non cambia): di cosa si occupa ognuno (lib/sbk/occupazioni.mjs), e a che punto è la
+    // accanto a `capito()` (che non cambia): di cosa si occupa ognuno (lib/occupazioni.mjs), e a che punto è la
     // storia delle fonti «con Claude» (provvisorio finché non è letta tutta)
     let occupazioni = [];
     let storia = null;
@@ -733,7 +662,6 @@ function uguali(a, b) {
  * @param {object} cosa
  * @param {object} cosa.config
  * @param {object} cosa.dati
- * @param {object} cosa.sbk l'adattatore, usato solo per leggere la scheda di una persona
  * @param {object} [cosa.giro] il giro, usato solo per ricalcolare l'elenco dei task dopo un'azione
  * @param {() => object} [cosa.info]
  * @param {() => void} [cosa.dopoAzione] chiamata dopo ogni ordine scritto, per svegliare l'esecutore
@@ -743,12 +671,10 @@ function uguali(a, b) {
  * @returns {Promise<{ porta: number, indirizzo: string, token: string, chiudi: () => Promise<void>, spegnimento: { controlla: () => boolean } }>}
  *   `spegnimento`: lo spegnimento da solo dell'installato (creaSpegnimentoDaSolo); le prove fanno i controlli a mano
  */
-export async function avviaServer({ config, dati, sbk, giro, info, dopoAzione = () => {}, orologio = () => new Date(), collegamento = {} }) {
+export async function avviaServer({ config, dati, giro, info, dopoAzione = () => {}, orologio = () => new Date(), collegamento = {} }) {
   let token = '';
   let porta = config.porta;
   const origine = () => `http://127.0.0.1:${porta}`;
-  const schede = new Map(); // nome in minuscolo → { quando, promessa }
-  let schedeInCorso = 0;
   const apriTerminale = collegamento.apriTerminale ?? apriTerminaleVero;
   // le Impostazioni di sistema del Mac (nelle prove, una finta: nessuna finestra si apre)
   const apriImpostazioni = collegamento.apriImpostazioni ?? apriImpostazioniVero;
@@ -771,7 +697,7 @@ export async function avviaServer({ config, dati, sbk, giro, info, dopoAzione = 
   // scrive solo `cervello.ambiente.CLAUDE_CONFIG_DIR` nel file della configurazione. Il pannello, che la legge solo
   // all'avvio, rilegge SOLO quella voce quando il file cambia (a ogni richiesta della pagina, al più ogni 2 secondi):
   // niente riavvio, e nessun'altra voce cambia mentre è acceso.
-  const fileDellaConfig = collegamento.fileConfig ?? process.env.JARVIS_SBK_CONFIG;
+  const fileDellaConfig = collegamento.fileConfig ?? process.env.ASSISTENTE_CONFIG;
   const rileggiOgniMs = Number.isFinite(collegamento.rileggiAccountMs) ? collegamento.rileggiAccountMs : 2000;
   let segnoConfig = null;
   let guardatoConfig = 0;
@@ -887,72 +813,20 @@ export async function avviaServer({ config, dati, sbk, giro, info, dopoAzione = 
   }
 
   /**
-   * La scheda di una persona: chiesta a SBK al momento, tenuta in memoria per cinque minuti.
-   * Senza SBK (modalità vero) è quella provvisoria che il cervello ha già preparato, se c'è: il server non la cerca.
+   * La scheda di una persona: quella che il cervello ha già preparato cercando nelle fonti. Il server non la cerca: se
+   * non c'è, dice come chiederla. Si trova dal nome oppure dall'email (nella pagina una persona può avere solo quella).
    */
-  async function schedaDi(nome) {
-    const chiave = nome.toLowerCase();
-    if (config.sbk.tipo !== 'comando') {
-      const pronta = dati.leggiPersone()[chiave];
-      if (pronta) return pronta;
-      throw new ErroreJarvis(`Non ho ancora una scheda di «${nome}». Chiedila in chat («chi è ${nome}»): la prepara il cervello cercando nelle fonti.`, { http: 404 });
-    }
-    const tenuta = schede.get(chiave);
-    if (tenuta && orologio().getTime() - tenuta.quando < 5 * 60000) return tenuta.promessa;
-    if (schedeInCorso >= 3) throw new ErroreJarvis('Sto già cercando altre persone: riprova fra un momento.', { http: 429 });
-    schedeInCorso += 1;
-    const promessa = sbk
-      .persona(nome)
-      .then((trovata) => {
-        // con SBK vero la scheda di `lookup` si completa con la sua memoria (cerchia, canali, primo contatto) e con
-        // la storia da quello che Jarvis gli ha dato: tutto letto da file, senza lanciare altro
-        const persona = config.sbk.contratto === 'cli'
-          ? arricchisciScheda(trovata, {
-            voce: voceDellaMemoria(leggiMemoria(config), trovata),
-            storia: storiaDaRegistro(leggiRegistro(config), trovata, orologio()),
-          })
-          : trovata;
-        dati.ricordaPersona(persona);
-        // quello che SBK ha estratto su di lei (lo stadio «conoscenza»): letto dai suoi file, solo per la scheda, non
-        // si copia nei dati di Jarvis. Il campo c'è solo se SBK sa qualcosa di lei.
-        let conoscenza = null;
-        let presentazioni = null;
-        try {
-          conoscenza = conoscenzaDi(leggiConoscenza(config, orologio()), persona);
-        } catch {
-          conoscenza = null; // la scheda resta quella di sempre
-        }
-        // chi può presentartela, dalla rete di SBK (lib/sbk/rete.mjs): letta dai suoi file, solo per la scheda
-        try {
-          presentazioni = presentazioniPer(leggiRete(config), persona);
-        } catch {
-          presentazioni = null;
-        }
-        return { ...persona, ...(conoscenza ? { conoscenza } : {}), ...(presentazioni ? { presentazioni } : {}) };
-      })
-      .catch((errore) => {
-        // SBK vero non conosce la persona (o non ha ancora i dati): se il cervello ne ha già preparata una
-        // provvisoria cercando nelle fonti, si mostra quella, che lo dice da sé
-        if (config.sbk.contratto === 'cli' && errore instanceof ErroreSbk && ['non-trovato', 'non-disponibile'].includes(errore.tipo)) {
-          const provvisoria = dati.leggiPersone()[chiave];
-          if (provvisoria?.provvisoria) return provvisoria;
-          throw new ErroreJarvis(`SBK non conosce «${nome}». Chiedila in chat («chi è ${nome}»): la cerca il cervello nelle fonti.`, { http: 404 });
-        }
-        throw errore;
-      })
-      .finally(() => {
-        schedeInCorso -= 1;
-      });
-    schede.set(chiave, { quando: orologio().getTime(), promessa });
-    promessa.catch(() => schede.delete(chiave));
-    if (schede.size > 200) schede.delete(schede.keys().next().value);
-    return promessa;
+  function schedaDi(nome) {
+    const schede = dati.leggiPersone();
+    const pronta = schede[nome.toLowerCase()] ?? Object.values(schede).find((p) => uguali(p?.nome, nome) || uguali(p?.email, nome));
+    if (pronta) return pronta;
+    throw new ErroreJarvis(`Non ho ancora una scheda di «${nome}». Chiedila in chat («chi è ${nome}»): la prepara il cervello cercando nelle fonti.`, { http: 404 });
   }
 
   async function apiPersona(res, indirizzo) {
     const nome = (indirizzo.searchParams.get('nome') ?? '').trim();
     if (!nome || nome.length > 200) return errore(res, 400, 'Scrivi il nome della persona da cercare.');
-    const persona = await schedaDi(nome);
+    const persona = schedaDi(nome);
     const riguarda = (altro) => uguali(altro, persona.nome) || (persona.email && uguali(altro, persona.email));
     return rispondi(res, 200, {
       persona,
@@ -998,11 +872,6 @@ export async function avviaServer({ config, dati, sbk, giro, info, dopoAzione = 
 
     if (corpo.azione !== 'verifica') throw new ErroreJarvis('Su una fonte puoi chiedere «verifica» oppure «avvia».');
     if (fonte.tipo === 'fisso') throw new ErroreJarvis('È una fonte di esempio: il suo stato è scritto nella configurazione.', { http: 409 });
-    if (fonte.tipo === 'sbk') {
-      dati.creaOrdine({ tipo: 'giro' });
-      dopoAzione();
-      return rispondi(res, 200, { ok: true, messaggio: 'Parte un giro: lo stato di SBK si aggiorna appena finisce.' });
-    }
     if (fonte.tipo === 'cervello') {
       if (config.modo !== 'vero') throw new ErroreJarvis('Le fonti del cervello si rileggono solo in modalità vero.', { http: 409 });
       if (!statoCervello(dati).acceso) {
@@ -1107,7 +976,7 @@ export async function avviaServer({ config, dati, sbk, giro, info, dopoAzione = 
         cartella: RADICE,
         titolo: `${config.nome} - entra in Claude`,
         finale: null,
-        ambiente: ambienteDelCervello(process.env, { fileConfig: collegamento.fileConfig ?? process.env.JARVIS_SBK_CONFIG }),
+        ambiente: ambienteDelCervello(process.env, { fileConfig: collegamento.fileConfig ?? process.env.ASSISTENTE_CONFIG }),
       });
       return rispondi(res, 200, { ok: true, messaggio: `Si apre ${TERMINALE} con Claude Code: entra con il tuo account. Questa pagina se ne accorge da sola.` });
     }
@@ -1117,7 +986,7 @@ export async function avviaServer({ config, dati, sbk, giro, info, dopoAzione = 
     const claude = await (collegamento.claudeCode ?? claudeCodeAdesso)(config);
     if (!claude.trovato) throw new ErroreJarvis('Claude Code non c\'è su questo computer: installalo, entra con il tuo account e poi riprova.', { http: 409 });
     if (!claude.collegato) throw new ErroreJarvis(fraseNonCollegato(claude, { terminale: TERMINALE, comando: comandoPerEntrare(config.cervello.ambiente) }), { http: 409 });
-    await accendiCervello({ config, fileConfig: collegamento.fileConfig ?? process.env.JARVIS_SBK_CONFIG, apriTerminale });
+    await accendiCervello({ config, fileConfig: collegamento.fileConfig ?? process.env.ASSISTENTE_CONFIG, apriTerminale });
     return rispondi(res, 200, { ok: true, messaggio: 'Accendo il cervello: si apre la sua finestra. Per spegnerlo, «Spegni il cervello» qui oppure chiudi quella finestra.' });
   }
 
@@ -1553,17 +1422,9 @@ export async function avviaServer({ config, dati, sbk, giro, info, dopoAzione = 
     if (percorso === '/api/configura') return rispondi(res, 200, await azioneConfigura({ config, corpo, adesso: orologio(), strumenti: strumentiConfigura(), dopo: dopoAzione }));
     // la barra rapida dell'app per Mac: accesa, spenta, la scorciatoia (lib/barra.mjs)
     if (percorso === '/api/barra') return rispondi(res, 200, azioneBarra(config, corpo));
-    // «Memoria SBK» in Collega: prepara adesso, accendi, spegni, chi sei. La preparazione gira in sottofondo
-    if (percorso === '/api/memoria-sbk') {
-      const { promessa, ...esito } = azioneMemoriaSbk({ config, dati, corpo, adesso: orologio() });
-      promessa?.then(() => dopoAzione());
-      dopoAzione();
-      return rispondi(res, 200, esito);
-    }
-    // «Il tuo SBK, il tuo Jarvis, i tuoi md»: importare i md, tenere, scartare, dimenticare, gli interruttori della porta
+    // «Un altro assistente e i tuoi md»: importare i md, tenere, scartare, dimenticare, gli interruttori della porta
     if (percorso === '/api/arrivi') return rispondi(res, 200, azioneArrivi({ config, corpo, adesso: orologio() }));
     if (percorso === '/api/memoria') {
-      if (config.modo !== 'vero') throw new ErroreJarvis('Con i dati di esempio la memoria è quella di prova: qui non si cancella niente.', { http: 400 });
       if (corpo.azione === 'dimentica-persona') dimenticaPersona(config.cartellaDati, corpo.chiave);
       else if (corpo.azione === 'dimentica-argomento') dimenticaArgomento(config.cartellaDati, corpo.chiave);
       else if (corpo.azione === 'dimentica-tutto') {
@@ -1610,12 +1471,12 @@ export async function avviaServer({ config, dati, sbk, giro, info, dopoAzione = 
     if (req.method !== 'GET' && req.method !== 'POST') return errore(res, 405, 'Metodo non permesso.');
 
     if (req.method === 'GET') {
-      if (percorso === '/api/ping') return rispondi(res, 200, { jarvis: 'sbk', ...provaPing(token, indirizzo.searchParams.get('sfida')) });
+      if (percorso === '/api/ping') return rispondi(res, 200, { jarvis: 'assistente', ...provaPing(token, indirizzo.searchParams.get('sfida')) });
       if (api) {
         if (!tokenGiusto(req)) return errore(res, 403, 'Manca il permesso: ricarica la pagina.');
         spegnimento?.visto(); // una richiesta con il token giusto: la pagina è aperta
         if (percorso === '/api/tutto') rileggiAccount();
-        if (percorso === '/api/tutto') return rispondi(res, 200, componiTutto({ config, dati, info, orologio, gh: trovaGh, tunnel, fileConfig: collegamento.fileConfig ?? process.env.JARVIS_SBK_CONFIG, ...(collegamento.claudeCode ? { claude: collegamento.claudeCode } : {}), ...(collegamento.connettoreTask ? { connettore: collegamento.connettoreTask } : {}) }));
+        if (percorso === '/api/tutto') return rispondi(res, 200, componiTutto({ config, dati, info, orologio, gh: trovaGh, tunnel, fileConfig: collegamento.fileConfig ?? process.env.ASSISTENTE_CONFIG, ...(collegamento.claudeCode ? { claude: collegamento.claudeCode } : {}), ...(collegamento.connettoreTask ? { connettore: collegamento.connettoreTask } : {}) }));
         if (percorso === '/api/persona') return apiPersona(res, indirizzo);
         if (percorso === '/api/immagine') return apiImmagine(res, indirizzo);
         return errore(res, 404, 'Non trovato.');

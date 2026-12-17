@@ -20,7 +20,7 @@ import { trovaProgramma } from '../lib/programmi.mjs';
 import { nascitaDiQuestoProcesso, nascitaProcesso, stessoProcesso } from '../lib/sistema.mjs';
 import { esegui } from '../jarvis.mjs';
 import { barra } from '../pannello/pubblico/viste.js';
-import { cartellaTemporanea, configDiProva, freniAccesiIn, orologioFinto, sbkInMemoria } from './aiuti.mjs';
+import { cartellaTemporanea, configDiProva, freniAccesiIn, orologioFinto, riempiDiEsempi } from './aiuti.mjs';
 
 const CLAUDE_FINTO = path.join(RADICE, 'prove', 'finti', 'claude-finto.mjs');
 const pausa = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -32,16 +32,16 @@ async function pidMorto() {
   return figlio.pid;
 }
 
-function prepara(t) {
+function prepara(t, { esempi = false } = {}) {
   const cartella = cartellaTemporanea(t);
   const config = configDiProva(cartella);
   const orologio = orologioFinto();
-  const sbk = sbkInMemoria(orologio);
+  if (esempi) riempiDiEsempi(config, orologio);
   const dati = apriDati(config.cartellaDati, { orologio });
-  const giro = creaGiro({ config, dati, sbk, orologio });
-  const esecutore = creaEsecutore({ config, dati, sbk, giro, orologio });
-  const comando = (...argomenti) => esegui(argomenti, { config, orologio, sbk });
-  return { cartella, config, orologio, sbk, dati, giro, esecutore, comando };
+  const giro = creaGiro({ config, dati, orologio });
+  const esecutore = creaEsecutore({ config, dati, giro, orologio });
+  const comando = (...argomenti) => esegui(argomenti, { config, orologio });
+  return { cartella, config, orologio, dati, giro, esecutore, comando };
 }
 
 test('acceso o spento: conta il processo vivo, non il file rimasto', async (t) => {
@@ -137,7 +137,7 @@ test('il pannello che si accende toglie il segno rimasto, così gli ordini non v
   const dati = apriDati(config.cartellaDati);
   dati.scriviCervello(await unAltroProgramma(t), { nato: Date.now() - 20 * 3600000 });
   const righe = [];
-  const acceso = await avvia({ config, scrivi: (r) => righe.push(r), sbk: sbkInMemoria(() => new Date()) });
+  const acceso = await avvia({ config, scrivi: (r) => righe.push(r) });
   t.after(() => acceso.ferma());
   assert.equal(dati.leggiCervello(), null);
   assert.ok(righe.some((r) => /Tolto il segno di un cervello che non c'è più/.test(r)), righe.join('\n'));
@@ -263,13 +263,13 @@ test('una finestra del cervello rimasta aperta da prima non si prende la sveglia
   assert.deepEqual(await mia, { esito: 'ordini', ordini: [ordine.id] });
 
   // dal terminale della sessione vecchia il comando lo dice, e dice di non riaccenderla
-  const prima = process.env.JARVIS_SBK_SESSIONE;
-  process.env.JARVIS_SBK_SESSIONE = '2020-01-01T08:00:00.000Z';
+  const prima = process.env.ASSISTENTE_SESSIONE;
+  process.env.ASSISTENTE_SESSIONE = '2020-01-01T08:00:00.000Z';
   try {
     assert.match(await comando('attendi'), /^attesa chiusa: questa sessione del cervello non è più quella accesa\. Non riaccendere l'attesa\.$/);
   } finally {
-    if (prima === undefined) delete process.env.JARVIS_SBK_SESSIONE;
-    else process.env.JARVIS_SBK_SESSIONE = prima;
+    if (prima === undefined) delete process.env.ASSISTENTE_SESSIONE;
+    else process.env.ASSISTENTE_SESSIONE = prima;
   }
 });
 
@@ -308,30 +308,32 @@ test('con il cervello spento l\'attesa rimasta si chiude; con il cervello acceso
 });
 
 test('a chi vanno gli ordini: cervello acceso, cervello spento', async (t) => {
-  const { dati, esecutore, sbk } = prepara(t);
+  const { dati, esecutore } = prepara(t, { esempi: true });
 
-  // spento: una frase libera è una domanda alla memoria di SBK
+  // spento: una frase libera è una domanda alla memoria dell'assistente, e «chi è» dà la scheda che c'è già
   dati.creaOrdine({ tipo: 'testo', testo: 'Cosa resta aperto con Globex?' });
   await esecutore.esegui();
-  assert.match(dati.chat().at(-1).testo, /^Two points are still open/);
+  assert.match(dati.chat().at(-1).testo, /Globex/);
+  assert.ok(dati.chat().at(-1).fonti.length > 0, 'con le fonti');
+  dati.creaOrdine({ tipo: 'testo', testo: 'chi è Mario Rossi' });
+  await esecutore.esegui();
+  assert.match(dati.chat().at(-1).testo, /^Mario Rossi, Acme\. Ultimo contatto 2 giorni fa\./);
   assert.equal(dati.ordiniPerCervello().length, 0);
 
-  // acceso: la frase libera aspetta il cervello, senza passare da SBK
+  // acceso: la frase libera aspetta il cervello
   dati.scriviCervello(process.pid);
-  sbk.chiamate.length = 0;
   const libero = dati.creaOrdine({ tipo: 'testo', testo: 'Prepara una nota per la call con Globex' });
-  const rapido = dati.creaOrdine({ tipo: 'testo', testo: 'chi è Mario Rossi' });
+  const rapido = dati.creaOrdine({ tipo: 'testo', testo: 'chi sa qualcosa di Globex?' });
   await esecutore.esegui();
   assert.deepEqual(dati.ordiniPerCervello().map((o) => o.id), [libero.id]);
-  assert.equal(sbk.chiamate.some((c) => c.startsWith('cerca')), false);
   // i comandi rapidi restano dell'esecutore: rispondono subito e non costano token
-  assert.match(dati.chat().at(-1).testo, /^Mario Rossi, Acme/);
+  assert.match(dati.chat().at(-1).testo, /^Su «Globex», da \d+ fra riunioni e messaggi che ho visto: Giulia Conti/);
   assert.equal(dati.leggiOrdine(rapido.id).stato, 'fatto');
   assert.equal(esecutore.daFare(), false, 'l\'ordine del cervello non è lavoro dell\'esecutore');
 });
 
 test('se il cervello si spegne gli ordini non restano appesi', async (t) => {
-  const { dati, esecutore } = prepara(t);
+  const { dati, esecutore } = prepara(t, { esempi: true });
   dati.scriviCervello(process.pid);
   const inCoda = dati.creaOrdine({ tipo: 'testo', testo: 'Cosa resta aperto con Globex?' });
   const preso = dati.creaOrdine({ tipo: 'testo', testo: 'Scrivi la proposta per Acme' });
@@ -345,7 +347,7 @@ test('se il cervello si spegne gli ordini non restano appesi', async (t) => {
 
   // quello in coda torna all'esecutore e va alla memoria; quello che il cervello aveva preso si chiude, dicendolo
   assert.equal(dati.leggiOrdine(inCoda.id).stato, 'fatto');
-  assert.ok(dati.chat().some((m) => m.ordine === inCoda.id && /^Two points are still open/.test(m.testo)));
+  assert.ok(dati.chat().some((m) => m.ordine === inCoda.id && m.fonti?.length > 0 && /Globex/.test(m.testo)));
   assert.equal(dati.leggiOrdine(preso.id).stato, 'bloccato');
   assert.ok(dati.chat().some((m) => m.da === 'sistema' && m.ordine === preso.id && /si è spento/.test(m.testo)));
   assert.equal(dati.ordiniAperti().length, 0);
@@ -358,7 +360,7 @@ test('i comandi del cervello: prende un ordine, risponde, lo chiude', async (t) 
   assert.equal(await comando('ordini'), 'Nessun ordine per il cervello.');
 
   const ordine = dati.creaOrdine({ tipo: 'testo', testo: 'Prepara una nota per la call con Globex' });
-  const altro = dati.creaOrdine({ tipo: 'testo', testo: 'chi è Mario Rossi' });
+  const altro = dati.creaOrdine({ tipo: 'testo', testo: 'giro' });
   await esecutore.esegui();
 
   const elenco = await comando('ordini');
@@ -428,14 +430,14 @@ test('la risposta a una domanda del cervello resta in coda anche se in quel mome
   assert.equal(dati.leggiOrdine(ordine.id).stato, 'nuovo', 'non viene ripresa né chiusa: la aspetta lui');
 });
 
-test('«prossimo» dà il task da portare avanti con quello che SBK sa; «task aspetta» lo ferma sulla persona', async (t) => {
-  const { dati, giro, comando, sbk } = prepara(t);
+test('«prossimo» dà il task da portare avanti con la scheda della persona; «task aspetta» lo ferma sulla persona', async (t) => {
+  const { dati, giro, comando } = prepara(t, { esempi: true });
   assert.equal(await comando('prossimo'), 'Nessun task del task manager da portare avanti adesso.');
   await giro.gira();
 
   const prossimo = await comando('prossimo');
   assert.match(prossimo, /^ES-12 · Preparare la proposta per il pilota Acme \[in corso\] {2}\(man_ES-12\)\nScopo: Dare ad Acme una proposta chiara\.\nMetodo: Scrivo la proposta e te la faccio rivedere\.\nA che punto è: non ancora iniziato\n/);
-  assert.match(prossimo, /\nCosa sa SBK di Mario Rossi: Acme, punteggio 72,4, ultimo contatto 2 giorni fa\.\n/);
+  assert.match(prossimo, /\nCosa so di Mario Rossi: Acme, ultimo contatto 2 giorni fa\.\n/);
   assert.match(prossimo, /Dopo questo ce ne sono altri 1\.$/);
 
   assert.equal(await comando('punto', 'ES-12', 'Preso in carico: rileggo gli accordi sul pilota.'), 'Punto scritto.');
@@ -450,14 +452,11 @@ test('«prossimo» dà il task da portare avanti con quello che SBK sa; «task a
   await comando('punto', 'ES-12', 'Riaperto: correggo i prezzi.');
   assert.equal(dati.leggiTask().find((x) => x.id === 'man_ES-12').stato, 'in corso');
   await assert.rejects(() => comando('task', 'aspetta', 'ES-12'), (e) => e.codice === 2);
-
-  sbk.rotto = 'non-raggiungibile';
-  assert.match(await comando('prossimo'), /\nSBK non risponde: Il comando di SBK non si trova/);
 });
 
 test('nel pannello: la riga del cervello nella barra', () => {
   const adesso = '2026-03-12T09:00:00Z';
-  const base = { nome: 'SBK Assistant', giro: {}, sbk: { finto: true, ok: true } };
+  const base = { nome: 'Assistente', giro: {} };
   assert.match(barra({ ...base, cervello: { acceso: false, dal: null, inCoda: 0 } }, adesso), /cervello spento · la chat interroga la memoria/);
   assert.match(barra({ ...base, cervello: { acceso: true, dal: adesso, inCoda: 0 } }, adesso), /cervello acceso · prende gli ordini dalla chat/);
   assert.match(barra({ ...base, cervello: { acceso: true, dal: adesso, inCoda: 2 } }, adesso), /cervello acceso · 2 ordini in coda/);
@@ -509,10 +508,10 @@ test('i permessi del cervello: senza conferma passano solo i comandi di Jarvis; 
   // (con i freni accesi; spenti non c'è niente di negato: prove/freni.test.mjs)
   const esempio = freniAccesiIn(normalizzaConfig({}, RADICE));
   assert.deepEqual(impostazioniDiModo(esempio), { permissions: { deny: ['mcp__*'] } });
-  const vero = freniAccesiIn(normalizzaConfig({ modo: 'vero', sbk: { tipo: 'nessuno' }, fonti: { strumentiNegati: ['mcp__srv__send_message', 'mcp__altro', 'mcp__srv__send_message'] } }, RADICE));
+  const vero = freniAccesiIn(normalizzaConfig({ modo: 'vero', fonti: { strumentiNegati: ['mcp__srv__send_message', 'mcp__altro', 'mcp__srv__send_message'] } }, RADICE));
   assert.deepEqual(impostazioniDiModo(vero), { permissions: { deny: ['mcp__srv__send_message', 'mcp__altro', 'WebFetch', 'WebSearch'] } });
-  assert.deepEqual(argomentiSessione(esempio, 'f.json'), ['/avvio', '--name', 'SBK Jarvis', '--settings', 'f.json', '--strict-mcp-config']);
-  assert.deepEqual(argomentiSessione(vero, 'f.json'), ['/avvio', '--name', 'SBK Jarvis', '--settings', 'f.json'], 'in modalità vero i connettori servono, in sola lettura');
+  assert.deepEqual(argomentiSessione(esempio, 'f.json'), ['/avvio', '--name', 'Assistente', '--settings', 'f.json', '--strict-mcp-config']);
+  assert.deepEqual(argomentiSessione(vero, 'f.json'), ['/avvio', '--name', 'Assistente', '--settings', 'f.json'], 'in modalità vero i connettori servono, in sola lettura');
   // le procedure usano i comandi esattamente nella forma che i permessi lasciano passare
   for (const skill of ['avvio', 'comandi', 'lavoro', 'fonti', 'brief']) {
     const testo = fs.readFileSync(path.join(RADICE, 'cervello', '.claude', 'skills', skill, 'SKILL.md'), 'utf8');
@@ -532,7 +531,7 @@ test('l\'ambiente della sessione: l\'account non si eredita mai dal terminale, s
     // nomi che somigliano ma non lo sono: restano
     CLAUDIO: 'resta', MIA_CLAUDE_COSA: 'resta',
   };
-  assert.deepEqual(ambientePulito(delTerminale, '/dove/config.json'), { PATH: '/bin', HOME: '/casa', TERM: 'xterm', CLAUDIO: 'resta', MIA_CLAUDE_COSA: 'resta', JARVIS_SBK_CONFIG: '/dove/config.json' });
+  assert.deepEqual(ambientePulito(delTerminale, '/dove/config.json'), { PATH: '/bin', HOME: '/casa', TERM: 'xterm', CLAUDIO: 'resta', MIA_CLAUDE_COSA: 'resta', ASSISTENTE_CONFIG: '/dove/config.json' });
 
   // quelle della configurazione si aggiungono dopo la pulizia: sono le sole da cui può venire l'account
   const conLeSue = ambientePulito(delTerminale, '/dove/config.json', { CLAUDE_CONFIG_DIR: '/account-scelto', TELEGRAM_MCP_AUTOSTART: 'false' });
@@ -540,9 +539,9 @@ test('l\'ambiente della sessione: l\'account non si eredita mai dal terminale, s
   assert.equal(conLeSue.TELEGRAM_MCP_AUTOSTART, 'false');
   assert.equal(conLeSue.ANTHROPIC_API_KEY, undefined);
   // su Windows «Path» e «PATH» sono la stessa variabile: quella della configurazione sostituisce, non si affianca
-  assert.deepEqual(ambientePulito({ Path: 'del-terminale', Altro: '1' }, 'f', { PATH: 'scelto' }), { Altro: '1', PATH: 'scelto', JARVIS_SBK_CONFIG: 'f' });
-  // la configurazione di SBK Assistant è sempre quella di chi accende, qualunque cosa ci sia scritta
-  assert.equal(ambientePulito({}, '/vera.json', { JARVIS_SBK_CONFIG: '/un-altra.json' }).JARVIS_SBK_CONFIG, '/vera.json');
+  assert.deepEqual(ambientePulito({ Path: 'del-terminale', Altro: '1' }, 'f', { PATH: 'scelto' }), { Altro: '1', PATH: 'scelto', ASSISTENTE_CONFIG: 'f' });
+  // la configurazione dell'assistente è sempre quella di chi accende, qualunque cosa ci sia scritta
+  assert.equal(ambientePulito({}, '/vera.json', { ASSISTENTE_CONFIG: '/un-altra.json' }).ASSISTENTE_CONFIG, '/vera.json');
 });
 
 test('configurazione: «cervello.ambiente» vuole coppie di testi', () => {
@@ -560,8 +559,7 @@ function configSuFile(t, extra = {}) {
   const grezzo = {
     pannello: { porta: 0 },
     cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 },
-    sbk: { finto: true, comando: ['node', path.join(cartella, 'sbk-che-non-esiste.mjs')], cartellaDati: path.join(cartella, 'sbk-data'), tempoMassimoSecondi: 20 },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 },
     taskManager: { tipo: 'nessuno' },
     cervello: { comando: ['node', CLAUDE_FINTO], argomenti: ['--permission-mode', 'acceptEdits'] },
     ...extra,
@@ -596,14 +594,14 @@ test('il lanciatore: avvia Claude Code nella cartella del cervello, da /avvio, e
   const righe = fs.readFileSync(registro, 'utf8').trim().split('\n').map((r) => JSON.parse(r));
   assert.equal(righe.length, 1, 'la seconda copia non ha lanciato niente');
   const impostazioni = path.join(config.cartellaDati, 'cervello-impostazioni.json');
-  assert.deepEqual(righe[0].argomenti, ['/avvio', '--name', 'SBK Jarvis', '--settings', impostazioni, '--strict-mcp-config', '--permission-mode', 'acceptEdits']);
+  assert.deepEqual(righe[0].argomenti, ['/avvio', '--name', 'Assistente', '--settings', impostazioni, '--strict-mcp-config', '--permission-mode', 'acceptEdits']);
   assert.deepEqual(JSON.parse(fs.readFileSync(impostazioni, 'utf8')), { permissions: { deny: ['mcp__*'] } });
   assert.equal(path.resolve(righe[0].cartella), path.join(RADICE, 'cervello'));
-  assert.equal(righe[0].ambiente.JARVIS_SBK_CONFIG, file);
-  // al processo arrivano solo l'account della configurazione, la configurazione di SBK Assistant, i freni come erano
+  assert.equal(righe[0].ambiente.ASSISTENTE_CONFIG, file);
+  // al processo arrivano solo l'account della configurazione, la configurazione dell'assistente, i freni come erano
   // all'accensione (per il gancio, se non riesce a leggere la configurazione) e l'ora di accensione della sessione (per
   // la sveglia): di quello che comincia per CLAUDE_, ANTHROPIC_ o ORCA_ nel terminale non passa niente
-  assert.deepEqual(righe[0].ambiente, { CLAUDE_CONFIG_DIR: 'C:/account-di-prova', TELEGRAM_MCP_AUTOSTART: 'false', JARVIS_SBK_CONFIG: file, JARVIS_SBK_FRENI: 'accesi', JARVIS_SBK_SESSIONE: accesaDal });
+  assert.deepEqual(righe[0].ambiente, { CLAUDE_CONFIG_DIR: 'C:/account-di-prova', TELEGRAM_MCP_AUTOSTART: 'false', ASSISTENTE_CONFIG: file, ASSISTENTE_FRENI: 'accesi', ASSISTENTE_SESSIONE: accesaDal });
 });
 
 test('il nome della sessione è una voce a parte dal nome nel pannello e non comincia mai per «Jarvis»', () => {
@@ -617,9 +615,9 @@ test('il nome della sessione è una voce a parte dal nome nel pannello e non com
   const diBase = normalizzaConfig({}, RADICE);
   // il nome di base è neutro: quello vero lo sceglie chi installa, nel benvenuto
   assert.equal(diBase.nome, 'Assistente', 'nel pannello il nome di base è questo');
-  assert.equal(diBase.cervello.nomeSessione, 'SBK Jarvis');
+  assert.equal(diBase.cervello.nomeSessione, 'Assistente');
   // il nome nel pannello si può cambiare come si vuole: quello della sessione non lo segue
-  for (const grezzo of [{}, { nome: 'Jarvis' }, { nome: 'Jarvis SBK' }, { modo: 'vero', sbk: { tipo: 'nessuno' }, nome: 'Jarvis di prova' }, { cervello: { nomeSessione: 'Cervello di SBK' } }]) {
+  for (const grezzo of [{}, { nome: 'Jarvis' }, { nome: 'Jarvis due' }, { modo: 'vero', nome: 'Jarvis di prova' }, { cervello: { nomeSessione: 'Cervello di Anna' } }]) {
     const config = normalizzaConfig(grezzo, RADICE);
     const argomenti = argomentiSessione(config, 'f.json');
     const nome = argomenti[argomenti.indexOf('--name') + 1];
@@ -630,15 +628,15 @@ test('il nome della sessione è una voce a parte dal nome nel pannello e non com
     }
   }
   // gli schemi sono quelli giusti: con il nome di prima scattavano
-  const prima = ['claude.exe /avvio --name "Jarvis SBK" --settings f.json', 'claude.exe /avvio --name Jarvis SBK --settings f.json'];
+  const prima = ['claude.exe /avvio --name "Jarvis due" --settings f.json', 'claude.exe /avvio --name Jarvis due --settings f.json'];
   assert.ok(SCHEMI.every((schema) => prima.some((riga) => schema.test(riga))));
 
   // chi lo scrive nella configurazione viene fermato, con il motivo
-  for (const nome of ['Jarvis', 'Jarvis SBK', 'jarvis due', 'JARVIS-x']) {
+  for (const nome of ['Jarvis', 'Jarvis due', 'jarvis tre', 'JARVIS-x']) {
     assert.throws(() => normalizzaConfig({ cervello: { nomeSessione: nome } }, RADICE), (e) => e instanceof ErroreJarvis && e.codice === 2 && /non può cominciare per «Jarvis»/.test(e.message), nome);
   }
   // e niente che possa rompere la riga di comando o far passare il nome vietato con un giro
-  for (const nome of ['', ' Jarvis', '"Jarvis"', '\'Jarvis', '-x', '--name Jarvis', 'due\nrighe', 'SBK ', 'x'.repeat(41), 42, null]) {
+  for (const nome of ['', ' Jarvis', '"Jarvis"', '\'Jarvis', '-x', '--name Jarvis', 'due\nrighe', 'Anna ', 'x'.repeat(41), 42, null]) {
     assert.throws(() => normalizzaConfig({ cervello: { nomeSessione: nome } }, RADICE), (e) => e instanceof ErroreJarvis && /«cervello\.nomeSessione» deve cominciare con una lettera/.test(e.message), JSON.stringify(nome));
   }
 });
@@ -654,8 +652,7 @@ test('il lanciatore: se Claude Code non si trova lo dice e non lascia il segno',
 
 test('dall\'inizio alla fine con un cervello finto: il messaggio della chat arriva alla sessione e la risposta torna nel pannello', async (t) => {
   const { config, file, registro } = configSuFile(t);
-  const orologio = () => new Date();
-  const acceso = await avvia({ config, scrivi: () => {}, sbk: sbkInMemoria(orologio) });
+  const acceso = await avvia({ config, scrivi: () => {} });
   t.after(() => acceso.ferma());
 
   function chiedi(percorso, corpo) {
@@ -727,10 +724,10 @@ test('il cervello usa il Chrome della persona: di serie solo nell\'installato in
     const config = normalizzaConfig(grezzo, RADICE);
     return argomentiSessione(freni ? freniAccesiIn(config) : config, 'f.json');
   };
-  const vero = { modo: 'vero', sbk: { tipo: 'nessuno' } };
+  const vero = { modo: 'vero' };
   // l'assistente installato lavora al posto della persona: il suo Chrome c'è di serie
   assert.equal(normalizzaConfig({ ...vero, installato: true }, RADICE).cervello.chrome, true);
-  assert.deepEqual(args({ ...vero, installato: true }), ['/avvio', '--name', 'SBK Jarvis', '--settings', 'f.json', '--chrome']);
+  assert.deepEqual(args({ ...vero, installato: true }), ['/avvio', '--name', 'Assistente', '--settings', 'f.json', '--chrome']);
   // fuori dall'installato, o in modalità esempio, no
   assert.equal(normalizzaConfig(vero, RADICE).cervello.chrome, false);
   assert.equal(args(vero).includes('--chrome'), false);

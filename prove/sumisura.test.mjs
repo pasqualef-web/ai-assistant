@@ -405,7 +405,7 @@ test('la pagina «Su misura»: le voci con data, frase e «Annulla»; le propost
 
 test('la rotta /api/su-misura e lo stato in /api/tutto: solo con il segreto del pannello e dalla sua pagina', async (t) => {
   const { config, frase, comando, orologio, cartellaDati } = accendi(t);
-  const server = await avviaServer({ config, dati: apriDati(config.cartellaDati, { orologio }), sbk: null, giro: null, orologio, info: () => ({}) });
+  const server = await avviaServer({ config, dati: apriDati(config.cartellaDati, { orologio }), giro: null, orologio, info: () => ({}) });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo, { token = server.token, origine = `http://127.0.0.1:${server.porta}` } = {}) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);

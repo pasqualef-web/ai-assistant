@@ -1,4 +1,4 @@
-// Prove della modalità vero: le fonti che entrano dal cervello, il giro senza SBK, gli ordini a tempo, il pannello.
+// Prove della modalità vero: le fonti che entrano dal cervello, il giro, gli ordini a tempo, il pannello.
 //
 // Tutti i dati sono INVENTATI (Mario Rossi di Acme, codici ES-12, indirizzi `.example`): nessuna prova legge una
 // fonte vera, chiama GitHub o lancia una sessione vera. Al posto del cervello c'è il Claude finto.
@@ -18,7 +18,6 @@ import { aggiungiRiga } from '../lib/file.mjs';
 import { importaBrief, importaGiorno, importaMessaggi, importaRiunioni, importaScheda, importaStato, importaTask, leggiStatoFonti, leggiTaskFonti, linkSicuro } from '../lib/fonti.mjs';
 import { creaGiro, inOrario } from '../lib/giro.mjs';
 import { creaEsecutore } from '../lib/ordini.mjs';
-import { creaAdattatore } from '../lib/sbk/adattatore.mjs';
 import { componiTutto } from '../pannello/server.mjs';
 import { esegui } from '../jarvis.mjs';
 import { cartellaTemporanea, conFreniAccesi, freniAccesiIn, orologioFinto } from './aiuti.mjs';
@@ -35,8 +34,7 @@ function vero(t, extra = {}) {
     persona: 'Persona Di Prova',
     pannello: { porta: 0 },
     cartellaDati: path.join(cartella, 'dati-vero'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 },
-    sbk: { tipo: 'nessuno' },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 },
     taskManager: { tipo: 'fonti' },
     cervello: { comando: ['node', CLAUDE_FINTO], argomenti: [] },
     fonti: { minuti: 15, orario: SEMPRE, connettori: ['chat', 'posta'], strumentiNegati: ['mcp__chat__send_message'], github: { attivo: false }, orca: { cartella: null, codice: { schema: 'es-?(\\d+)', forma: 'ES-$1' } } },
@@ -55,17 +53,7 @@ function vero(t, extra = {}) {
 
 /** Annota la prova del freno, come fa il gancio quando nega il comando di prova della procedura di avvio. */
 function provaDelFreno(dati, quando) {
-  aggiungiRiga(path.join(dati.cartella, 'freno.jsonl'), { quando: quando.toISOString(), esito: 'nega', cosa: 'Bash: echo prova-del-freno-di-jarvis-sbk', motivo: 'Prova del freno riuscita.', prova: true });
-}
-
-/** Un SBK che non deve essere chiamato mai: in modalità vero non è collegato. */
-function sbkCheNonDeveEssereChiamato() {
-  const chiamate = [];
-  const mai = (nome) => async () => {
-    chiamate.push(nome);
-    throw new Error(`in modalità vero SBK non si chiama (${nome})`);
-  };
-  return { chiamate, giorno: mai('giorno'), persona: mai('persona'), cerca: mai('cerca'), raffreddamento: mai('raffreddamento'), task: mai('task'), daRispondere: mai('daRispondere'), bozza: mai('bozza') };
+  aggiungiRiga(path.join(dati.cartella, 'freno.jsonl'), { quando: quando.toISOString(), esito: 'nega', cosa: 'Bash: echo prova-del-freno-dell-assistente', motivo: 'Prova del freno riuscita.', prova: true });
 }
 
 // -----------------------------------------------------------------------------------------------------------
@@ -113,8 +101,8 @@ test('riunioni dal calendario: sostituiscono l\'elenco, tengono il brief, lo per
 
   importaBrief(dati, salvata.id, { partecipanti: [{ nome: 'Giulia Conti', ruolo: 'Head of Partnerships', azienda: 'Globex', ultimoContatto: '2026-03-11', promesse: ['Mandare il markup', 7], note: 'Aspetta una risposta sui due punti.' }, { ruolo: 'senza nome' }], punti: { risposta: 'Restano aperti due punti.', fonti: [{ tipo: 'email', data: '2026-03-11', titolo: 'Term sheet markup' }, { data: 'x' }] } }, orologio());
   const brief = dati.leggiRiunioni()[0].brief;
-  assert.equal(brief.provvisorio, true, 'senza SBK il brief è provvisorio, e c\'è scritto');
-  assert.deepEqual(brief.partecipanti.map((p) => [p.nome, p.ruolo, p.promesse.length, p.punteggio]), [['Giulia Conti', 'Head of Partnerships', 1, null]]);
+  assert.equal(brief.provvisorio, true, 'il brief è provvisorio, e c\'è scritto');
+  assert.deepEqual(brief.partecipanti.map((p) => [p.nome, p.ruolo, p.promesse.length]), [['Giulia Conti', 'Head of Partnerships', 1]]);
   assert.deepEqual(brief.punti.fonti, [{ tipo: 'email', data: '2026-03-11', titolo: 'Term sheet markup' }]);
   assert.throws(() => importaBrief(dati, 'riu_nonesiste', { partecipanti: [] }), (e) => e.http === 404);
 
@@ -172,7 +160,6 @@ test('scheda provvisoria, riassunto del giorno, stato delle fonti', (t) => {
   const { dati, orologio } = vero(t);
   const p = importaScheda(dati, { nome: 'Mario Rossi', azienda: 'Acme', email: 'mario.rossi@acme.example', ruolo: 'Head of Partnerships', ultimoContatto: '2026-03-10', note: 'Aspetta la data di partenza.', contatti: [{ quando: '2026-03-10', fonte: 'chat', titolo: '#acme-pilota' }, { quando: 'boh', titolo: 'x' }], promesse: [{ testo: 'Mandare la proposta', scadenza: '2026-03-13' }, 'Confermare la data'], fonti: [{ tipo: 'chat', data: '2026-03-10', titolo: '#acme-pilota' }] });
   assert.equal(p.provvisoria, true);
-  assert.equal(p.punteggio, null, 'il punteggio è di SBK: senza SBK non c\'è');
   assert.deepEqual(p.storia.promesse.map((x) => x.testo), ['Mandare la proposta', 'Confermare la data']);
   assert.equal(dati.leggiPersone()['mario rossi'].ruolo, 'Head of Partnerships');
   assert.throws(() => importaScheda(dati, { azienda: 'senza nome' }), ErroreJarvis);
@@ -189,7 +176,7 @@ test('scheda provvisoria, riassunto del giorno, stato delle fonti', (t) => {
 });
 
 // -----------------------------------------------------------------------------------------------------------
-// Il giro senza SBK e gli ordini per il cervello
+// Il giro e gli ordini per il cervello
 // -----------------------------------------------------------------------------------------------------------
 
 test('orario di lavoro: giorni e ore, in ora locale', () => {
@@ -204,9 +191,8 @@ test('orario di lavoro: giorni e ore, in ora locale', () => {
   assert.equal(inOrario({ ...orario, giorni: [7] }, il('2026-03-15T10:00:00')), true);
 });
 
-test('il giro in modalità vero: SBK non si chiama, i task sono quelli delle fonti, con PR e cartelle di lavoro', async (t) => {
+test('il giro in modalità vero: i task sono quelli delle fonti, con PR e cartelle di lavoro', async (t) => {
   const { config, dati, orologio } = vero(t, { fonti: { minuti: 15, orario: SEMPRE, connettori: ['chat'], github: { attivo: true }, orca: { cartella: 'worktree', codice: { schema: 'es-?(\\d+)', forma: 'ES-$1' } } } });
-  const sbk = sbkCheNonDeveEssereChiamato();
   let letturePr = 0;
   const lettori = {
     pr: async () => {
@@ -216,13 +202,11 @@ test('il giro in modalità vero: SBK non si chiama, i task sono quelli delle fon
     sessioni: () => [{ nome: 'es12-proposta', repo: 'app', ramo: 'es12-proposta', task: 'ES-12' }, { nome: 'altro', repo: 'app', ramo: null, task: null }],
   };
   importaTask(dati, { task: [{ codice: 'ES-12', titolo: 'Proposta Acme', stato: 'in corso', statoFonte: 'In sviluppo', fase: 'sviluppo', scopo: 'Dare una proposta.', metodo: 'Stesura.', link: 'https://tasks.esempio.example/ES-12' }, { codice: 'ES-15', titolo: 'Term sheet', pr: [99] }] });
-  const giro = creaGiro({ config, dati, sbk, orologio, lettori });
+  const giro = creaGiro({ config, dati, orologio, lettori });
 
   const esito = await giro.gira();
   assert.equal(esito.esito, 'ok', esito.errori.join('; '));
-  assert.deepEqual(sbk.chiamate, [], 'nessun comando di SBK');
-  assert.deepEqual(esito.passi.map((p) => p.nome), ['PR su GitHub', 'cartelle di lavoro', 'riunioni', 'ordini per il cervello', 'task manager', 'elenco dei task']);
-  assert.equal(dati.leggiStato().sbk.ok, true, 'SBK non collegato non è un guasto');
+  assert.deepEqual(esito.passi.map((p) => p.nome), ['PR su GitHub', 'cartelle di lavoro', 'memoria dei contatti', 'riunioni', 'ordini per il cervello', 'task manager', 'elenco dei task']);
 
   const [uno, due] = dati.leggiTask();
   assert.deepEqual([uno.codice, uno.fonte, uno.stato, uno.statoFonte, uno.fase, uno.link], ['ES-12', 'manager', 'in corso', 'In sviluppo', 'sviluppo', 'https://tasks.esempio.example/ES-12']);
@@ -238,7 +222,7 @@ test('il giro in modalità vero: SBK non si chiama, i task sono quelli delle fon
   lettori.pr = async () => {
     throw new ErroreJarvis('GitHub non risponde in questo momento.');
   };
-  const dopo = await creaGiro({ config, dati, sbk, orologio, lettori }).gira();
+  const dopo = await creaGiro({ config, dati, orologio, lettori }).gira();
   assert.equal(dopo.esito, 'parziale');
   assert.deepEqual(dopo.errori, ['PR su GitHub: GitHub non risponde in questo momento.']);
   assert.equal(dati.leggiPr().length, 1);
@@ -247,7 +231,7 @@ test('il giro in modalità vero: SBK non si chiama, i task sono quelli delle fon
 
 test('gli ordini per il cervello: «leggi le fonti» a tempo e solo in orario, «prepara il brief» prima della riunione', async (t) => {
   const { config, dati, orologio } = vero(t);
-  const giro = creaGiro({ config, dati, sbk: sbkCheNonDeveEssereChiamato(), orologio });
+  const giro = creaGiro({ config, dati, orologio });
   const tipi = () => dati.ordiniPerCervello({ tutti: true }).map((o) => o.tipo);
 
   // cervello spento: nessun ordine (resterebbero lì)
@@ -307,21 +291,19 @@ test('fuori orario le fonti non si leggono', async (t) => {
   const { config, dati, orologio } = vero(t, { fonti: { minuti: 15, orario: notte, connettori: [] } });
   dati.scriviCervello(process.pid);
   provaDelFreno(dati, orologio());
-  await creaGiro({ config, dati, sbk: sbkCheNonDeveEssereChiamato(), orologio }).gira();
+  await creaGiro({ config, dati, orologio }).gira();
   assert.equal(dati.ordiniPerCervello().length, 0);
 });
 
-test('senza SBK le domande vanno al cervello; se è spento lo dice, e gli ordini scritti da Jarvis si chiudono da soli', async (t) => {
+test('le domande vanno al cervello; se è spento lo dice, e gli ordini scritti dall\'assistente si chiudono da soli', async (t) => {
   const { config, dati, orologio } = vero(t);
-  const sbk = creaAdattatore(config);
-  await assert.rejects(() => sbk.persona('Mario Rossi'), (e) => e.tipo === 'non-raggiungibile' && /non è collegato/.test(e.message));
-  const giro = creaGiro({ config, dati, sbk, orologio });
-  const esecutore = creaEsecutore({ config, dati, sbk, giro, orologio });
+  const giro = creaGiro({ config, dati, orologio });
+  const esecutore = creaEsecutore({ config, dati, giro, orologio });
 
   // spento
   dati.creaOrdine({ tipo: 'testo', testo: 'chi è Mario Rossi' });
   await esecutore.esegui();
-  assert.equal(dati.chat().at(-1).testo, 'Per questo serve il cervello acceso: senza SBK le risposte le cerca lui nelle fonti. Adesso è spento.');
+  assert.equal(dati.chat().at(-1).testo, 'Per questo serve il cervello acceso: le risposte le cerca lui nelle fonti. Adesso è spento.');
   dati.creaOrdine({ tipo: 'testo', testo: 'brief' });
   await esecutore.esegui();
   assert.match(dati.chat().at(-1).testo, /lo prepara il cervello alla prima lettura delle fonti/);
@@ -335,12 +317,12 @@ test('senza SBK le domande vanno al cervello; se è spento lo dice, e gli ordini
 
   // acceso e frenato: le stesse richieste aspettano lui
   provaDelFreno(dati, orologio());
-  for (const testo of ['chi è Mario Rossi', 'bozza per Giulia Conti', 'chi si sta raffreddando', 'Cosa mi ha chiesto Mario ieri?']) dati.creaOrdine({ tipo: 'testo', testo });
+  for (const testo of ['chi è Mario Rossi', 'bozza per Giulia Conti', 'cosa resta aperto con Acme?', 'Cosa mi ha chiesto Mario ieri?']) dati.creaOrdine({ tipo: 'testo', testo });
   dati.creaOrdine({ tipo: 'fonti' });
   dati.creaOrdine({ tipo: 'brief', riunione: 'r1' });
   await esecutore.esegui();
   assert.deepEqual(dati.ordiniPerCervello().map((o) => o.tipo), ['testo', 'testo', 'testo', 'testo', 'fonti', 'brief']);
-  assert.match(await esegui(['ordini'], { config, orologio, sbk }), /esegui \/fonti[\s\S]*esegui \/brief r1/);
+  assert.match(await esegui(['ordini'], { config, orologio }), /esegui \/fonti[\s\S]*esegui \/brief r1/);
 
   // il cervello si spegne: i messaggi tornano indietro, «fonti» e «brief» si chiudono senza rumore
   dati.scriviCervello(999999);
@@ -358,7 +340,7 @@ test('senza SBK le domande vanno al cervello; se è spento lo dice, e gli ordini
 
 test('i comandi delle fonti leggono un file, controllano e dicono cosa hanno tenuto', async (t) => {
   const { cartella, config, dati, orologio } = vero(t);
-  const comando = (...argomenti) => esegui(argomenti, { config, orologio, sbk: creaAdattatore(config) });
+  const comando = (...argomenti) => esegui(argomenti, { config, orologio });
   const file = (nome, dato) => {
     const dove = path.join(cartella, nome);
     fs.writeFileSync(dove, typeof dato === 'string' ? dato : JSON.stringify(dato));
@@ -376,24 +358,18 @@ test('i comandi delle fonti leggono un file, controllano e dicono cosa hanno ten
   assert.equal(await comando('fonte', 'messaggi', file('messaggi.json', { messaggi: [{ id: 'm1', fonte: 'slack', persona: { nome: 'Mario Rossi' }, dove: '#acme', ricevuto: '2026-03-12T08:00:00Z', estratto: 'Data?', bozza: 'lunedì' }] })), 'Messaggi: 1 bozze nuove, 0 aggiornate, 0 non aspettano più, 0 scartati.');
   assert.equal(await comando('fonte', 'stato', file('stato.json', { fonti: [{ nome: 'task', esito: 'ok' }] })), 'Stato di 1 fonti salvato.');
   assert.match(await comando('cosa-leggere'), /Leggi i messaggi arrivati da: 2026-03-12T09:00:00\.000Z \(unix \d+\)\.\n/, 'dopo la prima lettura si riparte da lì');
-  assert.equal(await comando('fonte', 'scheda', file('scheda.json', { nome: 'Mario Rossi', note: 'Aspetta la data.' })), 'Scheda provvisoria di Mario Rossi salvata.');
+  assert.equal(await comando('fonte', 'scheda', file('scheda.json', { nome: 'Mario Rossi', note: 'Aspetta la data.' })), 'Scheda di Mario Rossi salvata.');
   assert.equal(await comando('fonte', 'giorno', file('giorno.json', { sintesi: 'Una cosa urgente.' })), 'Riassunto del giorno salvato.');
 
   assert.equal(await comando('brief', 'r1', file('brief.json', { partecipanti: [{ nome: 'Giulia Conti' }], punti: null })), 'Brief salvato: 1 partecipanti.');
-  assert.match(dati.chat().at(-1).testo, /^Il brief di «Globex call» è pronto in Oggi \(provvisorio, senza SBK\)\.$/);
-  assert.equal(await comando('mattino'), 'SBK non è collegato: il riassunto del giorno lo scrivi dalle fonti.');
-  // senza SBK il comando per il brief lo dice: il cervello cerca tutto nelle fonti
-  assert.match(await comando('riunione', 'r1'), /^Riunione «Globex call» · oggi alle \d\d:\d\d · 30 minuti\n\nSBK non è collegato: quello che serve lo cerchi nelle fonti\.$/);
+  assert.match(dati.chat().at(-1).testo, /^Il brief di «Globex call» è pronto in Oggi\.$/);
+  assert.match(await comando('riunione', 'r1'), /^Riunione «Globex call» · oggi alle \d\d:\d\d · 30 minuti/);
   assert.equal(await comando('fonte', 'riunioni', file('riunioni2.json', { riunioni: [{ id: 'r2', titolo: 'Acme call', inizio: '2026-03-12T10:00:00Z', partecipanti: [{ nome: 'Persona Di Prova', email: 'io@esempio.example' }, { nome: 'Giulia Conti', email: 'giulia.conti@globex.example' }] }] })), 'Riunioni: 1 tenute, 0 scartate.');
   const bozzaVera = path.join(cartella, 'cervello', 'lavori', 'brief.json');
-  assert.match(await comando('riunione', 'r2', '--bozza', bozzaVera), /SBK non è collegato[\s\S]*Bozza del brief scritta in lavori\/brief\.json/);
+  assert.match(await comando('riunione', 'r2', '--bozza', bozzaVera), /Bozza del brief scritta in lavori\/brief\.json/);
   const scritta = JSON.parse(fs.readFileSync(bozzaVera, 'utf8'));
-  assert.deepEqual([scritta.conSbk, scritta.partecipanti.map((p) => [p.nome, p.email])], [false, [['Giulia Conti', 'giulia.conti@globex.example']]], 'tu non ci sei, anche senza SBK');
-  // un file che si dice «con SBK» quando SBK non è collegato non basta
-  fs.writeFileSync(bozzaVera, JSON.stringify({ ...scritta, conSbk: true }));
+  assert.deepEqual(scritta.partecipanti.map((p) => [p.nome, p.email]), [['Giulia Conti', 'giulia.conti@globex.example']], 'tu non ci sei');
   assert.equal(await comando('brief', 'r2', bozzaVera), 'Brief salvato: 1 partecipanti.');
-  assert.equal('conSbk' in dati.leggiRiunioni()[0].brief, false);
-  assert.match(dati.chat().at(-1).testo, /\(provvisorio, senza SBK\)\.$/);
   await assert.rejects(() => comando('brief', 'r9', file('b2.json', {})), (e) => e.http === 404);
 
   await assert.rejects(() => comando('fonte', 'inventata', 'x.json'), (e) => e.codice === 2);
@@ -405,8 +381,6 @@ test('i comandi delle fonti leggono un file, controllano e dicono cosa hanno ten
   assert.equal(await comando('freno'), 'Il freno non ha fermato niente.');
   fs.appendFileSync(path.join(config.cartellaDati, 'freno.jsonl'), `${JSON.stringify({ quando: '2026-03-12T09:00:00.000Z', esito: 'nega', cosa: 'mcp__chat__send_message', motivo: 'Modalità vero: verso fuori si legge soltanto.' })}\n`);
   assert.match(await comando('freno'), /· negato · mcp__chat__send_message\n {4}Modalità vero: verso fuori si legge soltanto\./);
-  // i comandi che vogliono SBK dicono chiaro che non è collegato
-  await assert.rejects(() => comando('persona', 'Mario Rossi'), /SBK non è collegato/);
 });
 
 test('il pannello in modalità vero: la modalità, le fonti, le PR, e la scheda provvisoria', async (t) => {
@@ -415,16 +389,15 @@ test('il pannello in modalità vero: la modalità, le fonti, le PR, e la scheda 
   importaStato(dati, { fonti: [{ nome: 'task', esito: 'ok' }] }, orologio());
   dati.salvaPr([{ numero: 12, titolo: 'feat(ES-12): proposta', repo: 'esempio/app', link: 'https://github.com/esempio/app/pull/12', bozza: false, aggiornata: '2026-03-12T08:00:00.000Z', controlli: 'verdi', revisione: null, task: 'ES-12' }]);
   dati.salvaSessioni([{ nome: 'es12-proposta', repo: 'app', ramo: 'es12-proposta', task: 'ES-12' }]);
-  await creaGiro({ config, dati, sbk: sbkCheNonDeveEssereChiamato(), orologio, lettori: { pr: async () => dati.leggiPr(), sessioni: () => dati.leggiSessioni() } }).gira();
+  await creaGiro({ config, dati, orologio, lettori: { pr: async () => dati.leggiPr(), sessioni: () => dati.leggiSessioni() } }).gira();
 
   const s = componiTutto({ config, dati, orologio });
   assert.equal(s.modo, 'vero');
-  assert.deepEqual(s.sbk, { tipo: 'nessuno', finto: false, ok: true });
   assert.deepEqual(s.fonti, { aggiornato: '2026-03-12T09:00:00.000Z', voci: [{ nome: 'task', esito: 'ok', dettaglio: null }] });
   assert.equal(s.pr[0].numero, 12);
   assert.equal(s.sessioni[0].task, 'ES-12');
   assert.equal(s.giorno, null);
-  assert.equal(s.raffreddamento, null);
+  assert.deepEqual(['sbk', 'raffreddamento'].filter((k) => k in s), []);
   assert.equal(s.task[0].codice, 'ES-12');
 });
 
@@ -500,9 +473,9 @@ test('dall\'inizio alla fine in modalità vero: Jarvis dice «leggi le fonti», 
   // la sessione è partita con i permessi della modalità vero: connettori caricati, scritture negate per nome
   const riga = JSON.parse(fs.readFileSync(registro, 'utf8').trim().split('\n')[0]);
   const impostazioni = path.join(config.cartellaDati, 'cervello-impostazioni.json');
-  assert.deepEqual(riga.argomenti, ['/avvio', '--name', 'SBK Jarvis', '--settings', impostazioni]);
+  assert.deepEqual(riga.argomenti, ['/avvio', '--name', 'Assistente', '--settings', impostazioni]);
   assert.deepEqual(JSON.parse(fs.readFileSync(impostazioni, 'utf8')), { permissions: { deny: ['mcp__chat__send_message', 'WebFetch', 'WebSearch'] } });
-  assert.equal(riga.ambiente.JARVIS_SBK_CONFIG, file);
+  assert.equal(riga.ambiente.ASSISTENTE_CONFIG, file);
 
   // il giro dopo vede la riunione fra 20 minuti: l'ordine «brief» nasce, ma il cervello è spento e si chiude da solo
   await acceso.giraOra();

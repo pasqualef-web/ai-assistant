@@ -1,4 +1,4 @@
-// Prove di «Configurati da solo»: la ricerca in una casa INVENTATA (md di Claude Code, .env, aws, un SBK, un Jarvis,
+// Prove di «Configurati da solo»: la ricerca in una casa INVENTATA (md di Claude Code, .env, aws, un Jarvis,
 // Orca, progetti git), con gh e `claude mcp list` finti; la proposta (solo nomi, percorsi e conti); poi, dopo il sì,
 // i collegamenti con l'esito vero e i md nella cassetta degli arrivi. Nessun valore esce: lo si cerca in ogni file
 // della cartella dati tranne la cassaforte. Un md ostile arriva bloccato e non allarga niente.
@@ -47,10 +47,7 @@ test('la ricerca trova, propone, non collega niente e non scrive un valore', asy
   assert.deepEqual(per['md-claude'].dove, ['~/.claude', '~/.claude-lavoro']);
   assert.ok(per['md-claude'].file.every((f) => f.endsWith('.md')), 'dalle cartelle di Claude solo md');
   assert.equal(per['md-progetti'].file.length, 1);
-  // SBK, il Jarvis, Orca
-  assert.equal(per.sbk.comando, path.join(casa.bin, 'sbk'));
-  assert.equal(per.sbk.dati, '~/.sbk-data');
-  assert.match(per.sbk.blocco, /"contratto": "cli"/);
+  // il Jarvis, Orca
   assert.deepEqual(per.jarvis.trovati.map((x) => x.dove), ['~/Desktop/Jarvis', '~/orca']);
   // gh: solo `auth status`
   assert.equal(per.gh.chi, 'anna-inventata');
@@ -89,9 +86,7 @@ test('la ricerca trova, propone, non collega niente e non scrive un valore', asy
   assert.ok(datiSenzaValori(casa.dati) >= 2);
   const perPagina = JSON.stringify(propostaPerLaPagina(casa.dati));
   for (const v of VALORI) assert.ok(!perPagina.includes(v.slice(0, 10)));
-  // nella pagina i percorsi sono con ~ (tranne il blocco di SBK da incollare nella configurazione, che li vuole interi)
-  const senzaSbk = JSON.stringify(propostaPerLaPagina(casa.dati).voci.filter((v) => v.tipo !== 'sbk'));
-  assert.ok(!senzaSbk.includes(casa.casa), 'nella pagina i percorsi sono con ~');
+  assert.ok(!JSON.stringify(propostaPerLaPagina(casa.dati).voci).includes(casa.casa), 'nella pagina i percorsi sono con ~');
 });
 
 test('dopo il sì: le fonti scelte si collegano con l\'esito vero, i md aspettano il «Tieni», l\'md ostile arriva bloccato', async (t) => {
@@ -179,13 +174,13 @@ test('una casa vuota: lo dice, niente di esempio; una cartella che il Mac non ap
 
 // ----- le correzioni dopo la revisione di sicurezza del 3/12 ---------------
 
-test('M2: la ricerca non guarda le cartelle chiuse dalla persona, le protette, gli altri assistenti e SBK, e al sì non le apre', async (t) => {
+test('M2: la ricerca non guarda le cartelle chiuse dalla persona, le protette, gli altri assistenti, e al sì non le apre', async (t) => {
   const casa = casaInventata(t);
   const chiusa = path.join(casa.casa, 'Progetti', 'api');
   // la persona chiude il progetto api (che ha un .env con la chiave di Sentry) e la seconda cartella di Claude
   salvaPermessi(casa.dati, (s) => { s.file.chiuse.push(chiusa, path.join(casa.casa, '.claude-lavoro')); });
-  const config = { ...casa.config, protetti: { cartelle: [path.join(casa.casa, 'Desktop', 'Jarvis')] }, sbk: { tipo: 'incluso', cartellaDati: path.join(casa.casa, '.sbk-data') } };
-  const chiuse = [chiusa, path.join(casa.casa, '.claude-lavoro'), path.join(casa.casa, 'Desktop', 'Jarvis'), path.join(casa.casa, '.sbk-data')];
+  const config = { ...casa.config, protetti: { cartelle: [path.join(casa.casa, 'Desktop', 'Jarvis')] } };
+  const chiuse = [chiusa, path.join(casa.casa, '.claude-lavoro'), path.join(casa.casa, 'Desktop', 'Jarvis')];
   const dentroChiuse = (p) => chiuse.some((c) => String(p) === c || String(p).startsWith(`${c}${path.sep}`));
   const aperti = [];
   for (const [obj, nome] of [[fs, 'readFileSync'], [fs, 'readdirSync'], [fs, 'statSync'], [fs.promises, 'readdir'], [fs, 'openSync']]) {
@@ -201,7 +196,6 @@ test('M2: la ricerca non guarda le cartelle chiuse dalla persona, le protette, g
   assert.equal(per['fonte-sentry'], undefined, 'il .env del progetto chiuso non si guarda');
   assert.deepEqual(per['md-claude'].dove, ['~/.claude'], 'la cartella di Claude chiusa non si guarda');
   assert.deepEqual(per.jarvis.trovati.map((x) => x.dove), ['~/orca'], 'il Jarvis protetto non si guarda');
-  assert.equal(per.sbk, undefined, 'la cartella di SBK dell\'assistente non si guarda');
   assert.ok(per['fonte-posthog'], 'il resto sì');
   // la persona chiude il sito dopo la ricerca: al sì i suoi md non si aprono
   salvaPermessi(casa.dati, (s) => { s.file.chiuse.push(casa.sito); });

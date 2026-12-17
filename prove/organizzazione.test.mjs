@@ -114,7 +114,7 @@ test('le fonti del profilo passano gli stessi controlli, e gli sbagli si dicono 
   // la chiave di una fonte del profilo non sta nella cartella del progetto, dove il cervello può leggere
   assert.throws(() => conProfilo(t, conFonti({ id: 'k', nome: 'Chiave', tipo: 'chiave', file: 'chiavi.env', variabile: 'K' })).carica(), /«fonti\.elenco\[0\] del profilo dell'organizzazione\.file»: la chiave sta dentro la cartella del progetto/);
   // troppe fonti, sommate: lo dice il profilo
-  const tante = Array.from({ length: 25 }, (_, i) => ({ id: `f${i}`, nome: `Fonte ${i}`, tipo: 'fisso', stato: 'collegata' }));
+  const tante = Array.from({ length: 26 }, (_, i) => ({ id: `f${i}`, nome: `Fonte ${i}`, tipo: 'fisso', stato: 'collegata' }));
   assert.throws(() => conProfilo(t, conFonti(...tante)).carica(), /con il profilo dell'organizzazione «fonti\.elenco» ha 31 voci: al massimo 30/);
 });
 
@@ -143,13 +143,13 @@ test('il gancio vero con il profilo: i suoi divieti valgono; se il profilo spari
   fs.writeFileSync(fileProfilo, JSON.stringify({ ...PROFILO, fonti: { ...PROFILO.fonti, strumentiNegati: ['mcp__acme-tasks__get_payroll'] } }));
   const fileConfig = path.join(cartella, 'config.json');
   fs.writeFileSync(fileConfig, JSON.stringify({
-    modo: 'vero', pannello: { porta: 5003 }, cartellaDati: path.join(cartella, 'dati'), sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'fonti' },
+    modo: 'vero', pannello: { porta: 5003 }, cartellaDati: path.join(cartella, 'dati'), taskManager: { tipo: 'fonti' },
     fonti: { connettori: ['claude_ai_Slack'] }, organizzazione: fileProfilo,
   }));
   conFreniAccesi(path.join(cartella, 'dati'));
   const evento = (strumento) => JSON.stringify({ session_id: 's1', hook_event_name: 'PreToolUse', permission_mode: 'default', cwd: path.join(RADICE, 'cervello'), tool_name: strumento, tool_input: {}, tool_use_id: 't1' });
   const gancio = (strumento) => {
-    const esito = spawnSync(process.execPath, [GANCIO], { input: evento(strumento), env: { ...process.env, JARVIS_SBK_CONFIG: fileConfig }, encoding: 'utf8', timeout: 20000, windowsHide: true });
+    const esito = spawnSync(process.execPath, [GANCIO], { input: evento(strumento), env: { ...process.env, ASSISTENTE_CONFIG: fileConfig }, encoding: 'utf8', timeout: 20000, windowsHide: true });
     return { codice: esito.status, decisione: esito.stdout.trim() ? JSON.parse(esito.stdout).hookSpecificOutput?.permissionDecision : null, stderr: esito.stderr };
   };
   assert.equal(gancio('mcp__acme-tasks__list_tasks').decisione, 'allow');

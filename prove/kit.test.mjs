@@ -1,4 +1,4 @@
-// Niente di nostro nel codice (fetta 6 del piano, «il kit per chiunque»): i nomi e le porte di questa macchina stanno
+// Niente di nostro nel codice («il kit per chiunque»): i nomi e le porte di questa macchina stanno
 // nella configurazione della persona, mai nei file del progetto. Si guardano tutti i file che vanno in git, tranne le
 // prove e i documenti; restano fuori i file della persona che git ignora (configurazioni, dati, chiavi).
 
@@ -7,16 +7,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { RADICE } from '../lib/config.mjs';
+import { NOME } from '../lib/nome.mjs';
 import { ELENCO_VIETATO, FILE_PAROLE_VIETATE, codiciNostriIn, nomiNostriIn } from './aiuti.mjs';
 
 // le cartelle che non sono codice del kit: le prove, i documenti, i dati e gli appunti della persona
-const CARTELLE_FUORI = new Set(['.git', 'node_modules', 'prove', 'docs', 'dati', 'dati-vero', 'conferme', 'segreti', '.venv', '__pycache__', '.sbk-data', 'dist']);
-// e quello che la costruzione dell'app per Mac scarica e prepara (git li ignora): Node, il Python di SBK con i suoi
-// pacchetti, l'app costruita
-const PERCORSI_FUORI = new Set([path.join('cervello', 'lavori'), path.join('mac', 'cache'), path.join('mac', 'build'), path.join('mac', 'build-prova')]);
+const CARTELLE_FUORI = new Set(['.git', 'node_modules', 'prove', 'docs', 'dati', 'dati-vero', 'conferme', 'segreti', 'dist']);
+// e quello che la costruzione dei pacchetti scarica e prepara (git li ignora): Node, le librerie della finestra, l'app
+// costruita
+const PERCORSI_FUORI = new Set([path.join('cervello', 'lavori'), ...['mac', 'windows'].flatMap((d) => ['cache', 'build', 'build-prova'].map((c) => path.join(d, c)))]);
 // i file della persona, che git ignora
 const FILE_FUORI = /^(config\.json|config\.vero\.json(\..*)?|organizzazione\.json|.*\.env|\.env(\..*)?|.*\.log|.*\.md)$/;
-const CODICE = /\.(mjs|js|cjs|json|py|ps1|sh|cmd|css|html|toml|yml|yaml|txt)$|^Dockerfile/;
+const CODICE = /\.(mjs|js|cjs|json|ps1|sh|cmd|css|html|toml|yml|yaml|txt|iss|cs|swift|xml)$/;
 
 /** I file di codice del progetto, con il percorso relativo alla radice. */
 function fileDelKit(cartella = RADICE, relativa = '') {
@@ -87,13 +88,13 @@ test('il marchio che firma il progetto passa solo come nome: nei crediti sì, in
   assert.ok(ELENCO_VIETATO.marchi.size > 0, 'l\'elenco ha il marchio');
   for (const marchio of ELENCO_VIETATO.marchi) {
     const minuscolo = marchio.toLowerCase();
-    for (const ok of [`Copyright (c) 2026 ${marchio}`, `**SBK Assistant by ${marchio}.** A local`, `"author": "${marchio}",`,
-      `AppPublisher=${marchio}`, `SBK Assistant di ${marchio}, a codice aperto`, `<string>di ${marchio} · Copyright</string>`]) {
+    for (const ok of [`Copyright (c) 2026 ${marchio}`, `**${NOME}**, di ${marchio}. A local`, `"author": "${marchio}",`,
+      `AppPublisher=${marchio}`, `${NOME}, di ${marchio}, a codice aperto`, `<string>di ${marchio} · Copyright</string>`]) {
       assert.deepEqual(nomiNostriIn(ok), [], ok);
     }
     for (const no of [minuscolo, marchio.toUpperCase(), `info@${minuscolo}.com`, `nome.cognome@${marchio}.com`, `${minuscolo}.com`,
       `${marchio}.com`, `www.${marchio}.it`, `https://${minuscolo}.com/chi-siamo`, `${marchio}@gmail.com`, `mailto:${marchio}@x.it`,
-      `${marchio}_bot`, `team-${marchio}`, `C:\\Users\\${marchio}`, `/home/${marchio}/x`, `${marchio}/sbk`]) {
+      `${marchio}_bot`, `team-${marchio}`, `C:\\Users\\${marchio}`, `/home/${marchio}/x`, `${marchio}/progetto`]) {
       assert.deepEqual(nomiNostriIn(no), [minuscolo], no);
     }
   }

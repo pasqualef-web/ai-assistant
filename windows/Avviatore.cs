@@ -8,7 +8,7 @@
 // Con /cifra e /decifra fa da cassaforte per il pannello (lib/cassaforte.mjs): legge base64 dal canale d'ingresso e
 // scrive base64, cifrato o decifrato con DPAPI per l'utente corrente di Windows. Non accende niente.
 //
-// Configurazione e dati stanno in %LOCALAPPDATA%\Assistente AI (oppure nella cartella in JARVIS_SBK_CASA, se c'è).
+// Configurazione e dati stanno in %LOCALAPPDATA%\Assistente AI (oppure nella cartella in ASSISTENTE_CASA, se c'è).
 // Si compila con il compilatore C# che c'è in ogni Windows (.NET Framework 4), insieme a Finestra.cs e alle librerie
 // di WebView2: vedi costruisci.ps1. Con il simbolo PROVA (costruisci.ps1 -Prova) cartella e porta sono quelle di
 // prova, così una prova vera non tocca mai un assistente già installato sullo stesso PC.
@@ -42,7 +42,7 @@ static class Avviatore
 
     static string Casa()
     {
-        string scelta = Environment.GetEnvironmentVariable("JARVIS_SBK_CASA");
+        string scelta = Environment.GetEnvironmentVariable("ASSISTENTE_CASA");
         if (!string.IsNullOrEmpty(scelta) && Path.IsPathRooted(scelta)) return scelta;
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), NomeCartella);
     }
@@ -155,8 +155,8 @@ static class Avviatore
         p.WorkingDirectory = Path.Combine(app, "kit");
         p.UseShellExecute = false;
         p.CreateNoWindow = true;
-        p.EnvironmentVariables["JARVIS_SBK_CASA"] = casa;
-        p.EnvironmentVariables["JARVIS_SBK_CONFIG"] = Path.Combine(casa, "config.json");
+        p.EnvironmentVariables["ASSISTENTE_CASA"] = casa;
+        p.EnvironmentVariables["ASSISTENTE_CONFIG"] = Path.Combine(casa, "config.json");
         return Process.Start(p);
     }
 

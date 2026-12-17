@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Accende SBK Assistant: il pannello, il giro proattivo ogni tot minuti e l'esecutore degli ordini.
+// Accende l'assistente: il pannello, il giro proattivo ogni tot minuti e l'esecutore degli ordini.
 // Un processo solo, che fa una cosa alla volta. Si ferma con Ctrl+C (oppure con `node ferma.mjs`).
 //
 //   node avvia.mjs            accende e stampa l'indirizzo del pannello
 //   node avvia.mjs --apri     in più apre il pannello nel browser
-//   node avvia.mjs --da-capo  mette da parte lo stato di prima e rigenera i dati di esempio (solo con SBK finto)
+//   node avvia.mjs --da-capo  mette da parte lo stato di prima e rigenera i dati di esempio (solo in modalità esempio)
 //   node avvia.mjs --installato  l'assistente installato con l'installabile per Windows: la configurazione e i
-//                             dati stanno nella cartella in JARVIS_SBK_CASA (la mette l'avviatore), e il cervello
+//                             dati stanno nella cartella in ASSISTENTE_CASA (la mette l'avviatore), e il cervello
 //                             non parte da solo
 
 import fs from 'node:fs';
@@ -21,19 +21,15 @@ import { connettoreDiPrima } from './lib/collega/taskmanager.mjs';
 import { ambientePulito } from './cervello/sessione.mjs';
 import { apriDati } from './lib/dati.mjs';
 import { ErroreJarvis } from './lib/errori.mjs';
-import { leggiJson } from './lib/file.mjs';
 import { creaGiro } from './lib/giro.mjs';
-import { giornoLocale } from './lib/ore.mjs';
 import { creaEsecutore } from './lib/ordini.mjs';
 import { pulisciImmagini } from './lib/immagini.mjs';
-import { creaAdattatore } from './lib/sbk/adattatore.mjs';
-import { eLaSceltaDiPrima, sbkPerInstallato } from './lib/sbk/incluso.mjs';
 import { controllaSveglia } from './lib/sveglia.mjs';
 import { avviaServer } from './pannello/server.mjs';
 import { eIlProgrammaLanciato } from './lib/percorsi.mjs';
 
 /** I file di stato di Jarvis dentro `dati/`: sono gli unici che `--da-capo` sposta. */
-const STATO = ['chat.jsonl', 'ordini', 'giorno.json', 'bozze.json', 'task.json', 'task-stato.json', 'riunioni.json', 'decisioni.json', 'raffreddamento.json', 'persone.json', 'stato.json', 'aspetto.json', 'stile.json', 'memoria-dimenticati.json', 'immagini'];
+const STATO = ['chat.jsonl', 'ordini', 'giorno.json', 'bozze.json', 'task.json', 'task-stato.json', 'riunioni.json', 'decisioni.json', 'persone.json', 'stato.json', 'aspetto.json', 'stile.json', 'memoria-dimenticati.json', 'memoria', 'arrivi', 'esempio.json', 'immagini'];
 
 /** Mette da parte lo stato di prima in `dati/vecchi/<ora>/`: si sposta, non si cancella. */
 function mettiDaParte(cartellaDati) {
@@ -46,22 +42,15 @@ function mettiDaParte(cartellaDati) {
 }
 
 /**
- * Con SBK finto: genera i dati di esempio se mancano o se sono di un altro giorno (le riunioni di esempio
- * stanno a pochi minuti dal momento in cui si generano).
- * @returns {Promise<boolean>} vero se li ha generati
+ * In modalità esempio: scrive i dati inventati se mancano o se sono di un altro giorno (le riunioni di esempio stanno a
+ * pochi minuti dal momento in cui si generano). In modalità vero non fa niente: lì ci sono i dati della persona.
+ * @returns {Promise<boolean>} vero se li ha scritti
  */
 export async function preparaEsempio(config, { forza = false, adesso = new Date() } = {}) {
-  // con SBK vero (contratto `cli`) la cartella dati è sua: il generatore dei dati di esempio non ci entra mai,
-  // nemmeno se nella configurazione è rimasto `finto: true`
-  if (!config.sbk.finto || config.sbk.contratto === 'cli') return false;
-  const meta = leggiJson(path.join(config.sbk.cartellaDati, 'l3', 'meta.json'), null);
-  // generati oggi, ma da una versione di prima senza il riassunto della memoria, la conoscenza o la rete: si rifanno
-  const conRiassunto = fs.existsSync(path.join(config.sbk.cartellaDati, 'exports', 'contacts-summary.json'))
-    && fs.existsSync(path.join(config.sbk.cartellaDati, 'knowledge', 'entities', 'person'))
-    && fs.existsSync(path.join(config.sbk.cartellaDati, 'exports', 'network-graph.json'));
-  if (!forza && meta?.today === giornoLocale(adesso) && conRiassunto) return false;
-  const { prepara } = await import(new URL('./sbk-finto/prepara.mjs', import.meta.url).href);
-  await prepara({ dati: config.sbk.cartellaDati, adesso });
+  if (config.modo !== 'esempio') return false;
+  const { prepara, pronto } = await import(new URL('./esempio/prepara.mjs', import.meta.url).href);
+  if (!forza && pronto({ cartellaDati: config.cartellaDati, adesso, lingua: config.lingua })) return false;
+  prepara({ cartellaDati: config.cartellaDati, adesso, lingua: config.lingua });
   return true;
 }
 
@@ -73,11 +62,6 @@ export const PORTA_INSTALLATO = 4985;
  * (`casa`). Se la configurazione non c'è ancora la scrive: dati veri, senza task manager, la sua porta, e il file
  * dell'icona del collegamento sul Desktop. Le fonti le collega la persona dal benvenuto.
  *
- * SBK: sul Mac è incluso nell'app e acceso di serie (`sbk.incluso`, lib/sbk/incluso.mjs); su Windows ancora no
- * (`tipo: 'nessuno'`). Sul Mac, una configurazione scritta da una versione di prima con `sbk: { tipo: 'nessuno' }` (la
- * scelta che l'assistente faceva da solo fino alla 0.3.1) passa a SBK incluso: si cambia solo quella voce, il resto resta
- * com'è, e la configurazione di prima resta accanto in `config.json.prima-di-sbk`.
- *
  * Task manager: chi l'aveva collegato con una versione di prima (quando il programma ne conosceva uno solo, fisso nel
  * codice) lo ritrova collegato, senza scrivere niente a mano: `collegaTaskManagerDiPrima`.
  * @param {string} casa
@@ -86,9 +70,7 @@ export const PORTA_INSTALLATO = 4985;
  */
 export function preparaInstallato(casa, { piattaforma = process.platform, ambiente = process.env } = {}) {
   const file = path.join(casa, 'config.json');
-  const conSbk = piattaforma === 'darwin';
   if (fs.existsSync(file)) {
-    if (conSbk) accendiSbkDiPrima(casa, file);
     collegaTaskManagerDiPrima(casa, file, { piattaforma, ambiente });
     return file;
   }
@@ -99,34 +81,10 @@ export function preparaInstallato(casa, { piattaforma = process.platform, ambien
     pannello: { porta: PORTA_INSTALLATO },
     cartellaDati: path.join(casa, 'dati'),
     icona: path.join(casa, 'assistente.ico'),
-    sbk: conSbk ? sbkPerInstallato(casa) : { tipo: 'nessuno' },
     taskManager: { tipo: 'nessuno' },
   };
   fs.writeFileSync(file, `${JSON.stringify(grezzo, null, 2)}\n`, 'utf8');
   return file;
-}
-
-/**
- * L'aggiornamento di un assistente installato sul Mac prima di SBK incluso: se la sua configurazione ha ancora
- * `sbk: { tipo: 'nessuno' }` e nient'altro (scritto da noi al primo avvio), quella voce diventa SBK incluso. Una
- * configurazione che non si legge, o con un SBK scelto in un altro modo, non si tocca.
- */
-function accendiSbkDiPrima(casa, file) {
-  let testo;
-  let grezzo;
-  try {
-    testo = fs.readFileSync(file, 'utf8');
-    grezzo = JSON.parse(testo.replace(/^\uFEFF/, ''));
-  } catch {
-    return;
-  }
-  if (!grezzo || typeof grezzo !== 'object' || grezzo.installato !== true || !eLaSceltaDiPrima(grezzo.sbk)) return;
-  const copia = `${file}.prima-di-sbk`;
-  if (!fs.existsSync(copia)) fs.writeFileSync(copia, testo, 'utf8');
-  const nuovo = { ...grezzo, sbk: sbkPerInstallato(casa) };
-  const provvisorio = `${file}.nuovo`;
-  fs.writeFileSync(provvisorio, `${JSON.stringify(nuovo, null, 2)}\n`, 'utf8');
-  fs.renameSync(provvisorio, file);
 }
 
 /**
@@ -177,18 +135,15 @@ function apriNelBrowser(indirizzo) {
  * @param {object} cosa.config configurazione normalizzata
  * @param {(riga: string) => void} [cosa.scrivi] dove vanno le righe di stato (di base il terminale)
  * @param {() => Date} [cosa.orologio]
- * @param {object} [cosa.sbk] un adattatore al posto di quello vero (per le prove)
  * @returns {Promise<{ porta: number, indirizzo: string, token: string, giraOra: () => Promise<object>, quieto: () => Promise<void>, ferma: () => Promise<void> }>}
  */
-export async function avvia({ config, scrivi = (riga) => console.log(riga), orologio = () => new Date(), sbk }) {
+export async function avvia({ config, scrivi = (riga) => console.log(riga), orologio = () => new Date() }) {
   const dati = apriDati(config.cartellaDati, { orologio });
   // il segno del cervello rimasto dalla sera prima, con un pid che oggi è di un altro programma: se restasse, gli
   // ordini andrebbero a una sessione che non c'è
   if (ripulisciSegnoRimasto(dati)) scrivi('Tolto il segno di un cervello che non c\'è più (rimasto dallo spegnimento).');
-  const adattatore = sbk ?? creaAdattatore(config, { orologio });
-  // il giro del pannello è l'unico che lancia da solo la preparazione di SBK di ogni giorno (sbk.contenitore.ogniGiorno)
-  const giro = creaGiro({ config, dati, sbk: adattatore, orologio, preparaDaSola: true });
-  const esecutore = creaEsecutore({ config, dati, sbk: adattatore, giro, orologio });
+  const giro = creaGiro({ config, dati, orologio });
+  const esecutore = creaEsecutore({ config, dati, giro, orologio });
 
   let fermo = false;
   let prossimo = null;
@@ -229,7 +184,6 @@ export async function avvia({ config, scrivi = (riga) => console.log(riga), orol
   const server = await avviaServer({
     config,
     dati,
-    sbk: adattatore,
     giro,
     orologio,
     info: () => ({ prossimo, inCorso: giro.inCorso() }),
@@ -309,21 +263,21 @@ async function principale() {
 
   const vero = argomenti.includes('--vero');
   const installato = argomenti.includes('--installato');
-  let fileConfig = process.env.JARVIS_SBK_CONFIG;
+  let fileConfig = process.env.ASSISTENTE_CONFIG;
   if (installato) {
-    const casa = process.env.JARVIS_SBK_CASA;
-    if (!casa || !path.isAbsolute(casa)) throw new ErroreJarvis('«--installato» vuole in JARVIS_SBK_CASA il percorso completo della cartella dell\'assistente (lo mette l\'avviatore).', { codice: 2 });
+    const casa = process.env.ASSISTENTE_CASA;
+    if (!casa || !path.isAbsolute(casa)) throw new ErroreJarvis('«--installato» vuole in ASSISTENTE_CASA il percorso completo della cartella dell\'assistente (lo mette l\'avviatore).', { codice: 2 });
     fileConfig = preparaInstallato(casa);
   }
   const { config, file } = caricaConfig({ file: fileConfig, vero });
   // chi parte da qui (la finestra del cervello aperta dalla pagina, i comandi) legge la stessa configurazione
-  process.env.JARVIS_SBK_CONFIG = file;
+  process.env.ASSISTENTE_CONFIG = file;
   // in modalità vero il cervello parte con il pannello: le fonti dei connettori le legge lui. L'assistente installato
   // no: Slack, posta e calendario li legge il pannello, e il cervello (una sessione del piano Claude) non parte da solo
   const conCervello = !installato && (config.modo === 'vero' || argomenti.includes('--cervello'));
 
   if (argomenti.includes('--da-capo')) {
-    if (!config.sbk.finto) throw new ErroreJarvis('«--da-capo» vale solo con i dati di esempio: con i dati veri non tocco niente.', { codice: 2 });
+    if (config.modo !== 'esempio') throw new ErroreJarvis('«--da-capo» vale solo con i dati di esempio: con i dati veri non tocco niente.', { codice: 2 });
     const dove = mettiDaParte(config.cartellaDati);
     if (dove) console.log(`Stato di prima messo da parte in ${dove}`);
     // le scelte di prima (il nome, i colori, la home) sono andate con lo stato: si torna ai valori di base
@@ -331,7 +285,7 @@ async function principale() {
   }
   console.log(`${config.nome} · modalità ${config.modo === 'vero' ? 'VERO (fonti vere, sola lettura)' : 'esempio'} · configurazione: ${path.basename(file)}`);
   if (await preparaEsempio(config, { forza: argomenti.includes('--da-capo') })) {
-    console.log(`Dati di esempio di SBK generati in ${config.sbk.cartellaDati} (sostituto di prova, non è SBK)`);
+    console.log(`Dati di esempio, inventati, scritti in ${config.cartellaDati}`);
   }
 
   // con il cervello nello stesso terminale lo schermo è di Claude Code: le righe di stato vanno in un file

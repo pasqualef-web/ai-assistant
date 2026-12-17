@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Spegne SBK Assistant acceso con `node avvia.mjs` (oppure, con `--vero`, quello acceso con `node avvia.mjs --vero`):
+// Spegne l'assistente acceso con `node avvia.mjs` (oppure, con `--vero`, quello acceso con `node avvia.mjs --vero`):
 // pannello, giro e, se c'è, la sessione del cervello.
 //
 // Chiede lo spegnimento lasciando un file nella cartella dei dati: il processo acceso lo vede, chiude la sessione
@@ -14,6 +14,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { caricaConfig } from './lib/config.mjs';
 import { ErroreJarvis } from './lib/errori.mjs';
+import { NOME } from './lib/nome.mjs';
 
 /** La prova che il pannello dà per una sfida: HMAC-SHA256 con il suo segreto (pannello/server.mjs, `provaPing`). */
 function provaAttesa(segreto, sfida) {
@@ -21,11 +22,12 @@ function provaAttesa(segreto, sfida) {
 }
 
 /**
- * Vero se a rispondere è il pannello di questa cartella: la prova torna con il segreto. Un pannello di una versione di
- * prima, che non conosce la sfida, si riconosce come prima dal suo `jarvis` e dal `pid`.
+ * Vero se a rispondere è il pannello di questa cartella: ha la voce `jarvis` (quello che c'è scritto cambia da una
+ * versione all'altra) e la prova torna con il segreto. Un pannello di una versione di prima, che non conosce la sfida,
+ * si riconosce da `jarvis` e dal `pid`.
  */
 function eLui(chi, segreto, sfida) {
-  if (!chi || chi.jarvis !== 'sbk') return false;
+  if (typeof chi?.jarvis !== 'string' || !chi.jarvis) return false;
   if (typeof chi.prova !== 'string') return chi.prova === undefined && Number.isInteger(chi.pid);
   if (!segreto) return false;
   const attesa = Buffer.from(provaAttesa(segreto, sfida));
@@ -77,13 +79,13 @@ const pausa = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 try {
   const argomenti = process.argv.slice(2);
   if (argomenti.some((a) => a !== '--vero')) throw new ErroreJarvis('Uso: node ferma.mjs [--vero]', { codice: 2 });
-  const { config } = caricaConfig({ file: process.env.JARVIS_SBK_CONFIG, vero: argomenti.includes('--vero') });
+  const { config } = caricaConfig({ file: process.env.ASSISTENTE_CONFIG, vero: argomenti.includes('--vero') });
   const sfida = () => crypto.randomBytes(24).toString('hex');
   const segreto = leggiSegreto(config.cartellaDati);
   const prima = sfida();
   const chi = await ping(config.porta, prima);
   if (!chi) {
-    console.log(`Sulla porta ${config.porta} non risponde nessuno: SBK Assistant è già spento.`);
+    console.log(`Sulla porta ${config.porta} non risponde nessuno: ${NOME} è già spento.`);
   } else if (!eLui(chi, segreto, prima)) {
     console.log(`Sulla porta ${config.porta} risponde un altro programma: non lo tocco.`);
     process.exitCode = 1;
@@ -99,15 +101,15 @@ try {
     }
     const pid = spento ? null : pidDelPannello(config.cartellaDati, chi);
     if (spento) {
-      console.log('SBK Assistant spento.');
+      console.log(`${NOME} spento.`);
     } else if (pid) {
       // una versione che non guarda la richiesta, oppure bloccata: si ferma il processo del pannello
       fs.rmSync(richiesta, { force: true });
       process.kill(pid);
-      console.log(`SBK Assistant spento (processo ${pid} fermato). Se c'era una sessione del cervello aperta, chiudila a mano.`);
+      console.log(`${NOME} spento (processo ${pid} fermato). Se c'era una sessione del cervello aperta, chiudila a mano.`);
     } else {
       fs.rmSync(richiesta, { force: true });
-      console.log('SBK Assistant non si è spento e non so quale processo fermare: chiudilo dalla Gestione attività (node.exe).');
+      console.log(`${NOME} non si è spento e non so quale processo fermare: chiudilo dalla Gestione attività (node.exe).`);
       process.exitCode = 1;
     }
   }

@@ -15,7 +15,8 @@ The most important protections are:
   token of its data folder;
 - the hook that judges every tool call of the brain (`cervello/ganci/freno.mjs`) and the sandbox on macOS, when the
   brakes are on;
-- credentials of connected sources never leave the data folder, and never appear in pages, errors or logs;
+- credentials of connected sources are stored only in the data folder, go only to the service they belong to, and never
+  appear in pages, errors or logs;
 - the build pins and verifies everything it downloads.
 
 A way around any of these is a vulnerability. So is a way for text the assistant reads (a message, an email, a web

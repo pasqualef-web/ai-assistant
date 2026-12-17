@@ -1,4 +1,4 @@
-// Prove della scheda «Il tuo SBK, il tuo Jarvis, i tuoi md» (pannello/pubblico/arrivi.js): la porta spenta e accesa
+// Prove della scheda «Un altro assistente e i tuoi md» (pannello/pubblico/arrivi.js): la porta spenta e accesa
 // con il comando da copiare, l'importazione dei md con i limiti detti in pagina, la cassetta con l'anteprima, le voci
 // bloccate, quello che si è tenuto, il registro, i connettori dell'altra parte; i portati in «La tua memoria»; la
 // scelta dei file prima di leggerli (estensione, grandezza, quanti). Funzioni pure, niente browser, dati inventati.
@@ -33,7 +33,7 @@ function arriviVuoti() {
   };
 }
 
-/** Un md importato dalla pagina in attesa, con una regola bloccata, e il tuo SBK già tenuto. */
+/** Un md importato dalla pagina in attesa, con una regola bloccata, e il tuo Jarvis già tenuto. */
 function arriviPieni() {
   const a = arriviVuoti();
   a.porta = { ...a.porta, acceso: true, dal: '2026-12-03T15:00:00.000Z' };
@@ -48,16 +48,17 @@ function arriviPieni() {
     ],
     altre: 46,
   }];
-  a.tenuti = [{ id: 'porta-il-tuo-sbk', nome: 'il tuo SBK', via: 'porta', conti: { persone: 20, fatti: 41 }, ultima: '2026-12-03T14:00:00.000Z' }];
+  a.tenuti = [{ id: 'porta-il-tuo-jarvis', nome: 'il tuo Jarvis', via: 'porta', conti: { persone: 20, fatti: 41 }, ultima: '2026-12-03T14:00:00.000Z' }];
   a.tenutiVoci = [
     { id: 't1', origine: 'pagina-claude', nomeOrigine: 'i tuoi md', via: 'pagina', tipo: 'regola', titolo: 'Niente punto e virgola', sotto: 'Come parlarmi', file: 'progetto/CLAUDE.md', tenuta: '2026-12-03T10:00:00.000Z' },
     { id: 't2', origine: 'porta-jarvis', nomeOrigine: 'Jarvis', via: 'porta', tipo: 'ricordo', titolo: 'Mario Rossi segue Acme', sotto: 'un riferimento', file: 'memory/mario.md', tenuta: '2026-12-02T10:00:00.000Z' },
     { id: 't3', origine: 'porta-jarvis', nomeOrigine: 'Jarvis', via: 'porta', tipo: 'documento', titolo: 'Passaggio del 2/12', sotto: 'handoffs/x.md', file: 'handoffs/x.md', tenuta: '2026-12-02T10:00:00.000Z' },
     { id: 't4', origine: 'porta-jarvis', nomeOrigine: 'Jarvis', via: 'porta', tipo: 'persona', titolo: 'Giulia Conti', tenuta: '2026-12-02T10:00:00.000Z' },
+    { id: 't5', origine: 'porta-jarvis', nomeOrigine: 'Jarvis', via: 'porta', tipo: 'fatto', titolo: 'Marco Ferri preferisce le call al mattino', tenuta: '2026-12-02T10:00:00.000Z' },
   ];
   a.registro = [
     { quando: '2026-12-03T15:20:00.000Z', nome: 'memoria', via: 'pagina', azione: 'arrivo', quante: { regole: 35, ricordi: 12, documenti: 3 }, segretiTolti: 2, scartate: 0 },
-    { quando: '2026-12-03T14:00:00.000Z', nome: 'il tuo SBK', via: 'porta', azione: 'tieni', quante: { persone: 20, fatti: 41 }, segretiTolti: 0, scartate: 0 },
+    { quando: '2026-12-03T14:00:00.000Z', nome: 'il tuo Jarvis', via: 'porta', azione: 'tieni', quante: { persone: 20, fatti: 41 }, segretiTolti: 0, scartate: 0 },
   ];
   a.connettori = [
     { origine: 'Jarvis', nome: 'slack', tipo: 'http', indirizzo: 'mcp.slack.example', gestito: 'slack' },
@@ -73,10 +74,10 @@ const conArrivi = (arrivi) => ({ ...vero(), arrivi });
 test('con i dati di esempio la scheda non c\'è; con i dati veri sta in Collega, dopo la memoria delle persone', () => {
   assert.equal(schedaArrivi(esempio(), ADESSO, V.uiVuota()), '');
   const senza = V.vistaCollega(esempio(), ADESSO);
-  assert.doesNotMatch(senza, /Il tuo SBK, il tuo Jarvis/);
+  assert.doesNotMatch(senza, /Un altro assistente e i tuoi md/);
   const html = V.vistaCollega(conArrivi(arriviVuoti()), ADESSO);
   assert.match(html, /data-k="arrivi"/);
-  assert.match(leggibile(html), /Il tuo SBK, il tuo Jarvis, i tuoi md/);
+  assert.match(leggibile(html), /Un altro assistente e i tuoi md/);
   // un server di prima, che non manda gli arrivi: niente sezione
   assert.doesNotMatch(V.vistaCollega(vero(), ADESSO), /data-k="arrivi"/);
 });
@@ -105,9 +106,7 @@ test('porta accesa: il comando pronto da copiare, come si toglie, i prompt in Cl
   assert.ok(t.includes(COMANDO), 'il comando intero, da copiare');
   assert.match(html, /data-azione="arrivi-copia"[^>]*data-cosa="aggiungi"/);
   assert.ok(t.includes('claude mcp remove -s user assistente-ai'));
-  assert.match(html, /\/mcp__assistente-ai__sincronizza-sbk/);
-  assert.match(html, /\/mcp__assistente-ai__sincronizza-jarvis/);
-  assert.match(html, /\/mcp__assistente-ai__manda-md/);
+  assert.deepEqual([...html.matchAll(/\/mcp__assistente-ai__([a-z-]+)/g)].map((m) => m[1]), ['sincronizza-jarvis', 'manda-md', 'travasa-jarvis']);
   assert.match(t, /Può collegarmi le fonti: spento/);
   assert.match(html, /data-azione="arrivi-fonti-accendi"/);
   assert.match(t, /Il valore non passa mai da Claude/);
@@ -124,7 +123,7 @@ test('porta accesa: il comando pronto da copiare, come si toglie, i prompt in Cl
   a.porta.comando.prompt = [{ comando: '/mcp__mia-porta__travasa-jarvis', cosa: 'tutto dal tuo Jarvis' }];
   const altro = schedaArrivi(conArrivi(a), ADESSO, V.uiVuota());
   assert.match(altro, /\/mcp__mia-porta__travasa-jarvis/);
-  assert.doesNotMatch(altro, /__sincronizza-sbk/);
+  assert.doesNotMatch(altro, /__sincronizza-jarvis/);
   // fonti accese
   a.porta.fonti = true;
   assert.match(leggibile(schedaArrivi(conArrivi(a), ADESSO, V.uiVuota())), /Può collegarmi le fonti: acceso/);
@@ -193,12 +192,12 @@ test('quello che hai tenuto, con «Dimentica tutto quello che è arrivato da …
   const html = schedaArrivi(conArrivi(arriviPieni()), ADESSO, V.uiVuota());
   const t = leggibile(html);
   assert.match(t, /Quello che hai tenuto/);
-  assert.match(t, /Da «il tuo SBK» dalla porta/);
+  assert.match(t, /Da «il tuo Jarvis» dalla porta/);
   assert.match(t, /20 persone e 41 fatti/);
-  assert.match(html, /data-azione="arrivi-chiedi-dimentica"[^>]*data-origine="porta-il-tuo-sbk"/);
-  assert.match(t, /Dimentica tutto quello che è arrivato da «il tuo SBK»/);
-  const chiesto = leggibile(schedaArrivi(conArrivi(arriviPieni()), ADESSO, { ...V.uiVuota(), arriviDimentica: 'porta-il-tuo-sbk' }));
-  assert.match(chiesto, /Sicuro\? Tolgo tutto quello che è arrivato da «il tuo SBK»: dalla memoria, dai documenti e, alla prossima preparazione, dai dati di SBK/);
+  assert.match(html, /data-azione="arrivi-chiedi-dimentica"[^>]*data-origine="porta-il-tuo-jarvis"/);
+  assert.match(t, /Dimentica tutto quello che è arrivato da «il tuo Jarvis»/);
+  const chiesto = leggibile(schedaArrivi(conArrivi(arriviPieni()), ADESSO, { ...V.uiVuota(), arriviDimentica: 'porta-il-tuo-jarvis' }));
+  assert.match(chiesto, /Sicuro\? Tolgo tutto quello che è arrivato da «il tuo Jarvis», dalla memoria e dai documenti\. Non si torna indietro\./);
   assert.match(chiesto, /Sì, dimentica/);
 });
 
@@ -207,7 +206,7 @@ test('il registro: quando, da chi, quanti, i segreti tolti; mai testi', () => {
   const t = leggibile(html);
   assert.match(html, /data-k="arrivi-registro"/);
   assert.match(t, /memoria dalla pagina · arrivato: 35 regole, 12 ricordi e 3 documenti · tolti 2 segreti/);
-  assert.match(t, /il tuo SBK dalla porta · tenuto: 20 persone e 41 fatti/);
+  assert.match(t, /il tuo Jarvis dalla porta · tenuto: 20 persone e 41 fatti/);
 });
 
 test('i connettori dell\'altra parte: quelli gestiti con la strada di Collega, gli altri non ancora gestiti', () => {
@@ -228,7 +227,7 @@ test('una fonte collegata dalla porta lo dice nella sua scheda in Collega', () =
   assert.match(leggibile(collega), /Collegata da Jarvis 5 min fa: si scollega/);
 });
 
-test('in «La tua memoria»: regole, ricordi e documenti portati, con l\'origine e «Dimentica»; anche a memoria vuota', () => {
+test('in «La tua memoria»: regole, ricordi, persone, fatti e documenti portati, con l\'origine e «Dimentica»; anche a memoria vuota', () => {
   const d = conArrivi(arriviPieni());
   const blocco = bloccoTenuti(d, ADESSO, V.uiVuota());
   const t = leggibile(blocco);
@@ -239,8 +238,9 @@ test('in «La tua memoria»: regole, ricordi e documenti portati, con l\'origine
   assert.match(t, /I tuoi documenti 1/);
   assert.match(t, /Il cervello li può cercare e leggere, solo in lettura/);
   assert.match(blocco, /data-azione="arrivi-dimentica-voce" data-id="t1"/);
-  // le persone non stanno qui (vanno in SBK)
-  assert.doesNotMatch(t, /Giulia Conti/);
+  // le persone e i fatti che sapeva l'altro assistente
+  assert.match(t, /Le persone che hai portato 1 Chi conosce l'altro assistente, con quello che sa di loro\. Giulia Conti arrivato da «Jarvis» il 2\/12 Dimentica/);
+  assert.match(t, /I fatti che hai portato 1 Quello che l'altro assistente sa delle persone con cui lavori\. Marco Ferri preferisce le call al mattino arrivato da «Jarvis» il 2\/12 Dimentica/);
   // a memoria vuota il blocco c'è lo stesso
   d.tuaMemoria = { vuota: true };
   const vista = V.vistaMemoria(d, ADESSO);
@@ -380,10 +380,10 @@ test('le azioni: Tieni manda tutte o solo le scelte; porta, fonti, tieni sempre,
   assert.deepEqual(chiamate.at(-1)[1], { azione: 'porta', acceso: true });
   await azioneArrivi('arrivi-fonti-spegni', b(), ctx);
   assert.deepEqual(chiamate.at(-1)[1], { azione: 'porta-fonti', acceso: false });
-  azioneArrivi('arrivi-chiedi-dimentica', b({ origine: 'porta-il-tuo-sbk' }), ctx);
-  assert.equal(stato.ui.arriviDimentica, 'porta-il-tuo-sbk');
-  await azioneArrivi('arrivi-dimentica', b({ origine: 'porta-il-tuo-sbk' }), ctx);
-  assert.deepEqual(chiamate.at(-1)[1], { azione: 'dimentica-origine', origine: 'porta-il-tuo-sbk' });
+  azioneArrivi('arrivi-chiedi-dimentica', b({ origine: 'porta-il-tuo-jarvis' }), ctx);
+  assert.equal(stato.ui.arriviDimentica, 'porta-il-tuo-jarvis');
+  await azioneArrivi('arrivi-dimentica', b({ origine: 'porta-il-tuo-jarvis' }), ctx);
+  assert.deepEqual(chiamate.at(-1)[1], { azione: 'dimentica-origine', origine: 'porta-il-tuo-jarvis' });
   assert.equal(stato.ui.arriviDimentica, '');
   await azioneArrivi('arrivi-dimentica-voce', b({ id: 't1' }), ctx);
   assert.deepEqual(chiamate.at(-1)[1], { azione: 'dimentica-voce', id: 't1' });

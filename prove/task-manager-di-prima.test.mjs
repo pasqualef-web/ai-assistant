@@ -23,7 +23,7 @@ const SEGRETI = ['segreto-nel-token-123', 'chiave-nell-indirizzo-456', 'parola-n
  * manager), la scelta «collegato» salvata dalla pagina «Collega», e il Claude Code della persona con il connettore.
  */
 function installatoDiPrima(t, { scelta = { acceso: true, server: 'acme-tasks', esito: 'ok', messaggio: PROVA_RIUSCITA }, connettori, config = {}, progetto = null } = {}) {
-  const cartella = cartellaTemporanea(t, 'sbk-task-di-prima-');
+  const cartella = cartellaTemporanea(t, 'assistente-task-di-prima-');
   const casa = path.join(cartella, 'Assistente AI');
   const home = path.join(cartella, 'casa');
   fs.mkdirSync(path.join(casa, 'dati'), { recursive: true });
@@ -34,7 +34,7 @@ function installatoDiPrima(t, { scelta = { acceso: true, server: 'acme-tasks', e
     pannello: { porta: 4985 },
     cartellaDati: path.join(casa, 'dati'),
     icona: path.join(casa, 'assistente.ico'),
-    sbk: { tipo: 'nessuno' },
+    sbk: { tipo: 'nessuno' }, // la 0.6 scriveva anche questo blocco: oggi si ignora, e resta com'è
     taskManager: { tipo: 'nessuno' },
     cervello: { ambiente: {} },
     ...config,
@@ -163,7 +163,7 @@ test('non si tocca niente quando non c\'è niente da portare, o la configurazion
 });
 
 test('connettoreDiPrima da sola: niente senza la scelta accesa, e il Claude Code non si legge nemmeno', (t) => {
-  const cartella = cartellaTemporanea(t, 'sbk-task-di-prima-');
+  const cartella = cartellaTemporanea(t, 'assistente-task-di-prima-');
   // nessun file di Claude Code: se lo leggesse, non cambierebbe niente; ma senza scelta non ci arriva
   assert.equal(connettoreDiPrima({ cartellaDati: cartella, ambiente: { HOME: cartella }, casa: cartella }), null);
   assert.equal(connettoreDiPrima({ cartellaDati: null, ambiente: { HOME: cartella }, casa: cartella }), null);

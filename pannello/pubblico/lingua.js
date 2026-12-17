@@ -152,7 +152,7 @@ function cerca(testo, livello = 0) {
 function cercaDavvero(testo, livello) {
   const esattamente = esatta(testo);
   if (esattamente !== null) return esattamente;
-  // i pezzi di una riga: «cerchia attiva · ultimo contatto ieri · Globex». Quelli che non si conoscono sono nomi e titoli.
+  // i pezzi di una riga: «3 contatti · ultimo contatto ieri · Globex». Quelli che non si conoscono sono nomi e titoli.
   // Un « · » fra virgolette sta dentro un titolo, e lì non si taglia
   if (testo.replace(/«[^»]*»/g, '').includes(' · ')) {
     const pezzi = testo.split(/ · (?![^«]*»)/);
@@ -191,6 +191,33 @@ function intera(testo, livello) {
   return dentro === null ? null : virgolette(m[1]) + dentro + virgolette(m[3]);
 }
 
+// Quello che il programma trova da solo, a cervello spento (testoPerLaChat in lib/ricerca.mjs): le sue parole si
+// traducono, i titoli e i testi che riporta no. Sotto una persona il testo è la sua scheda, con le etichette nostre.
+const TROVATO = 'Ecco cosa ho trovato nella tua conoscenza (';
+const TIPI = new Set(['documento', 'regola', 'ricordo', 'fatto', 'persona', 'task', 'chat']);
+const ETICHETTE = { 'Azienda': 'Company', 'Altri nomi': 'Other names', 'Fatti': 'Facts', 'Ruoli': 'Roles', 'Promesse': 'Promises', 'Si è parlato di': 'Talked about' };
+const NELLA_SCHEDA = new RegExp(`(^|\\s)(${Object.keys(ETICHETTE).join('|')}):`, 'gu');
+
+/** «15/12/2026» → «15 Dec 2026»: in inglese il giorno e il mese si scambierebbero. */
+function dataInCifre(testo) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(testo);
+  const mese = m && Object.values(MESI_BREVI)[m[2] - 1];
+  return mese ? `${m[1]} ${mese} ${m[3]}` : null;
+}
+
+function trovato(testo) {
+  let persona = false;
+  return testo.split('\n').map((riga) => {
+    if (riga.startsWith('· ')) {
+      const pezzi = riga.slice(2).split(/ · (?![^«]*»)/);
+      persona = pezzi[0] === 'persona';
+      return `· ${pezzi.map((p) => (p.startsWith('«') ? virgolette(p) : esatta(p) ?? dataInCifre(p) ?? p.replace(/^(.+, )?da (?=\S)/u, '$1from '))).join(' · ')}`;
+    }
+    if (riga.startsWith('  ')) return persona ? riga.replace(NELLA_SCHEDA, (_, prima, e) => `${prima}${ETICHETTE[e]}:`) : riga;
+    return cerca(riga) ?? riga;
+  }).join('\n');
+}
+
 const virgolette = (testo) => testo.replace(/«/g, '“').replace(/»/g, '”');
 
 const ricordate = new Map();
@@ -202,7 +229,7 @@ export function inInglese(frase) {
   const gia = ricordate.get(testo);
   if (gia !== undefined) return gia;
   // una riga alla volta: un messaggio della chat può averne più d'una
-  const fuori = testo.split('\n').map((riga) => {
+  const fuori = testo.startsWith(TROVATO) ? trovato(testo) : testo.split('\n').map((riga) => {
     const m = /^(\s*)(.*?)(\s*)$/su.exec(riga);
     const pulita = m[2].replace(/\s+/g, ' ');
     if (!pulita) return riga;
@@ -232,7 +259,7 @@ export function htmlInInglese(html, traduci = inInglese) {
   let citate = false; // nell'elenco delle fonti di una risposta: il titolo di un'email resta com'è, la data no
   const frase = (testo) => {
     if (colore && Object.hasOwn(COLORI, testo)) return COLORI[testo];
-    return citate ? testo.split(' · ').map((p) => data(p) ?? p).join(' · ') : traduci(testo);
+    return citate ? testo.split(' · ').map((p, i, tutti) => data(p) ?? dataInCifre(p) ?? (!i && tutti[1] && TIPI.has(p) ? traduci(p) : p)).join(' · ') : traduci(testo);
   };
   for (const { 0: pezzo, index } of intero.matchAll(/<!--[\s\S]*?-->|<[^>]*>|[^<]+/g)) {
     if (pezzo[0] !== '<') {
@@ -268,8 +295,8 @@ export function htmlInInglese(html, traduci = inInglese) {
     const suo = / translate="no"/.test(pezzo);
     fuori += suo ? pezzo : pezzo.replace(ATTRIBUTI, (_, prima, valore, dopo) => prima + proteggi(frase(leggi(valore))) + dopo);
     const daFermare = FERMI.has(nome) || suo || (/ lang="/.test(pezzo) && nome !== 'html') || classi.some((c) => DELLE_PERSONE.has(c)) ||
-      // nella chat: le parole della persona, e le risposte di SBK, che hanno sotto le loro fonti
-      (classi.includes('messaggio-testo') && (daTu || /^[^<]*<\/p><[a-z]+ class="fonti/.test(intero.slice(index + pezzo.length))));
+      // nella chat: le parole della persona, e le risposte del cervello, che hanno sotto le loro fonti
+      (classi.includes('messaggio-testo') && (daTu || (!intero.startsWith(TROVATO, index + pezzo.length) && /^[^<]*<\/p><[a-z]+ class="fonti/.test(intero.slice(index + pezzo.length)))));
     if (classi.includes('fonti') && nome === 'ul') citate = true;
     if (daFermare && !vuoto) fermo = { nome, aperti: 1 };
   }

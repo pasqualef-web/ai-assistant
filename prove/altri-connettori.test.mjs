@@ -67,7 +67,7 @@ function installato(t, { permessi = null, fonti = undefined } = {}) {
   const file = path.join(casa, 'config.json');
   fs.writeFileSync(file, JSON.stringify({
     modo: 'vero', installato: true, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: dati,
-    sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno', connettore: CONNETTORE_TASK }, protetti: { cartelle: [], porte: [] },
+    taskManager: { tipo: 'nessuno', connettore: CONNETTORE_TASK }, protetti: { cartelle: [], porte: [] },
     cervello: { comando: [process.execPath, path.join(RADICE, 'prove', 'finti', 'claude-finto.mjs')] },
     ...(fonti ? { fonti } : {}),
   }));
@@ -175,14 +175,14 @@ test('freno: un connettore a richiesta acceso legge soltanto, con qualunque inte
 
 test('il cervello: «stato» elenca i connettori a richiesta e come si usano; «cosa-leggere» dice di non leggerli nel giro', async (t) => {
   const { file, dati } = installato(t);
-  const ambiente = { JARVIS_SBK_CONFIG: file };
+  const ambiente = { ASSISTENTE_CONFIG: file };
   let config = carica(file);
-  assert.ok(!/Connettori a richiesta/.test(await esegui(['stato'], { config, sbk: {}, ambiente, orologio: () => ADESSO })));
+  assert.ok(!/Connettori a richiesta/.test(await esegui(['stato'], { config, ambiente, orologio: () => ADESSO })));
   await guardaConnettori({ cartellaDati: dati, taskManager: TASK_MANAGER_FINTO, programma: 'claude', esegui: eseguiFinto(USCITA), adesso: ADESSO });
   accendiARichiesta(dati, 'claude_ai_Notion', ADESSO);
   accendiARichiesta(dati, 'claude_ai_Google_Drive', ADESSO);
   config = carica(file);
-  const stato = await esegui(['stato'], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  const stato = await esegui(['stato'], { config, ambiente, orologio: () => ADESSO });
   assert.match(stato, /Connettori a richiesta \(accesi dalla persona in «Collega»\): claude\.ai Notion \(mcp__claude_ai_Notion__…: da provare\), claude\.ai Google Drive \(mcp__claude_ai_Google_Drive__…: da provare\)\./);
   assert.match(stato, /La prima volta che ne usi uno «da provare», prima di leggere passa i nomi di TUTTI i suoi strumenti che vedi: node \.\.\/jarvis\.mjs a-richiesta <server> --strumenti/);
   assert.match(stato, /solo quando un ordine della chat, una domanda o un brief lo chiede; mai nel giro «fonti»/);
@@ -190,7 +190,7 @@ test('il cervello: «stato» elenca i connettori a richiesta e come si usano; «
   // con Slack «con Claude» il giro c'è: i connettori a richiesta no
   segnaVerifica(dati, 'slack', { esito: 'ok', messaggio: 'ok', nome: 'claude.ai Slack', server: 'claude_ai_Slack' }, ADESSO);
   config = carica(file);
-  const cosa = await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  const cosa = await esegui(['cosa-leggere'], { config, ambiente, orologio: () => ADESSO });
   assert.match(cosa, /Connettori a richiesta: claude\.ai Notion .* NON leggerli in questo giro/);
   assert.ok(!cosa.includes('fonte notion'));
 });
@@ -203,7 +203,7 @@ async function pannello(t, { uscita = USCITA, gh = null, eseguiGh = null, fonti 
   const dati = apriDati(config.cartellaDati);
   const fintoEsegui = eseguiFinto(uscita);
   const server = await avviaServer({
-    config, dati, sbk: null, giro: null, info: () => ({}), orologio: () => ADESSO,
+    config, dati, giro: null, info: () => ({}), orologio: () => ADESSO,
     // il connettore del task manager c'è (finto): la prova non guarda i file di Claude Code di questo computer
     collegamento: { claudeCode: () => ({ trovato: true, collegato: true }), connettoreTask: () => ({ trovato: true, server: 'acme-tasks', tipo: 'http' }), esegui: fintoEsegui, trovaGh: () => gh, ...(eseguiGh ? { eseguiGh } : {}) },
   });

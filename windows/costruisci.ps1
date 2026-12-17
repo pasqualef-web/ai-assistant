@@ -7,7 +7,8 @@
 #
 # Si costruisce solo da un commit: se nel worktree ci sono modifiche non committate o file nuovi lo script si ferma, e
 # il kit esce da `git archive HEAD`. Nel kit vanno solo i file che l'installato usa (windows\kit.json): niente prove,
-# niente configurazioni di esempio, niente cervello, niente appunti o chiavi lasciati nella cartella.
+# niente configurazioni di esempio, niente appunti o chiavi lasciati nella cartella. Il nome del progetto, scritto fra
+# le informazioni dell'installabile, viene da lib\nome.mjs.
 # Node e WebView2 hanno versione e impronta SHA-256 fissate qui sotto; in più node.exe deve essere firmato dalla
 # OpenJS Foundation e le librerie di WebView2 da Microsoft.
 #
@@ -35,7 +36,7 @@ function Trova([string]$nome, [string[]]$candidati) {
     foreach ($c in $candidati) { if ($c -and (Test-Path $c)) { return $c } }
     $comando = Get-Command $nome -ErrorAction SilentlyContinue
     if ($comando) { return $comando.Source }
-    throw "Non trovo ${nome}: installalo dal suo sito ufficiale (vedi docs/diario-sviluppo.md, «L'installabile per Windows»)."
+    throw "Non trovo ${nome}: installalo dal suo sito ufficiale (vedi docs/GUIDA.md, «L'installabile per Windows»)."
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 # Da uno zip si prendono solo i file che servono (percorso nello zip → file di arrivo), senza scompattare tutto: così
@@ -88,6 +89,12 @@ Estrai $fileZip @{ "$dentroZip/node.exe" = (Join-Path $app 'node\node.exe'); "$d
 Firmato (Join-Path $app 'node\node.exe') 'OpenJS Foundation'
 Write-Host "Node: $zip (impronta e firma controllate)"
 
+# il nome del progetto, scritto solo in lib\nome.mjs: lo legge il Node appena preso. Finisce nell'installabile e passa
+# dalla riga di comando: solo caratteri semplici
+$nodeExe = Join-Path $app 'node\node.exe'
+$progetto = "$(& $nodeExe -e 'import(process.argv[1]).then((m) => console.log(m.NOME.trim()))' ([Uri](Join-Path $radice 'lib\nome.mjs')).AbsoluteUri)".Trim()
+if ($LASTEXITCODE -ne 0 -or $progetto -notmatch '^[A-Za-z0-9][A-Za-z0-9 .-]{0,59}$') { throw 'lib\nome.mjs non dice il nome del progetto (lettere, numeri, spazi, punti e trattini)' }
+
 # 1b. WebView2, per la finestra: il pacchetto ufficiale da nuget.org, con l'impronta fissata sopra; dentro, le tre
 # librerie che servono, ognuna firmata da Microsoft
 $pacchetto = Join-Path $cache "microsoft.web.webview2.$WebView2.nupkg"
@@ -128,7 +135,6 @@ Remove-Item $archivioKit
 Write-Host "Kit: $($scelti.Count) file, dal commit $commit"
 
 # 3. l'icona di base e l'avviatore, con la versione di questa costruzione
-$nodeExe = Join-Path $app 'node\node.exe'
 & $nodeExe (Join-Path $qui 'icona.mjs') (Join-Path $build 'assistente.ico')
 if ($LASTEXITCODE -ne 0) { throw 'icona non disegnata' }
 Copy-Item (Join-Path $build 'assistente.ico') (Join-Path $app 'assistente.ico')
@@ -144,7 +150,7 @@ $nomeSetup = if ($Prova) { "Assistente-AI-Prova-Setup-$Versione" } else { "Assis
 [string[]]$variante = @(if ($Prova) { '/DAppName=Assistente AI Prova', '/DAppGuid=9C3D5E1A-7B2F-4A60-8E4D-2F1B6C9A0D37', "/DCartella=$nomeBuild", "/DUscita=$nomeSetup" })
 Push-Location $qui
 try {
-    & $iscc /Q "/DAppVersion=$Versione" @variante installabile.iss
+    & $iscc /Q "/DAppVersion=$Versione" "/DProgetto=$progetto" @variante installabile.iss
     if ($LASTEXITCODE -ne 0) { throw 'installabile non riuscito' }
 } finally {
     Pop-Location
@@ -152,7 +158,7 @@ try {
 $uscita = Join-Path $build "$nomeSetup.exe"
 $mb = [math]::Round((Get-Item $uscita).Length / 1MB, 1)
 
-# 5. l'impronta del setup, in un file accanto: chi lo riceve la confronta prima di installare (docs/diario-sviluppo.md)
+# 5. l'impronta del setup, in un file accanto: chi lo riceve la confronta prima di installare (docs/GUIDA.md)
 $impronta = (Get-FileHash $uscita -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$uscita.sha256", "$impronta  $nomeSetup.exe`n", (New-Object Text.UTF8Encoding $false))
 Write-Host "Fatto: $uscita ($mb MB), dal commit $commit"

@@ -31,15 +31,14 @@ async function accendi(t, { prove } = {}) {
     persona: 'Anna Verdi',
     pannello: { porta: 0 },
     cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 },
-    sbk: { tipo: 'nessuno' },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 },
     taskManager: { tipo: 'nessuno' },
     fonti: { minuti: 15, orario: SEMPRE, github: { attivo: false } },
     protetti: { cartelle: [], porte: [] },
   }, cartella);
   const orologio = orologioFinto(ADESSO);
   const dati = apriDati(config.cartellaDati, { orologio });
-  const server = await avviaServer({ config, dati, sbk: null, giro: null, orologio, info: () => ({}), collegamento: { dirette: prove } });
+  const server = await avviaServer({ config, dati, giro: null, orologio, info: () => ({}), collegamento: { dirette: prove } });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);

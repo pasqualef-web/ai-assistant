@@ -257,7 +257,7 @@ test('nessuno strumento della porta accende Automatico o scrive i permessi e gli
   const d = path.join(casa, 'dati');
   fs.mkdirSync(d, { recursive: true });
   const file = path.join(casa, 'config.json');
-  fs.writeFileSync(file, `${JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4999 }, cartellaDati: d, taskManager: { tipo: 'nessuno' }, sbk: { tipo: 'nessuno' } }, null, 2)}\n`);
+  fs.writeFileSync(file, `${JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4999 }, cartellaDati: d, taskManager: { tipo: 'nessuno' } }, null, 2)}\n`);
   // la scelta della persona: Manuale, niente acceso; gli invii senza code
   const permessi = `${JSON.stringify({ file: { acceso: false, cartelle: [] }, invii: { automatico: false } })}\n`;
   const invii = `${JSON.stringify({ invii: [] })}\n`;
@@ -294,7 +294,7 @@ test('A1: «tieni sempre» dalla porta vale solo con il segno della pagina, mai 
   const d = path.join(casa, 'dati');
   fs.mkdirSync(d, { recursive: true });
   const file = path.join(casa, 'config.json');
-  fs.writeFileSync(file, `${JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4999 }, cartellaDati: d, taskManager: { tipo: 'nessuno' }, sbk: { tipo: 'nessuno' } }, null, 2)}\n`);
+  fs.writeFileSync(file, `${JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4999 }, cartellaDati: d, taskManager: { tipo: 'nessuno' } }, null, 2)}\n`);
   // il segno nasce accendendo la porta, resta spegnendo e riaccendendo, e la pagina lo mette nel comando da copiare
   const { segno } = scriviPorta(d, { acceso: true }, ADESSO);
   assert.match(segno, /^[0-9a-f]{24}$/);
@@ -308,7 +308,7 @@ test('A1: «tieni sempre» dalla porta vale solo con il segno della pagina, mai 
     const c = apriClient({ config: file, argomenti: ['--config', file, ...altri] });
     t.after(() => c.chiudi());
     await c.presentati();
-    return c.strumento('manda_fatti', { sistema: 'il mio sbk', fatti: [{ persona: 'anna@esempio.example', testo }] });
+    return c.strumento('manda_fatti', { sistema: 'il mio archivio', fatti: [{ persona: 'anna@esempio.example', testo }] });
   };
   // un client senza il segno, o con un segno sbagliato, che si presenta con lo stesso nome: aspetta il «Tieni»
   const senza = await manda([], 'Ha un cane di nome Fido');
@@ -391,7 +391,7 @@ test('dalla porta: Slack con la frase di configura senza aprire file, e le carte
   const d = path.join(supporto, 'dati');
   fs.mkdirSync(d, { recursive: true });
   const file = path.join(supporto, 'config.json');
-  fs.writeFileSync(file, `${JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4999 }, cartellaDati: d, taskManager: { tipo: 'nessuno' }, sbk: { tipo: 'nessuno' } }, null, 2)}\n`);
+  fs.writeFileSync(file, `${JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4999 }, cartellaDati: d, taskManager: { tipo: 'nessuno' } }, null, 2)}\n`);
   scriviPorta(d, { acceso: true }, ADESSO);
   scriviPorta(d, { fonti: true }, ADESSO);
   // un .env in una cartella che la persona ha chiuso in «Cosa può fare» (l'host è questo computer: niente internet)
@@ -467,7 +467,7 @@ test('A1, seconda passata: con il segno un nome preso in prestito non cambia nie
   const d = path.join(casa, 'dati');
   fs.mkdirSync(d, { recursive: true });
   const file = path.join(casa, 'config.json');
-  fs.writeFileSync(file, `${JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4999 }, cartellaDati: d, taskManager: { tipo: 'nessuno' }, sbk: { tipo: 'nessuno' } }, null, 2)}\n`);
+  fs.writeFileSync(file, `${JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4999 }, cartellaDati: d, taskManager: { tipo: 'nessuno' } }, null, 2)}\n`);
   const { segno } = scriviPorta(d, { acceso: true }, ADESSO);
   const client = async (conSegno) => {
     const c = apriClient({ config: file, argomenti: ['--config', file, ...(conSegno ? ['--origine', segno] : [])] });
@@ -477,7 +477,7 @@ test('A1, seconda passata: con il segno un nome preso in prestito non cambia nie
   };
   const conIlSegno = await client(true);
   const senzaSegno = await client(false);
-  const fatto = (testo) => ({ sistema: 'Il mio SBK', fatti: [{ persona: 'anna@esempio.example', testo }] });
+  const fatto = (testo) => ({ sistema: 'Il mio archivio', fatti: [{ persona: 'anna@esempio.example', testo }] });
   const senzaNome = (r) => JSON.stringify({ ...r.structuredContent, origine: undefined });
   // a interruttore spento: con il segno e un nome preso in prestito tutto aspetta
   await conIlSegno.strumento('manda_fatti', fatto('Ha un cane di nome Fido'));
@@ -496,7 +496,7 @@ test('A1, seconda passata: con il segno un nome preso in prestito non cambia nie
   assert.equal(acceso2.structuredContent.giaViste, 1);
   for (const r of [spento1, spento2, acceso1, acceso2]) assert.doesNotMatch(JSON.stringify(r), /tieni sempre|già tenute|uguali a quelle|tenuteSubito/i);
   // a interruttore acceso le regole non entrano da sole, nemmeno con il segno
-  const md = await conIlSegno.strumento('manda_documenti', { sistema: 'Il mio SBK', documenti: [{ percorso: 'CLAUDE.md', testo: '## Tono\n- Rispondi in italiano, corto.\n' }] });
+  const md = await conIlSegno.strumento('manda_documenti', { sistema: 'Il mio archivio', documenti: [{ percorso: 'CLAUDE.md', testo: '## Tono\n- Rispondi in italiano, corto.\n' }] });
   assert.equal(md.isError, undefined, JSON.stringify(md));
   assert.doesNotMatch(portatiPerIlCervello(d), /Rispondi in italiano/);
   // senza il segno, anche acceso, aspetta

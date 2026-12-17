@@ -34,10 +34,10 @@ const QUI = path.dirname(fileURLToPath(import.meta.url));
  * `CLAUDECODE` e quelle di Orca): sono quelle che dicono a Claude Code con quale account e in quale cartella di
  * configurazione lavorare, o che la farebbero nascere come figlia di un'altra sessione. Così l'account non si
  * eredita mai dal terminale da cui parte. Poi si aggiungono quelle scritte in `cervello.ambiente` della
- * configurazione, che vanno solo a questo processo, e la configurazione di SBK Assistant.
+ * configurazione, che vanno solo a questo processo, e la configurazione dell'assistente.
  *
  * @param {object} ambiente l'ambiente del terminale
- * @param {string} fileConfig il file di configurazione di SBK Assistant
+ * @param {string} fileConfig il file di configurazione dell'assistente
  * @param {object} [suoAmbiente] `cervello.ambiente` della configurazione
  */
 export function ambientePulito(ambiente, fileConfig, suoAmbiente = {}) {
@@ -55,7 +55,7 @@ export function ambientePulito(ambiente, fileConfig, suoAmbiente = {}) {
     pulito[nome] = valore;
   }
   // i comandi lanciati dalla sessione e il gancio devono leggere la stessa configurazione di chi l'ha accesa
-  pulito.JARVIS_SBK_CONFIG = fileConfig;
+  pulito.ASSISTENTE_CONFIG = fileConfig;
   return pulito;
 }
 
@@ -147,7 +147,7 @@ export async function sessione({ config, fileConfig, ambiente = process.env, std
   const account = typeof config.cervello.ambiente?.CLAUDE_CONFIG_DIR === 'string' && config.cervello.ambiente.CLAUDE_CONFIG_DIR.trim()
     ? config.cervello.ambiente.CLAUDE_CONFIG_DIR : null;
   dati.scriviCervello(process.pid, { account });
-  // la sessione si riconosce dall'ora di accensione: l'attesa che lancerà la porta con sé (JARVIS_SBK_SESSIONE), così
+  // la sessione si riconosce dall'ora di accensione: l'attesa che lancerà la porta con sé (ASSISTENTE_SESSIONE), così
   // una finestra di Claude rimasta aperta da prima non può prendersi la sveglia di questa
   const suaSessione = dati.leggiCervello()?.dal;
   const pulisci = () => dati.togliCervello(process.pid);
@@ -162,8 +162,8 @@ export async function sessione({ config, fileConfig, ambiente = process.env, std
     const codice = await new Promise((resolve, reject) => {
       const figlio = spawn(programma, [...primi, ...argomentiSessione(config, fileImpostazioni)], {
         cwd: QUI,
-        // JARVIS_SBK_FRENI: come erano i freni all'accensione, per il gancio quando non riesce a leggere la configurazione
-        env: { ...suoAmbiente, JARVIS_SBK_FRENI: freniAccesi(config) ? 'accesi' : 'spenti', ...(suaSessione ? { JARVIS_SBK_SESSIONE: suaSessione } : {}) },
+        // ASSISTENTE_FRENI: come erano i freni all'accensione, per il gancio quando non riesce a leggere la configurazione
+        env: { ...suoAmbiente, ASSISTENTE_FRENI: freniAccesi(config) ? 'accesi' : 'spenti', ...(suaSessione ? { ASSISTENTE_SESSIONE: suaSessione } : {}) },
         stdio,
         windowsHide: false,
       });
@@ -220,7 +220,7 @@ if (eIlProgrammaLanciato(import.meta.url)) {
   try {
     const argomenti = process.argv.slice(2);
     if (argomenti.some((a) => a !== '--vero')) throw new ErroreJarvis('Uso: node cervello/sessione.mjs [--vero]', { codice: 2 });
-    const { config, file } = caricaConfig({ file: process.env.JARVIS_SBK_CONFIG, vero: argomenti.includes('--vero') });
+    const { config, file } = caricaConfig({ file: process.env.ASSISTENTE_CONFIG, vero: argomenti.includes('--vero') });
     process.exitCode = await sessione({ config, fileConfig: file });
   } catch (errore) {
     console.error(errore instanceof ErroreJarvis ? errore.message : errore);

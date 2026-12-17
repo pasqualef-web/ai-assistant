@@ -1,4 +1,4 @@
-// Prove dei comandi da terminale (`jarvis.mjs`), con un SBK in memoria.
+// Prove dei comandi da terminale (`jarvis.mjs`), con i dati di esempio dell'assistente.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,60 +9,75 @@ import { RADICE } from '../lib/config.mjs';
 import { apriDati } from '../lib/dati.mjs';
 import { ErroreJarvis } from '../lib/errori.mjs';
 import { esegui } from '../jarvis.mjs';
-import { prepara as preparaSostituto } from '../sbk-finto/prepara.mjs';
-import { cartellaTemporanea, configDiProva, orologioFinto, sbkInMemoria } from './aiuti.mjs';
+import { cartellaTemporanea, configDiProva, orologioFinto, riempiDiEsempi } from './aiuti.mjs';
 
-function prepara(t) {
+function prepara(t, { esempi = true } = {}) {
   const cartella = cartellaTemporanea(t);
   const config = configDiProva(cartella);
   const orologio = orologioFinto();
-  const sbk = sbkInMemoria(orologio);
-  return { comando: (...argomenti) => esegui(argomenti, { config, orologio, sbk }), sbk };
+  if (esempi) riempiDiEsempi(config, orologio);
+  return { cartella, config, orologio, comando: (...argomenti) => esegui(argomenti, { config, orologio }) };
 }
 
-test('giorno, persona, cerca, raffreddamento, rispondere, bozza: chiedono a SBK e stampano in chiaro', async (t) => {
+test('giorno, persona, cerca, bozza: leggono la memoria dell\'assistente e stampano in chiaro', async (t) => {
   const { comando } = prepara(t);
 
   const giorno = await comando('giorno');
-  assert.match(giorno, /^Il giorno · 2026-03-12\n\nGlobex sent a markup/);
-  assert.match(giorno, /\nURGENTE\n- Globex terms\. Giulia Conti sent a markup last night\.\n {2}Da fare: reply before Thursday\./);
-  assert.match(giorno, /\nLE STORIE DI OGGI\n/);
+  assert.match(giorno, /^Il giorno · 2026-03-12\n\nGlobex ha rimandato il term sheet/);
+  assert.match(giorno, /\nURGENTE\n- Rinnovo Globex\. Giulia Conti ha scritto ieri sera: [^\n]+\n {2}Da fare: Rispondi prima della call\./);
+  assert.match(giorno, /\nOGGI\n- Pilota Acme\. /);
 
   const persona = await comando('persona', 'Giulia', 'Conti');
-  assert.match(persona, /^Giulia Conti · Globex\ngiulia\.conti@globex\.example\nPunteggio: 81,2\nUltimo contatto: 2026-03-11 \(ieri\)/);
-  assert.match(persona, /Ruoli nel tempo:\n- Head of Partnerships · Globex \(dal 2026-01-01\)\n- Partnerships Manager · Globex \(fino al 2025-12-31\) → poi Head of Partnerships/);
-  assert.match(persona, /Promesse aperte:\n- Send the revised quote \(entro il 2026-03-13\)/);
-  assert.match(await comando('persona', 'Mario Rossi'), /Storia: SBK non l'ha su disco/);
+  assert.match(persona, /^Giulia Conti · Globex\ngiulia\.conti@globex\.example\nUltimo contatto: 2026-03-11 \(ieri\)\n/);
+  assert.match(persona, /\nRuoli nel tempo:\n- Responsabile partnership · Globex\n/);
+  assert.match(persona, /\nPromesse aperte:\n- Rispondere sui due punti aperti [^\n]+ \(entro il 2026-03-12\)\n/);
+  assert.match(persona, /\nUltimi contatti:\n- 2026-03-11 · email · Term sheet, le nostre note\n- 2026-03-09 · calendario · /);
+  assert.match(persona, /\nNote: Segue il rinnovo di Globex\./);
+  // la stessa scheda con l'email, o con una parte del nome che è solo sua
+  assert.equal(await comando('persona', 'giulia.conti@globex.example'), persona);
+  assert.equal(await comando('persona', 'giulia'), persona);
 
-  const cerca = await comando('cerca', 'What is open on Globex?');
-  assert.match(cerca, /^Two points are still open.*\n\nFonti:\n- email · 2026-03-11 · Term sheet markup$/s);
-  assert.equal(await comando('cerca', 'zzz'), 'SBK non ha trovato niente su questo.');
-
-  const freddi = await comando('raffreddamento');
-  assert.match(freddi, /^Chiara Fontana · inner · 2,1 volte il suo ritmo · going cold\n/);
-  assert.match(freddi, /Avvisi di oggi: 3 su 5$/);
-
-  const rispondere = await comando('rispondere');
-  assert.match(rispondere, /^Giulia Conti · «Term sheet markup» · ricevuta ieri · bozza non ancora preparata\n/);
+  const cerca = await comando('cerca', 'Globex pagamento');
+  assert.match(cerca, /persona · «Giulia Conti» · [^\n]+ · scheda della persona\n/);
+  assert.match(cerca, /documento · «Rinnovo Globex › La nostra posizione» · globex-renewal\.md/);
+  assert.match(await comando('cerca', 'zzz'), /non c'è niente su «zzz»\. Non inventare/);
 
   const bozza = await comando('bozza', 'Giulia Conti');
-  assert.match(bozza, /^A: giulia\.conti@globex\.example\nOggetto: Re: Term sheet markup\n\nHi Giulia/);
-  assert.match(bozza, /Fondata su 14 messaggi\.\nÈ una bozza: l'assistente non invia mai niente\.$/);
+  assert.match(bozza, /^A: giulia\.conti@globex\.example\nOggetto: Re: Term sheet, le nostre note\n\nCiao Giulia/);
+  assert.match(bozza, /\n\nÈ una bozza: la rivede e la manda la persona, dal pannello\.$/);
+  assert.match(await comando('bozza', 'Emma Clarke'), /^Non c'è una bozza pronta per «Emma Clarke»: le bozze le prepara il cervello/);
 });
 
-test('giro, task, punto, resoconto, stato', async (t) => {
+test('con la memoria vuota i comandi lo dicono, senza inventare', async (t) => {
+  const { comando } = prepara(t, { esempi: false });
+  assert.match(await comando('giorno'), /^Il riassunto del giorno non c'è ancora: lo prepara il cervello/);
+  assert.equal(await comando('persona', 'Giulia Conti'), 'Di «Giulia Conti» non c\'è una scheda.');
+  assert.match(await comando('cerca', 'Globex'), /non c'è niente su «Globex»/);
+  assert.match(await comando('bozza', 'Giulia Conti'), /^Non c'è una bozza pronta per «Giulia Conti»/);
+});
+
+test('i documenti di esempio si elencano e si aprono con l\'id che dà «cerca»', async (t) => {
   const { comando } = prepara(t);
-  assert.equal(await comando('stato'), 'Modalità: esempio\nNessun giro fatto finora.');
+  assert.match(await comando('documenti'), /^2 documenti portati dalla persona/);
+  const id = /globex-renewal\.md[^\n]* · id ([0-9a-f]{16})/.exec(await comando('cerca', 'Globex pagamento'))?.[1];
+  assert.ok(id, 'cerca dice l\'id del documento');
+  assert.match(await comando('documento', id), /24 mesi, con la revisione del prezzo ogni anno/);
+});
+
+test('giro, task, punto, resoconto, prossimo, stato', async (t) => {
+  const { comando } = prepara(t);
+  const memoria = /\nMemoria dei contatti: \d+ riunioni \(dal \d{4}-\d{2}-\d{2} al \d{4}-\d{2}-\d{2}\), \d+ messaggi \(dal \d{4}-\d{2}-\d{2} al \d{4}-\d{2}-\d{2}\), 0 altri contatti; 16 persone$/;
+  assert.match(await comando('stato'), /^Modalità: esempio\nNessun giro fatto finora\.\n/);
+  assert.match(await comando('stato'), memoria);
   assert.match(await comando('task'), /fai prima un giro/);
 
   const giro = await comando('giro');
-  assert.match(giro, /^ok {6}giorno\n/);
+  assert.match(giro, /^ok {6}riunioni\n/);
   assert.match(giro, /\n\nGiro: ok\.$/);
 
   const task = await comando('task');
-  assert.match(task, /^\[aspetta te\] SBK Q1 · Prep · Globex call {2}\(task_prep1\)\n {4}Brief pronto/);
-  assert.match(task, /\[in corso\] ES-12 · Preparare la proposta per il pilota Acme {2}\(man_ES-12\)\n {4}non ancora iniziato/);
-  assert.match(await comando('rispondere'), /Giulia Conti .* bozza pronta\n/);
+  assert.match(task, /^\[in corso\] ES-12 · Preparare la proposta per il pilota Acme {2}\(man_ES-12\)\n {4}non ancora iniziato\n/);
+  assert.match(task, /\[da fare\] ES-18 · Scrivere la guida di avvio per Initech {2}\(man_ES-18\)/);
 
   // per i task del task manager basta il codice
   assert.equal(await comando('punto', 'ES-12', 'Prima', 'stesura', 'pronta.'), 'Punto scritto.');
@@ -70,13 +85,19 @@ test('giro, task, punto, resoconto, stato', async (t) => {
 
   const resoconto = await comando('resoconto');
   assert.match(resoconto, /ES-12 · Preparare la proposta per il pilota Acme \[in corso\]\n {2}Scopo: Dare ad Acme una proposta chiara\.\n {2}Metodo: Scrivo la proposta e te la faccio rivedere\.\n {2}A che punto è: Prima stesura pronta\./);
-  assert.match(resoconto, /SBK · Reply · Giulia Conti, term sheet \[aspetta te\]\n {2}Scopo: Rispondere a Giulia Conti su «Term sheet markup»\./);
+
+  // il prossimo task, con quello che la memoria sa della persona
+  const prossimo = await comando('prossimo');
+  assert.match(prossimo, /^ES-12 · Preparare la proposta per il pilota Acme \[in corso\] {2}\(man_ES-12\)\nScopo: /);
+  assert.match(prossimo, /\n\nCosa so di Mario Rossi: Acme, ultimo contatto 2 giorni fa\.\nRuolo: Responsabile partnership · Acme\nPromessa aperta: Confermare la data di inizio del pilota \(entro il 2026-03-12\)\n/);
+  assert.match(prossimo, /\nDopo questo ce ne sono altri 1\.$/);
 
   assert.equal(await comando('punto', 'ES-12', '--togli'), 'Punto tolto.');
   assert.match(await comando('task'), /ES-12 · .*\n {4}non ancora iniziato/);
 
   const stato = await comando('stato');
-  assert.match(stato, /^Modalità: esempio\nUltimo giro: 2026-03-12 alle \d\d:\d\d · ok\nSBK: risponde\nCervello: spento\nTask aperti: 7 \(aspettano te: 3\)\nBozze pronte: 3\nDomande aperte: 1$/);
+  assert.match(stato, /^Modalità: esempio\nUltimo giro: 2026-03-12 alle \d\d:\d\d · ok\nCervello: spento\nTask aperti: 2 \(aspettano te: 0\)\nBozze pronte: 4\nDomande aperte: 1\n/);
+  assert.match(stato, memoria);
 });
 
 test('usi sbagliati: messaggio in italiano e codice 2', async (t) => {
@@ -85,8 +106,28 @@ test('usi sbagliati: messaggio in italiano e codice 2', async (t) => {
   await assert.rejects(() => comando('boh'), (e) => e.codice === 2 && /Comando sconosciuto: boh/.test(e.message));
   await assert.rejects(() => comando('punto'), (e) => e.codice === 2);
   await assert.rejects(() => comando('punto', 'task_nonesiste', 'x'), (e) => e.http === 404);
-  await assert.rejects(() => comando('persona', 'Nessuno'), (e) => /non conosce nessuno/.test(e.message));
+  assert.equal(await comando('persona', 'Nessuno'), 'Di «Nessuno» non c\'è una scheda.');
   assert.match(await comando('aiuto'), /^Uso: node jarvis\.mjs/);
+});
+
+test('ogni comando nominato nelle istruzioni del cervello esiste', async (t) => {
+  const { comando } = prepara(t);
+  const cervello = path.join(RADICE, 'cervello');
+  const procedure = path.join(cervello, '.claude', 'skills');
+  const testi = [path.join(cervello, 'CLAUDE.md'), ...fs.readdirSync(procedure).map((nome) => path.join(procedure, nome, 'SKILL.md'))];
+  const nominati = new Map();
+  for (const file of testi) {
+    // anche «giorno | task | resoconto | stato» su una riga sola
+    for (const m of fs.readFileSync(file, 'utf8').matchAll(/jarvis\.mjs ([a-z][a-z-]*(?: \| [a-z][a-z-]*)*)/g)) {
+      for (const nome of m[1].split(' | ')) nominati.set(nome, path.relative(RADICE, file));
+    }
+  }
+  assert.ok(nominati.size > 25, `solo ${nominati.size} comandi trovati`);
+  for (const [nome, dove] of nominati) {
+    // senza argomenti può dire che manca qualcosa, ma non che non lo conosce
+    if (nome === 'attendi') continue;
+    await comando(nome).catch((e) => assert.doesNotMatch(e.message, /Comando sconosciuto/, `«${nome}» (${dove})`));
+  }
 });
 
 test('da riga di comando: un uso sbagliato esce con codice 2 e scrive su stderr', () => {
@@ -102,59 +143,30 @@ test('da riga di comando: un uso sbagliato esce con codice 2 e scrive su stderr'
   assert.equal(errore.stdout, '');
 });
 
-test('persona: il cervello legge anche quello che SBK ha estratto (la sua conoscenza), per le risposte e le bozze', async (t) => {
-  const cartella = cartellaTemporanea(t);
-  const config = configDiProva(cartella);
-  const orologio = orologioFinto();
-  const comando = (...argomenti) => esegui(argomenti, { config, orologio, sbk: sbkInMemoria(orologio) });
-  // prima della preparazione lo dice
-  assert.match(await comando('persona', 'Giulia Conti'), /\n\nConoscenza di SBK: non ancora preparata\.\n\nRete di SBK: non ancora pronta \(la fa la preparazione con l'immagine jarvis-sbk:0\.2\)\.$/);
-  // con la conoscenza (quella del sostituto: persone inventate nella forma di SBK vero)
-  preparaSostituto({ dati: config.sbk.cartellaDati, adesso: '2026-03-12T10:00:00Z' });
-  const giulia = await comando('persona', 'Giulia Conti');
-  assert.match(giulia, /\n\nConoscenza di SBK \(aggiornata il \d{4}-\d{2}-\d{2}\):\nAzienda: Globex \(dall'assistente\)\nRuolo: .+ \(dall'assistente\)\nEmail: giulia\.conti@globex\.example\nPrimo e ultimo contatto per canale:\n- Email: dal \d{4}-\d{2}-\d{2} al \d{4}-\d{2}-\d{2}\n- Riunioni: /);
-  // la classe interna di SBK non arriva al cervello
-  assert.doesNotMatch(giulia, /classe|persona\n/);
-  // chi può presentartela, dalla rete di SBK: Giulia la conosci già (le strade sono provate in rete.test.mjs)
-  assert.match(giulia, /\n\nChi può presentartela: nessuno serve, vi conoscete già \(/);
-});
-
-test('riunione: per il brief del cervello, chi c\'è secondo SBK e la bozza già compilata, scritta solo in cervello/lavori', async (t) => {
-  const cartella = cartellaTemporanea(t);
-  const config = configDiProva(cartella);
-  const orologio = orologioFinto();
-  const comando = (...argomenti) => esegui(argomenti, { config, orologio, sbk: sbkInMemoria(orologio) });
+test('riunione: per il brief del cervello, chi c\'è e la bozza da completare, scritta solo in cervello/lavori', async (t) => {
+  const { cartella, config, orologio, comando } = prepara(t);
   const dati = apriDati(config.cartellaDati, { orologio });
   dati.salvaRiunioni([{ id: 'r1', titolo: 'Globex call', inizio: '2026-03-12T10:00:00.000Z', minuti: 30, argomento: 'Globex term sheet', link: null, partecipanti: [
     { nome: 'Giulia Conti', email: 'giulia.conti@globex.example' },
     { nome: 'Ada Nuova', email: 'ada.nuova@altrove.example' },
   ] }]);
-  // prima della preparazione di SBK: nessuno è noto, e il comando dice perché
-  const prima = await comando('riunione', 'r1');
-  assert.match(prima, /\n\nChi c'è, secondo SBK: 2 persone \(2 nuove per te\)\./);
-  assert.match(prima, /\nDi SBK non c'è ancora la memoria, la conoscenza e la rete: «nuova per te» può voler dire solo che SBK non l'ha preparata\.$/);
-  // un brief che si dice «con SBK» quando SBK non sa niente: il pannello non ci crede
-  const lavori = path.join(config.radice, 'cervello', 'lavori');
-  await comando('riunione', 'r1', '--bozza', 'lavori/brief.json');
-  const finto = path.join(lavori, 'brief.json');
-  fs.writeFileSync(finto, JSON.stringify({ ...JSON.parse(fs.readFileSync(finto, 'utf8')), conSbk: true }));
-  assert.equal(await comando('brief', 'r1', finto), 'Brief salvato: 2 partecipanti.');
-  assert.equal('conSbk' in dati.leggiRiunioni()[0].brief, false);
-  assert.match(dati.chat().at(-1).testo, /\(provvisorio, senza SBK\)\.$/);
-  // con i dati del sostituto (persone inventate nella forma di SBK vero)
-  preparaSostituto({ dati: config.sbk.cartellaDati, adesso: '2026-03-12T10:00:00Z' });
   const testo = await comando('riunione', 'r1');
-  assert.match(testo, /^Riunione «Globex call» · oggi alle \d\d:\d\d · 30 minuti · Globex term sheet\n\nChi c'è, secondo SBK: 2 persone \(1 la conosci, 1 nuova per te\)\.\n- Giulia Conti <giulia\.conti@globex\.example>: la conosci · cerchia [^\n]+ · Globex \(dall'assistente\)\n {2}Ruolo: [^\n]+ \(dall'assistente\)\n {2}Impegno aperto: [^\n]+ \(entro il 2026-03-12\)\n- Ada Nuova <ada\.nuova@altrove\.example>: nuova per te, SBK non ne sa niente$/);
-  assert.doesNotMatch(testo, /Di SBK non c'è ancora/);
-  // la bozza, in cervello/lavori (un percorso relativo vale da cervello/, come per il cervello); «brief» la accetta
-  // così com'è, dice che è partita da SBK e la toglie da lavori/
+  assert.match(testo, /^Riunione «Globex call» · oggi alle \d\d:\d\d · 30 minuti · Globex term sheet\n\nChi c'è oltre a te: 2 persone\.\n- Giulia Conti <giulia\.conti@globex\.example>\n- Ada Nuova <ada\.nuova@altrove\.example>\n/);
+  // di chi c'è già una scheda: il cervello parte da lì
+  assert.match(testo, /\nDi chi c'è già una scheda \(leggila con: persona "<nome>"\): Giulia Conti\.$/);
+  // la bozza, in cervello/lavori (un percorso relativo vale da cervello/, come per il cervello): nomi ed email, il resto
+  // lo completa il cervello; «brief» la accetta e la toglie da lavori/
+  const lavori = path.join(config.radice, 'cervello', 'lavori');
   const file = path.join(lavori, 'brief.json');
-  assert.match(await comando('riunione', 'r1', '--bozza', 'lavori/brief.json'), /\n\nBozza del brief scritta in lavori\/brief\.json: completa note e punti aperti dalle fonti/);
-  const bozza = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.deepEqual([bozza.conSbk, bozza.partecipanti.map((p) => p.nome), bozza.partecipanti[0].azienda, bozza.punti], [true, ['Giulia Conti', 'Ada Nuova'], 'Globex', null]);
+  assert.match(await comando('riunione', 'r1', '--bozza', 'lavori/brief.json'), /\n\nBozza del brief scritta in lavori\/brief\.json: completala con quello che trovi nelle schede e nelle fonti, poi passala a «brief»\.$/);
+  const vuoto = { azienda: null, ruolo: null, ultimoContatto: null, promesse: [], note: null };
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { partecipanti: [
+    { nome: 'Giulia Conti', email: 'giulia.conti@globex.example', ...vuoto },
+    { nome: 'Ada Nuova', email: 'ada.nuova@altrove.example', ...vuoto },
+  ], punti: null });
   assert.equal(await comando('brief', 'r1', file), 'Brief salvato: 2 partecipanti.');
-  assert.equal(dati.leggiRiunioni()[0].brief.conSbk, true);
-  assert.match(dati.chat().at(-1).testo, /^Il brief di «Globex call» è pronto in Oggi \(dal cervello, partendo da quello che sa SBK\)\.$/);
+  assert.deepEqual(dati.leggiRiunioni()[0].brief.partecipanti.map((p) => p.nome), ['Giulia Conti', 'Ada Nuova']);
+  assert.equal(dati.chat().at(-1).testo, 'Il brief di «Globex call» è pronto in Oggi.');
   assert.equal(fs.existsSync(file), false, 'importata, la bozza esce da lavori/');
   // fuori da cervello/lavori, la cartella stessa, un altro nome, una sottocartella, un collegamento: niente
   const altrove = path.join(cartella, 'altrove');
@@ -176,29 +188,8 @@ test('riunione: per il brief del cervello, chi c\'è secondo SBK e la bozza già
   await assert.rejects(() => comando('riunione', 'r1', '--altro', 'x'), (e) => e.codice === 2);
 });
 
-test('mattino: per il riassunto del giorno del cervello, quello che SBK sa per oggi', async (t) => {
-  const cartella = cartellaTemporanea(t);
-  const config = configDiProva(cartella);
-  const orologio = orologioFinto();
-  const comando = (...argomenti) => esegui(argomenti, { config, orologio, sbk: sbkInMemoria(orologio) });
-  const dati = apriDati(config.cartellaDati, { orologio });
-  dati.salvaRiunioni([{ id: 'r1', titolo: 'Globex call', inizio: '2026-03-12T10:00:00.000Z', minuti: 30, argomento: null, link: null, partecipanti: [
-    { nome: 'Giulia Conti', email: 'giulia.conti@globex.example' },
-    { nome: 'Ada Nuova', email: 'ada.nuova@altrove.example' },
-  ] }]);
-  // prima della preparazione di SBK: le riunioni ci sono, di chi c'è non si dice niente, e dice cosa manca
-  assert.match(await comando('mattino'), /^Il mattino secondo SBK \(2026-03-12\):\n- Riunioni: 1 riunione oggi, alle \d\d:\d\d \(«Globex call»\)\.\nDi SBK non c'è ancora la memoria, la conoscenza e la rete\.$/);
-  preparaSostituto({ dati: config.sbk.cartellaDati, adesso: '2026-03-12T10:00:00Z' });
-  const mattino = await comando('mattino');
-  assert.match(mattino, /^Il mattino secondo SBK \(2026-03-12\):\n- Riunioni: 1 riunione oggi, alle \d\d:\d\d \(«Globex call»\)\. Nuova per te: Ada Nuova\.(\n- [^\n]+)*$/);
-  assert.doesNotMatch(mattino, /Di SBK non c'è ancora/);
-});
-
 test('chi-sa: per il cervello, chi era nelle riunioni e nei messaggi su un argomento, con dove', async (t) => {
-  const cartella = cartellaTemporanea(t);
-  const config = configDiProva(cartella);
-  const orologio = orologioFinto();
-  const comando = (...argomenti) => esegui(argomenti, { config, orologio, sbk: sbkInMemoria(orologio) });
+  const { config, orologio, comando } = prepara(t, { esempi: false });
   apriDati(config.cartellaDati, { orologio }).salvaRiunioni([{ id: 'cal_1', titolo: 'Globex term sheet', inizio: '2026-03-10T10:00:00.000Z', minuti: 30, partecipanti: [
     { nome: 'Giulia Conti', email: 'giulia.conti@globex.example' },
   ] }]);
@@ -206,16 +197,4 @@ test('chi-sa: per il cervello, chi era nelle riunioni e nei messaggi su un argom
     'Sono titoli e partecipanti, non i testi.\n- Giulia Conti <giulia.conti@globex.example>: «Globex term sheet» (riunioni)');
   assert.equal(await comando('chi-sa', 'Initech'), 'Nelle riunioni e nei messaggi che ho visto non c\'è niente su «Initech».');
   await assert.rejects(() => comando('chi-sa'), (e) => e.codice === 2);
-});
-
-test('stato: anche gli avvisi di SBK, prima e dopo il primo giro', async (t) => {
-  const cartella = cartellaTemporanea(t);
-  const config = configDiProva(cartella);
-  const orologio = orologioFinto();
-  const comando = (...argomenti) => esegui(argomenti, { config, orologio, sbk: sbkInMemoria(orologio) });
-  assert.equal(await comando('stato'), 'Modalità: esempio\nNessun giro fatto finora.');
-  preparaSostituto({ dati: config.sbk.cartellaDati, adesso: '2026-03-12T10:00:00Z' });
-  assert.match(await comando('stato'), /^Modalità: esempio\nNessun giro fatto finora\.\nAvvisi di SBK:\n- 3 impegni entro domani: Giulia Conti, «[^»]+» entro oggi; Mario Rossi, «[^»]+» entro oggi; Mario Rossi, «[^»]+» entro domani\.$/);
-  await comando('giro');
-  assert.match(await comando('stato'), /\nDomande aperte: \d+\nAvvisi di SBK:\n- 3 impegni entro domani: /);
 });

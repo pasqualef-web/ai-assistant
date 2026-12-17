@@ -46,7 +46,7 @@ function installato(t, { permessi = null } = {}) {
   const file = path.join(casa, 'config.json');
   fs.writeFileSync(file, JSON.stringify({
     modo: 'vero', installato: true, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: dati,
-    sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno', connettore: CONNETTORE_TASK }, protetti: { cartelle: [], porte: [] },
+    taskManager: { tipo: 'nessuno', connettore: CONNETTORE_TASK }, protetti: { cartelle: [], porte: [] },
     cervello: { comando: [process.execPath, path.join(RADICE, 'prove', 'finti', 'claude-finto.mjs')] },
     fonti: { minuti: 15, orario: { giorni: [1, 2, 3, 4, 5, 6, 7], dalle: '00:00', alle: '23:59' } },
   }));
@@ -68,7 +68,7 @@ function fileLavori(t, nome, contenuto) {
 async function pannello(t, file) {
   const config = carica(file);
   const dati = apriDati(config.cartellaDati);
-  const server = await avviaServer({ config, dati, sbk: null, giro: null, info: () => ({}), orologio: () => ADESSO, collegamento: { claudeCode: () => ({ trovato: true, collegato: true }), trovaGh: () => null } });
+  const server = await avviaServer({ config, dati, giro: null, info: () => ({}), orologio: () => ADESSO, collegamento: { claudeCode: () => ({ trovato: true, collegato: true }), trovaGh: () => null } });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);
@@ -108,18 +108,18 @@ test('Gmail «Connected» ma senza accesso: «da provare» dopo la verifica, «d
   assert.equal(V.fontiDaCollegare(tutto).voci.find((v) => v.id === 'posta').stato, 'in-attesa', 'nella barra: in attesa, non collegata');
 
   // 2. la lettura del cervello trova solo gli strumenti per entrare (com'è successo dal vero)
-  const ambiente = { JARVIS_SBK_CONFIG: file };
+  const ambiente = { ASSISTENTE_CONFIG: file };
   let config = carica(file);
-  await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  await esegui(['cosa-leggere'], { config, ambiente, orologio: () => ADESSO });
   const esito = await esegui(['fonte', 'posta', fileLavori(t, 'posta-accesso', {
     autorizzare: true, strumenti: SOLO_ACCESSO,
     errore: 'connettore Gmail non autenticato in questo account: ci sono solo gli strumenti authenticate e complete_authentication',
-  })], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  })], { config, ambiente, orologio: () => ADESSO });
   assert.match(esito, /Gmail: da autorizzare/);
   // senza il segno «autorizzare» lo capisce lo stesso, dai nomi degli strumenti
   await esegui(['fonte', 'calendario', fileLavori(t, 'calendario-accesso', {
     strumenti: ['authenticate', 'complete_authentication'], finestre: [{ finestra: 'nuovo', completa: true }],
-  })], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  })], { config, ambiente, orologio: () => ADESSO });
   const scelte = leggiConnettori(dati);
   assert.equal(scelte.posta.blocco, 'autorizzare');
   assert.equal(scelte.calendario.blocco, 'autorizzare');
@@ -161,7 +161,7 @@ test('Gmail «Connected» ma senza accesso: «da provare» dopo la verifica, «d
     strumenti: [`${GMAIL}search_threads`, `${GMAIL}get_thread`, ...SOLO_ACCESSO],
     messaggi: [{ id: '<a1@acme.example>', thread: 't1', verso: 'ricevuto', quando: new Date(ADESSO.getTime() - 86400000).toISOString(), oggetto: 'Preventivo', persone: [{ nome: 'Mario Rossi', email: 'mario@acme.example' }] }],
     finestre: [{ finestra: 'nuovo', completa: true }], chiamate: 2,
-  })], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  })], { config, ambiente, orologio: () => ADESSO });
   assert.equal(leggiConnettori(dati).posta.blocco, null);
   p = await pannello(t, file);
   tutto = (await p.chiedi('/api/tutto')).json;
@@ -176,9 +176,9 @@ test('Slack «Connected» senza nessuno strumento che legge: «non utilizzabile�
   const { file, dati } = installato(t);
   segnaVerifica(dati, 'slack', { esito: 'ok', messaggio: 'ok', nome: SERVER.slack[0], server: SERVER.slack[1] }, ADESSO);
   let config = carica(file);
-  const ambiente = { JARVIS_SBK_CONFIG: file };
-  await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio: () => ADESSO });
-  const esito = await esegui(['fonte', 'slack', fileLavori(t, 'slack-senza', { strumenti: ['mcp__claude_ai_Slack__slack_send_message', 'mcp__claude_ai_Slack__slack_add_reaction'], messaggi: [] })], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  const ambiente = { ASSISTENTE_CONFIG: file };
+  await esegui(['cosa-leggere'], { config, ambiente, orologio: () => ADESSO });
+  const esito = await esegui(['fonte', 'slack', fileLavori(t, 'slack-senza', { strumenti: ['mcp__claude_ai_Slack__slack_send_message', 'mcp__claude_ai_Slack__slack_add_reaction'], messaggi: [] })], { config, ambiente, orologio: () => ADESSO });
   assert.match(esito, /Slack: il connettore non ha strumenti di lettura/);
   assert.equal(leggiConnettori(dati).slack.blocco, 'senza-lettura');
   const p = await pannello(t, file);
@@ -193,11 +193,10 @@ test('Slack «Connected» senza nessuno strumento che legge: «non utilizzabile�
   const orologio = orologioFinto(ADESSO.toISOString());
   const d = apriDati(config.cartellaDati, { orologio });
   config = carica(file);
-  const sbk = new Proxy({}, { get: (_o, nome) => async () => { throw new Error(`SBK non si chiama (${String(nome)})`); } });
-  const giro = creaGiro({ config, dati: d, sbk, orologio });
+  const giro = creaGiro({ config, dati: d, orologio });
   d.scriviCervello(process.pid);
   t.after(() => d.togliCervello(process.pid));
-  aggiungiRiga(path.join(config.cartellaDati, 'freno.jsonl'), { quando: orologio().toISOString(), esito: 'nega', cosa: 'Bash: echo prova-del-freno-di-jarvis-sbk', motivo: 'Prova del freno riuscita.', prova: true });
+  aggiungiRiga(path.join(config.cartellaDati, 'freno.jsonl'), { quando: orologio().toISOString(), esito: 'nega', cosa: 'Bash: echo prova-del-freno-dell-assistente', motivo: 'Prova del freno riuscita.', prova: true });
   await giro.gira();
   const aperti = () => d.ordiniPerCervello({ tutti: true }).filter((o) => o.tipo === 'fonti');
   assert.equal(aperti().length, 1, 'la prima lettura all\'accensione (Slack non è mai stato letto)');
@@ -254,22 +253,22 @@ test('gli altri connettori: «da provare» finché il cervello non li usa; con s
     visti: { quando: ADESSO.toISOString(), voci: [{ nome: 'claude.ai Notion', server: 'claude_ai_Notion', stato: 'ok' }, { nome: 'claude.ai Google Drive', server: 'claude_ai_Google_Drive', stato: 'ok' }] },
     accesi: [{ server: 'claude_ai_Notion', nome: 'claude.ai Notion', dal: ADESSO.toISOString() }, { server: 'claude_ai_Google_Drive', nome: 'claude.ai Google Drive', dal: ADESSO.toISOString() }],
   }));
-  const ambiente = { JARVIS_SBK_CONFIG: file };
+  const ambiente = { ASSISTENTE_CONFIG: file };
   const config = carica(file);
-  let stato = await esegui(['stato'], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  let stato = await esegui(['stato'], { config, ambiente, orologio: () => ADESSO });
   assert.match(stato, /claude\.ai Notion \(mcp__claude_ai_Notion__…: da provare\)/);
 
   // il cervello lo usa la prima volta: vede solo gli strumenti per entrare
-  const fuori = await esegui(['a-richiesta', 'claude_ai_Notion', '--strumenti', 'mcp__claude_ai_Notion__authenticate,mcp__claude_ai_Notion__complete_authentication'], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  const fuori = await esegui(['a-richiesta', 'claude_ai_Notion', '--strumenti', 'mcp__claude_ai_Notion__authenticate,mcp__claude_ai_Notion__complete_authentication'], { config, ambiente, orologio: () => ADESSO });
   assert.match(fuori, /«Notion»: segnato da autorizzare\. Non usarlo/);
   // l'altro ha strumenti che leggono: si usa
-  const ok = await esegui(['a-richiesta', 'claude_ai_Google_Drive', '--strumenti', 'search,fetch,create_file'], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  const ok = await esegui(['a-richiesta', 'claude_ai_Google_Drive', '--strumenti', 'search,fetch,create_file'], { config, ambiente, orologio: () => ADESSO });
   assert.match(ok, /«Google Drive»: 3 strumenti visti, 2 leggono/);
   assert.equal(leggiARichiesta(dati).accesi.find((a) => a.server === 'claude_ai_Notion').blocco, 'autorizzare');
-  stato = await esegui(['stato'], { config, sbk: {}, ambiente, orologio: () => ADESSO });
+  stato = await esegui(['stato'], { config, ambiente, orologio: () => ADESSO });
   assert.match(stato, /claude\.ai Notion \(mcp__claude_ai_Notion__…: DA AUTORIZZARE, non usarlo\), claude\.ai Google Drive \(mcp__claude_ai_Google_Drive__…\)/);
   // uno spento o mai acceso no
-  await assert.rejects(esegui(['a-richiesta', 'claude_ai_HubSpot', '--strumenti', 'search'], { config, sbk: {}, ambiente, orologio: () => ADESSO }), /non è fra i connettori a richiesta accesi/);
+  await assert.rejects(esegui(['a-richiesta', 'claude_ai_HubSpot', '--strumenti', 'search'], { config, ambiente, orologio: () => ADESSO }), /non è fra i connettori a richiesta accesi/);
 
   const p = await pannello(t, file);
   let tutto = (await p.chiedi('/api/tutto')).json;
@@ -297,12 +296,11 @@ test('il task manager collegato e mai letto: la prima lettura parte subito quand
   assert.equal(config.taskManager.tipo, 'fonti');
   const orologio = orologioFinto(new Date(ADESSO.getTime() + 60000).toISOString());
   const d = apriDati(config.cartellaDati, { orologio });
-  const sbk = new Proxy({}, { get: (_o, nome) => async () => { throw new Error(`SBK non si chiama (${String(nome)})`); } });
-  const giro = creaGiro({ config, dati: d, sbk, orologio });
+  const giro = creaGiro({ config, dati: d, orologio });
   const accendi = () => {
     d.togliCervello(process.pid);
     d.scriviCervello(process.pid);
-    aggiungiRiga(path.join(config.cartellaDati, 'freno.jsonl'), { quando: orologio().toISOString(), esito: 'nega', cosa: 'Bash: echo prova-del-freno-di-jarvis-sbk', motivo: 'Prova del freno riuscita.', prova: true });
+    aggiungiRiga(path.join(config.cartellaDati, 'freno.jsonl'), { quando: orologio().toISOString(), esito: 'nega', cosa: 'Bash: echo prova-del-freno-dell-assistente', motivo: 'Prova del freno riuscita.', prova: true });
   };
   t.after(() => d.togliCervello(process.pid));
   const aperti = () => d.ordiniPerCervello({ tutti: true }).filter((o) => o.tipo === 'fonti');

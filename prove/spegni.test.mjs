@@ -38,12 +38,11 @@ async function accendi(t, { installato = true, pannello = {} } = {}) {
     installato,
     pannello: { porta: 0, ...pannello },
     cartellaDati: path.join(cartella, 'dati'),
-    sbk: { tipo: 'nessuno' },
     taskManager: { tipo: 'nessuno' },
   }, cartella);
   const orologio = orologioFinto(ADESSO);
   const dati = apriDati(config.cartellaDati, { orologio });
-  const server = await avviaServer({ config, dati, sbk: null, giro: null, orologio, info: () => ({}) });
+  const server = await avviaServer({ config, dati, giro: null, orologio, info: () => ({}) });
   t.after(() => server.chiudi());
   const richiesta = path.join(config.cartellaDati, 'ferma.richiesta');
 

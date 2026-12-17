@@ -1,16 +1,21 @@
-// Prova dell'aggiornamento: l'assistente installato sopra la 0.1.5 o la 0.1.6 non fa ricollegare nessuna fonte e non
-// perde niente. Restano le credenziali (su Windows sigillate con DPAPI), il nome dell'assistente e il tuo, «Come scrivo»,
-// la memoria, la home, l'icona, la scelta del task manager e i suoi task. Il benvenuto non si rifà, e la home mostra le
-// fonti. Il task manager collegato torna collegato da solo: le versioni di prima non scrivevano quale fosse
-// («taskManager.connettore»), perché era fisso nel codice, e il primo avvio della versione nuova scrive il blocco con il
-// connettore che usavano (prove/task-manager-di-prima.test.mjs).
+// Prova dell'aggiornamento: l'assistente installato sopra una versione di prima (dalla 0.1.5 alla 0.6.4) non fa
+// ricollegare nessuna fonte e non perde niente. Restano la chat, le credenziali (su Windows sigillate con DPAPI), il nome
+// dell'assistente e il tuo, «Come scrivo», le schede, la memoria dei contatti, la home, l'icona, la scelta del task
+// manager e i suoi task. Il benvenuto non si rifà, e la home mostra le fonti. Il task manager collegato torna collegato da
+// solo: fino alla 0.6 le versioni di prima non scrivevano quale fosse («taskManager.connettore»), perché era fisso nel
+// codice, e il primo avvio della versione nuova scrive il blocco con il connettore che usavano
+// (prove/task-manager-di-prima.test.mjs).
+//
+// La memoria dei contatti cambia cartella da sola (da `dati/sbk-ingresso` a `dati/memoria`, lib/cartella-memoria.mjs).
+// Sul Mac la 0.6.4 aveva in configurazione un blocco «sbk» e una cartella sua accanto ai dati (`<casa>/sbk`): la
+// configurazione si apre lo stesso, e quella cartella resta dov'è, la toglie la persona se vuole.
 //
 // Come si prova, per ogni versione di prima:
 // - il suo codice si prende da git (il suo commit) e si mette in una cartella temporanea;
 // - con quel codice, in un processo a parte (prove/finti/dati-di-prima.mjs), si prepara una cartella dell'assistente
 //   come la lascia quella versione: le fonti collegate, il benvenuto fatto, le regole, la memoria; dalla 0.1.6 anche il
 //   task manager collegato e i suoi task, senza il «com'è andata» del cervello (come la cartella vera di chi la usa);
-//   dalla 0.1.8 anche il database collegato, con l'elenco delle tabelle che quella versione tagliava a 200;
+//   dalla 0.1.8 anche il database collegato, con l'elenco delle tabelle (quella versione lo tagliava a 200);
 // - quella cartella si apre con il codice di adesso, come fa la versione nuova appena installata. L'installabile cambia
 //   solo la cartella del programma (%LOCALAPPDATA%\Programs\Assistente AI): la cartella dell'assistente
 //   (%LOCALAPPDATA%\Assistente AI) resta com'è;
@@ -39,7 +44,6 @@ import { apriDati } from '../lib/dati.mjs';
 import { leggiTaskFonti, ultimiTaskFonti } from '../lib/fonti.mjs';
 import { creaGiro } from '../lib/giro.mjs';
 import { memoriaPerLaPagina } from '../lib/memoria.mjs';
-import { creaAdattatore } from '../lib/sbk/adattatore.mjs';
 import { leggiStile } from '../lib/stile.mjs';
 import { CONNETTORE_TASK } from './finti/task-manager-finto.mjs';
 import { aspettoPieno } from '../pannello/pubblico/aspetto.js';
@@ -52,13 +56,16 @@ const eseguiFile = promisify(execFile);
  * Le versioni di prima, dai loro commit: quella di adesso si installa sopra ognuna senza perdere niente.
  * - 0.1.5: «Versione 0.1.5: le correzioni del controllo finale escono con un numero nuovo»;
  * - 0.1.6: «Task manager, dopo il controllo finale…», con il task manager che si collega dalla pagina.
+ * `conBlocco`: in configurazione c'è già quale task manager. `mac`: la configurazione come la scriveva sul Mac.
  */
 const VERSIONI = [
   { nome: '0.1.5', commit: 'b8e7fce', conTask: false },
   { nome: '0.1.6', commit: 'fe3a5ec', conTask: true },
   { nome: '0.1.7', commit: '1afd7b5', conTask: true },
   // la 0.1.8 ha anche il database: collegato con il suo PostgreSQL finto da 250 tabelle, ne salva solo 200
-  { nome: '0.1.8', commit: 'f9ed1b6', conTask: true, conDb: true },
+  { nome: '0.1.8', commit: 'f9ed1b6', conTask: true, conDb: true, elencoTagliato: true },
+  { nome: '0.6.4', commit: '10face6', conTask: true, conDb: true, conBlocco: true },
+  { nome: '0.6.4 per Mac', commit: '10face6', conTask: true, conDb: true, conBlocco: true, mac: true },
 ];
 /** Il pezzo in più di DPAPI delle versioni di prima: se cambiasse, i loro sigilli non si aprirebbero più. */
 const ENTROPIA_DI_PRIMA = 'Assistente AI - credenziali - 1';
@@ -122,7 +129,7 @@ function codiceDi(versione) {
   try {
     execFileSync('git', ['cat-file', '-e', `${versione.commit}^{commit}`], { cwd: RADICE, stdio: 'ignore', windowsHide: true, timeout: 30000 });
     const tar = execFileSync('git', ['archive', '--format=tar', versione.commit, '--', ...PEZZI], { cwd: RADICE, maxBuffer: 256 * 1024 * 1024, windowsHide: true, timeout: 60000 });
-    const radice = cartellaNuova(`jarvis-${versione.nome.replace(/\./g, '')}-`);
+    const radice = cartellaNuova(`assistente-${versione.commit}-`);
     estraiTar(tar, radice);
     esito = { radice };
   } catch {
@@ -144,6 +151,15 @@ function impronteDi(cartella) {
   };
   giro(cartella);
   return fuori;
+}
+
+/** Le copie dei contatti che le versioni di prima tenevano accanto al registro: si rifacevano dal registro, e si tolgono. */
+const COPIE_DEI_CONTATTI = ['contatti.json', 'interazioni.json', 'posta.json', 'calendario.json'].map((n) => `dati/sbk-ingresso/${n}`);
+
+/** Le impronte attese dopo il passaggio della memoria dei contatti nella sua cartella nuova: il registro ha gli stessi byte. */
+function conLaMemoriaSpostata(foto) {
+  return Object.fromEntries(Object.entries(foto).filter(([nome]) => !COPIE_DEI_CONTATTI.includes(nome))
+    .map(([nome, impronta]) => [nome.replace(/^dati\/sbk-ingresso\//, 'dati/memoria/'), impronta]));
 }
 
 /** I valori segreti fra i campi incollati (chiavi, password, indirizzo del calendario): mai in chiaro sul disco o nella pagina. */
@@ -188,18 +204,18 @@ for (const versione of VERSIONI) test(`installata sopra la ${versione.nome}: le 
     t.skip(v.salta);
     return;
   }
-  const cartella = cartellaNuova('jarvis-aggiornamento-');
+  const cartella = cartellaNuova('assistente-aggiornamento-');
   const casa = path.join(cartella, 'Assistente AI');
   const cartellaDati = path.join(casa, 'dati');
   const fileConfig = path.join(casa, 'config.json');
 
   // la versione di prima prepara la cartella, in un processo suo: il suo codice, i suoi finti, DPAPI vero su Windows
+  // senza le variabili di un assistente acceso su questo computer, con il nome di adesso e con quello delle versioni di prima
   const ambiente = { ...process.env, TELEGRAM_MCP_AUTOSTART: 'false' };
-  delete ambiente.JARVIS_SBK_CONFIG;
-  delete ambiente.JARVIS_SBK_CASA;
+  for (const nome of ['ASSISTENTE_CONFIG', 'ASSISTENTE_CASA', 'JARVIS_SBK_CONFIG', 'JARVIS_SBK_CASA']) delete ambiente[nome];
   let uscita;
   try {
-    ({ stdout: uscita } = await eseguiFile(process.execPath, [AIUTO, v.radice, casa], { cwd: cartella, env: ambiente, timeout: 240000, maxBuffer: 16 * 1024 * 1024, windowsHide: true }));
+    ({ stdout: uscita } = await eseguiFile(process.execPath, [AIUTO, v.radice, casa, ...(versione.mac ? ['--mac'] : [])], { cwd: cartella, env: ambiente, timeout: 240000, maxBuffer: 16 * 1024 * 1024, windowsHide: true }));
   } catch (e) {
     assert.fail(`la versione di prima non è riuscita a preparare la cartella: ${e.stderr || e.message}`);
   }
@@ -214,11 +230,17 @@ for (const versione of VERSIONI) test(`installata sopra la ${versione.nome}: le 
   assert.ok(segreti.length >= 9, 'ogni fonte ha almeno un valore segreto');
   // su Windows la versione di prima sigilla con DPAPI (lo schema vero); altrove il file resta in chiaro, con il permesso 600
   if (process.platform === 'win32') assert.match(String(prima.cassaforte), /^dpapi-/);
+  // la cartella che la 0.6.4 per Mac teneva accanto ai dati: qualche file, come quelli veri
+  if (versione.mac) {
+    for (const [nome, testo] of [['enriched/contacts-merged.parquet', 'PAR1'], ['exports/contacts-summary.json', '{}']]) {
+      const file = path.join(casa, 'sbk', nome);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, testo);
+    }
+  }
   const foto = impronteDi(casa);
   assert.ok(foto['config.json'] && foto['dati/collegate.json'] && foto['dati/aspetto.json'] && foto['dati/stile.json'] && foto['assistente.ico'], 'la versione di prima ha scritto i suoi file');
-  // sul Mac, dalla 0.3.2, il primo avvio della versione nuova accende SBK incluso: config.json cambia solo nella voce «sbk»
-  let configDopo = foto['config.json'];
-  const sulMac = process.platform === 'darwin';
+  assert.ok(foto['dati/sbk-ingresso/registro.json'] && COPIE_DEI_CONTATTI.every((n) => foto[n]), 'la memoria dei contatti nella cartella di prima');
   // il Claude Code del cervello, finto: una casa vuota, senza connettori. Con questa il primo avvio non trova il connettore
   // del task manager e non scrive il blocco (quello che succede con il connettore c'è più sotto, su una copia)
   const casaFinta = path.join(cartella, 'casa-finta');
@@ -236,31 +258,22 @@ for (const versione of VERSIONI) test(`installata sopra la ${versione.nome}: le 
   await t.test('la configurazione della versione di prima si apre così com\'è, con i nomi scelti e i campi nuovi ai valori di base; non si riscrive', () => {
     const byte = fs.readFileSync(fileConfig);
     const grezzoPrima = JSON.parse(byte.toString('utf8').replace(/^\uFEFF/, ''));
-    // il primo passo della versione nuova all'avvio (avvia.mjs --installato): la configurazione c'è già, non si tocca.
-    // Sul Mac l'unica eccezione: la scelta «senza SBK» che le versioni di prima scrivevano diventa SBK incluso (solo la
-    // voce «sbk»), e il file di prima resta accanto, in config.json.prima-di-sbk
-    assert.equal(preparaInstallato(casa, { ambiente: ambienteFinto }), fileConfig);
-    if (sulMac) {
-      assert.deepEqual(grezzoPrima.sbk, { tipo: 'nessuno' }, 'la versione di prima scriveva «senza SBK»');
-      const grezzoDopo = JSON.parse(fs.readFileSync(fileConfig, 'utf8'));
-      assert.deepEqual(grezzoDopo, { ...grezzoPrima, sbk: { incluso: true, cartellaDati: path.join(casa, 'sbk') } }, 'cambia solo la voce «sbk»');
-      assert.ok(fs.readFileSync(`${fileConfig}.prima-di-sbk`).equals(byte), 'il file di prima resta accanto, con gli stessi byte');
-      const migrato = fs.readFileSync(fileConfig);
-      assert.equal(preparaInstallato(casa, { ambiente: ambienteFinto }), fileConfig);
-      assert.ok(fs.readFileSync(fileConfig).equals(migrato), 'la seconda volta non riscrive');
-      configDopo = impronteDi(casa)['config.json'];
-    } else {
-      assert.ok(fs.readFileSync(fileConfig).equals(byte), 'config.json ha gli stessi byte di prima');
+    // il blocco «sbk» che le versioni di prima scrivevano: acceso nella 0.6.4 per Mac, spento dove si prova altrove
+    if (versione.mac) assert.deepEqual(grezzoPrima.sbk, { incluso: true, cartellaDati: path.join(casa, 'sbk') });
+    else assert.ok(grezzoPrima.sbk, 'la versione di prima scriveva il suo blocco «sbk»');
+    // il primo passo della versione nuova all'avvio (avvia.mjs --installato): la configurazione c'è già, non si tocca
+    for (const piattaforma of [process.platform, 'darwin', 'win32']) {
+      assert.equal(preparaInstallato(casa, { ambiente: ambienteFinto, piattaforma }), fileConfig);
+      assert.ok(fs.readFileSync(fileConfig).equals(byte), `config.json ha gli stessi byte di prima (${piattaforma})`);
     }
     const { config, file } = caricaConfig({ file: fileConfig });
     assert.equal(file, fileConfig);
-    // la configurazione di prima non dice quale task manager, e qui il Claude Code finto non ha il connettore: anche quello
-    // collegato dalla pagina con la 0.1.6 risulta «non collegato». Con il blocco nella configurazione torna collegato: i
-    // task vengono dalle fonti (il cervello).
-    // SBK resta spento: qui non c'è l'app che lo porta dentro (nell'app vera si accende, prove/sbk-incluso.test.mjs)
-    assert.deepEqual([config.modo, config.installato, config.porta, config.sbk.tipo, config.taskManager.tipo], ['vero', true, prima.config.porta, 'nessuno', 'nessuno']);
+    assert.equal('sbk' in config, false, 'il blocco «sbk» di prima si ignora');
+    // fino alla 0.6 la configurazione non dice quale task manager, e qui il Claude Code finto non ha il connettore: anche
+    // quello collegato dalla pagina con la 0.1.6 risulta «non collegato». Con il blocco nella configurazione torna
+    // collegato: i task vengono dalle fonti (il cervello)
+    assert.deepEqual([config.modo, config.installato, config.porta, config.taskManager.tipo], ['vero', true, prima.config.porta, versione.conBlocco ? 'fonti' : 'nessuno']);
     assert.equal(caricaConfig({ file: scriviConTask() }).config.taskManager.tipo, versione.conTask ? 'fonti' : 'nessuno');
-    assert.equal(config.sbk.incluso === true, sulMac);
     // l'elenco delle fonti della configurazione resta vuoto: le fonti stanno in «Collega»
     assert.deepEqual(config.fonti.elenco, []);
     assert.equal(config.cartellaDati, cartellaDati);
@@ -339,6 +352,14 @@ for (const versione of VERSIONI) test(`installata sopra la ${versione.nome}: le 
     assert.deepEqual(stile.rifiutate, prima.stile.rifiutate);
   });
 
+  await t.test('la chat e le schede restano', () => {
+    const dati = apriDati(cartellaDati);
+    assert.deepEqual(dati.chat().map((m) => [m.da, m.testo, m.quando]), prima.chat.map((m) => [m.da, m.testo, m.quando]));
+    assert.equal(dati.chat().length, 2);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(cartellaDati, 'persone.json'), 'utf8')), prima.persone);
+    assert.ok(Object.values(dati.leggiPersone()).some((p) => p.nome === 'Chiara Fontana' && p.azienda === 'Studio Fontana'), 'la scheda si apre');
+  });
+
   await t.test('la memoria mostra le stesse persone e gli stessi argomenti; chi era stato dimenticato resta fuori', () => {
     const memoria = memoriaPerLaPagina(cartellaDati);
     const chi = (m) => m.persone.map((p) => `${p.chiave}|${p.nome}|${p.volte}|${p.scheda}`);
@@ -350,6 +371,9 @@ for (const versione of VERSIONI) test(`installata sopra la ${versione.nome}: le 
     assert.deepEqual(memoria.quante, prima.memoria.quante);
     assert.equal(memoria.dimenticati, prima.memoria.dimenticati);
     assert.ok(memoria.dimenticati > 0);
+    // il registro è passato nella cartella nuova con gli stessi byte; le copie che si rifacevano da lì non ci sono più
+    assert.deepEqual(impronteDi(casa), conLaMemoriaSpostata(foto));
+    assert.equal(fs.existsSync(path.join(cartellaDati, 'sbk-ingresso')), false);
   });
 
   await t.test('il task manager collegato: la scelta, i task e l\'ora della loro lettura restano; con il blocco nella configurazione torna collegato', (t2) => {
@@ -381,6 +405,12 @@ for (const versione of VERSIONI) test(`installata sopra la ${versione.nome}: le 
     const server = prima.task?.scelta?.server ?? 'acme-tasks';
     fs.writeFileSync(path.join(casaConConnettore, '.claude.json'), JSON.stringify({ mcpServers: { [server]: { type: 'http', url: CONNETTORE_TASK.indirizzo, headers: { Authorization: 'Bearer finto' } } } }));
     const primaDellaCopia = fs.readFileSync(fileCopia);
+    if (versione.conBlocco) {
+      // il blocco c'è già: resta quello della persona
+      assert.equal(preparaInstallato(copia, { ambiente: { HOME: casaConConnettore, USERPROFILE: casaConConnettore, PATH: process.env.PATH ?? '' } }), fileCopia);
+      assert.ok(fs.readFileSync(fileCopia).equals(primaDellaCopia), 'niente da scrivere');
+      return;
+    }
     assert.equal(preparaInstallato(copia, { ambiente: { HOME: casaConConnettore, USERPROFILE: casaConConnettore, PATH: process.env.PATH ?? '' } }), fileCopia);
     const grezzo = JSON.parse(fs.readFileSync(fileCopia, 'utf8'));
     const { config } = caricaConfig({ file: fileCopia });
@@ -399,10 +429,17 @@ for (const versione of VERSIONI) test(`installata sopra la ${versione.nome}: le 
     assert.equal(config.taskManager.server, prima.task.scelta.server);
   });
 
-  await t.test('il database della 0.1.8 resta collegato; il suo elenco tagliato a 200 si riconosce: la scheda e `db schema` chiedono di rileggerlo', (t2) => {
+  await t.test('il database resta collegato, con il suo elenco delle tabelle; quello tagliato a 200 dalla 0.1.8 si riconosce: la scheda e `db schema` chiedono di rileggerlo', (t2) => {
     if (!versione.conDb) {
       assert.ok(!fontiDiPrima.includes('database'));
       t2.diagnostic(`la ${versione.nome} non aveva il database`);
+      return;
+    }
+    if (!versione.elencoTagliato) {
+      const intero = leggiSchemaSalvato(cartellaDati);
+      assert.deepEqual([intero.tabelle.length, intero.troncato], [prima.stato.database.riassunto.tabelle, false]);
+      assert.ok(intero.tabelle.length > 200, String(intero.tabelle.length));
+      assert.doesNotMatch(testoSchema(intero), /versione di prima/);
       return;
     }
     // l'elenco salvato dalla 0.1.8: le prime 200 delle 250 tabelle, «troncato», senza il totale
@@ -416,10 +453,8 @@ for (const versione of VERSIONI) test(`installata sopra la ${versione.nome}: le 
     assert.match(scheda, /200 tabelle e 200 colonne che posso leggere, ma l'elenco non è completo: premi «Rileggi l'elenco delle tabelle»/);
   });
 
-  await t.test('aprire la cartella con la versione di adesso non riscrive nessun file', () => {
-    // sul Mac solo config.json, nella voce «sbk» (sopra), con accanto quello di prima
-    const atteso = sulMac ? { ...foto, 'config.json': configDopo, 'config.json.prima-di-sbk': foto['config.json'] } : foto;
-    assert.deepEqual(impronteDi(casa), atteso);
+  await t.test('aprire la cartella con la versione di adesso non riscrive nessun file: cambia posto solo la memoria dei contatti', () => {
+    assert.deepEqual(impronteDi(casa), conLaMemoriaSpostata(foto));
   });
 
   await t.test('il pannello di adesso, acceso su quella cartella: 8 fonti collegate, niente benvenuto, i passi per cominciare già fatti', async () => {
@@ -429,14 +464,13 @@ for (const versione of VERSIONI) test(`installata sopra la ${versione.nome}: le 
     config.porta = 0;
     const orologio = () => new Date();
     const dati = apriDati(config.cartellaDati, { orologio });
-    const sbk = creaAdattatore(config, { orologio });
-    const giro = creaGiro({ config, dati, sbk, orologio });
+    const giro = creaGiro({ config, dati, orologio });
     // se per sbaglio partisse una lettura delle fonti, non esce niente da questo computer
     const nienteRete = async () => {
       throw new Error('nessuna rete nelle prove');
     };
     const server = await avviaServer({
-      config, dati, sbk, giro, orologio,
+      config, dati, giro, orologio,
       info: () => ({ prossimo: null, inCorso: false }),
       // Claude Code e il suo connettore finti: la prova non guarda i file di Claude Code di questo computer
       collegamento: {
@@ -502,12 +536,15 @@ for (const versione of VERSIONI) test(`installata sopra la ${versione.nome}: le 
     // acceso e spento, il pannello non ha riscritto la configurazione, le credenziali, le scelte, il segreto, l'icona,
     // la scelta del task manager e i suoi task
     const dopo = impronteDi(casa);
-    const intatti = ['config.json', 'assistente.ico', 'dati/.token', 'dati/collegate.json', 'dati/aspetto.json', 'dati/stile.json', 'dati/persone.json', 'dati/memoria-dimenticati.json', 'dati/sbk-ingresso/registro.json'];
+    const intatti = ['config.json', 'assistente.ico', 'dati/.token', 'dati/chat.jsonl', 'dati/collegate.json', 'dati/aspetto.json', 'dati/stile.json', 'dati/persone.json', 'dati/memoria-dimenticati.json', 'dati/memoria/registro.json'];
+    // la cartella accanto ai dati della 0.6.4 per Mac non si cancella da sola
+    if (versione.mac) intatti.push('sbk/enriched/contacts-merged.parquet', 'sbk/exports/contacts-summary.json');
     if (versione.conTask) intatti.push('dati/task-manager.json', 'dati/fonti-task.json');
     if (versione.conDb) intatti.push(`dati/${FILE_SCHEMA}`);
+    const attesi = conLaMemoriaSpostata(foto);
     for (const nome of intatti) {
-      assert.ok(foto[nome], `${nome}: l'ha scritto la versione di prima`);
-      assert.equal(dopo[nome], nome === 'config.json' ? configDopo : foto[nome], `${nome}: uguale a come l'ha lasciato la versione di prima`);
+      assert.ok(attesi[nome], `${nome}: l'ha scritto la versione di prima`);
+      assert.equal(dopo[nome], attesi[nome], `${nome}: uguale a come l'ha lasciato la versione di prima`);
     }
   });
 });

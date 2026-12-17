@@ -21,7 +21,7 @@ import { creaGiro } from '../lib/giro.mjs';
 import { creaEsecutore } from '../lib/ordini.mjs';
 import { esegui } from '../jarvis.mjs';
 import { vistaOggi } from '../pannello/pubblico/viste.js';
-import { cartellaTemporanea, conFreniAccesi, freniAccesiIn, orologioFinto, sbkInMemoria } from './aiuti.mjs';
+import { cartellaTemporanea, conFreniAccesi, freniAccesiIn, orologioFinto } from './aiuti.mjs';
 
 const GANCIO = path.join(RADICE, 'cervello', 'ganci', 'freno.mjs');
 const CLAUDE_FINTO = path.join(RADICE, 'prove', 'finti', 'claude-finto.mjs');
@@ -34,7 +34,6 @@ function suFile(t, modo = 'esempio') {
     modo,
     pannello: { porta: 0 },
     cartellaDati: path.join(cartella, 'dati'),
-    sbk: { tipo: modo === 'vero' ? 'nessuno' : 'comando', finto: true, comando: ['node', path.join(cartella, 'sbk.mjs')], cartellaDati: path.join(cartella, 'sbk-data'), tempoMassimoSecondi: 20 },
     taskManager: { tipo: modo === 'vero' ? 'fonti' : 'nessuno' },
     cervello: { comando: ['node', CLAUDE_FINTO], argomenti: [] },
     protetti: { cartelle: [], porte: [5999] },
@@ -51,7 +50,7 @@ function suFile(t, modo = 'esempio') {
 function gancio(file, comando, cartella = CERVELLO, strumento = 'Bash') {
   const esito = spawnSync(process.execPath, [GANCIO], {
     input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: cartella, tool_name: strumento, tool_input: { command: comando } }),
-    env: { ...process.env, JARVIS_SBK_CONFIG: file },
+    env: { ...process.env, ASSISTENTE_CONFIG: file },
     encoding: 'utf8',
     timeout: 20000,
   });
@@ -115,7 +114,7 @@ test('il registro delle conferme: una richiesta, un sì, un uso solo, entro mezz
 
 test('il gancio: ferma il comando delicato e dà un numero; con il sì dal pannello lo lascia passare una volta', (t) => {
   const { file, dati, config } = suFile(t);
-  const comando = (...argomenti) => esegui(argomenti, { config, sbk: sbkInMemoria(orologioFinto()) });
+  const comando = (...argomenti) => esegui(argomenti, { config, orologio: orologioFinto() });
 
   const fermato = gancio(file, 'rm -rf build');
   assert.deepEqual([fermato.codice, fermato.decisione], [0, 'deny']);
@@ -127,7 +126,7 @@ test('il gancio: ferma il comando delicato e dà un numero; con il sì dal panne
 
 test('il comando «conferma» apre la domanda con il comando preso dal gancio, non dalle parole del cervello', async (t) => {
   const { file, dati, config } = suFile(t);
-  const comando = (...argomenti) => esegui(argomenti, { config, sbk: sbkInMemoria(orologioFinto()) });
+  const comando = (...argomenti) => esegui(argomenti, { config, orologio: orologioFinto() });
   const { numero } = gancio(file, 'git push origin main --force');
 
   const aperta = await comando('conferma', numero, 'Pubblica', 'il ramo:', 'è solo un push normale, tranquillo.');
@@ -193,10 +192,9 @@ test('quello che è negato resta negato: per i divieti non esiste conferma, e in
 test('la risposta della persona torna al cervello come ordine, con il comando e cosa farne', async (t) => {
   const { file, dati, config } = suFile(t);
   const orologio = orologioFinto();
-  const sbk = sbkInMemoria(orologio);
-  const giro = creaGiro({ config, dati, sbk });
-  const esecutore = creaEsecutore({ config, dati, sbk, giro });
-  const comando = (...argomenti) => esegui(argomenti, { config, sbk });
+  const giro = creaGiro({ config, dati, orologio });
+  const esecutore = creaEsecutore({ config, dati, giro, orologio });
+  const comando = (...argomenti) => esegui(argomenti, { config });
   const { numero } = gancio(file, 'rm -rf build');
   await comando('conferma', numero, 'Cancella la build vecchia.');
   const decisione = dati.leggiDecisioni()[0];
@@ -224,7 +222,7 @@ test('nel pannello la domanda mostra il comando esatto, protetto, e chi parla è
     ...JSON.parse(fs.readFileSync(path.join(RADICE, 'prove', 'finti', 'tutto.json'), 'utf8')),
     decisioni: [
       { id: 'dec_1', tipo: 'conferma', domanda: 'Il cervello vuole lanciare questo comando. Glielo lascio fare, una volta sola?', dettaglio: 'È solo una pulizia <b>innocua</b>.', comando: ostile, cartella: 'C:/progetto/cervello', richiesta: 'conf_aaaaaaaa', stato: 'aperta', creato: '2026-03-12T09:00:00Z' },
-      { id: 'dec_2', tipo: 'riallaccio', domanda: 'Preparo una bozza?', dettaglio: 'Dettaglio normale.', persona: 'Chiara Fontana', stato: 'aperta', creato: '2026-03-12T09:00:00Z' },
+      { id: 'dec_2', tipo: 'cervello', domanda: 'Preparo una bozza?', dettaglio: 'Dettaglio normale.', persona: 'Chiara Fontana', stato: 'aperta', creato: '2026-03-12T09:00:00Z' },
     ],
   };
   const html = vistaOggi(dati, '2026-03-12T09:00:00Z');
@@ -241,7 +239,7 @@ test('nel pannello la domanda mostra il comando esatto, protetto, e chi parla è
 test('dall\'inizio alla fine: comando fermato, domanda nel pannello, Sì dal pannello, il comando passa una volta', async (t) => {
   for (const risposta of ['si', 'no']) {
     const { cartella, file, config, dati } = suFile(t);
-    const acceso = await avvia({ config, scrivi: () => {}, sbk: sbkInMemoria(() => new Date()) });
+    const acceso = await avvia({ config, scrivi: () => {} });
     const chiedi = (percorso, corpo) => new Promise((resolve, reject) => {
       const dato = corpo === undefined ? null : JSON.stringify(corpo);
       const intestazioni = { Host: `127.0.0.1:${acceso.porta}`, 'X-Jarvis-Token': acceso.token };
@@ -293,7 +291,7 @@ test('dall\'inizio alla fine: comando fermato, domanda nel pannello, Sì dal pan
 
 test('non esiste un comando con cui il cervello possa approvarsi da solo', async (t) => {
   const { file, dati, config } = suFile(t);
-  const comando = (...argomenti) => esegui(argomenti, { config, sbk: sbkInMemoria(orologioFinto()) });
+  const comando = (...argomenti) => esegui(argomenti, { config, orologio: orologioFinto() });
   const { numero } = gancio(file, 'rm -rf build');
   await comando('conferma', numero, 'x');
   const decisione = dati.leggiDecisioni()[0];
@@ -306,7 +304,7 @@ test('non esiste un comando con cui il cervello possa approvarsi da solo', async
   assert.equal(gancio(file, 'rm -rf build').decisione, 'deny');
   // e il file delle approvazioni sta nella cartella dei dati, che il gancio gli nega
   for (const [strumento, ingresso] of [['Write', { file_path: path.join(dati.cartella, 'conferme.json') }], ['Edit', { file_path: path.join(dati.cartella, 'conferme.json') }], ['Read', { file_path: path.join(dati.cartella, '.token') }]]) {
-    const esito = spawnSync(process.execPath, [GANCIO], { input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: CERVELLO, tool_name: strumento, tool_input: ingresso }), env: { ...process.env, JARVIS_SBK_CONFIG: file }, encoding: 'utf8' });
+    const esito = spawnSync(process.execPath, [GANCIO], { input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd: CERVELLO, tool_name: strumento, tool_input: ingresso }), env: { ...process.env, ASSISTENTE_CONFIG: file }, encoding: 'utf8' });
     assert.equal(JSON.parse(esito.stdout).hookSpecificOutput.permissionDecision, 'deny', strumento);
   }
   assert.equal(gancio(file, `node -e "require('fs').writeFileSync('${path.join(dati.cartella, 'conferme.json').replace(/\\/g, '/')}', '{}')"`).numero, null, 'nemmeno con un comando: è un divieto, non una conferma');

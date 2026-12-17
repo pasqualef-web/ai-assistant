@@ -31,8 +31,7 @@ async function accendi(t, { modo = 'vero' } = {}) {
     persona: 'Anna Verdi',
     pannello: { porta: 0 },
     cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 },
-    sbk: modo === 'vero' ? { tipo: 'nessuno' } : { finto: true, comando: ['node', 'sbk-che-non-esiste.mjs'], cartellaDati: 'sbk-data' },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 },
     taskManager: { tipo: 'nessuno' },
     fonti: { minuti: 15, orario: SEMPRE, github: { attivo: false } },
     protetti: { cartelle: [], porte: [] },
@@ -40,7 +39,7 @@ async function accendi(t, { modo = 'vero' } = {}) {
   const orologio = orologioFinto(ADESSO);
   const dati = apriDati(config.cartellaDati, { orologio });
   const server = await avviaServer({
-    config, dati, sbk: null, giro: null, orologio, info: () => ({}),
+    config, dati, giro: null, orologio, info: () => ({}),
     collegamento: { dirette: fetchFinto({ adesso: new Date(ADESSO) }).prove },
   });
   t.after(() => server.chiudi());

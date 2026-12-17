@@ -50,7 +50,6 @@ function installato(t, scelta = {}) {
     persona: 'Anna Verdi',
     pannello: { porta: 5003 },
     cartellaDati: dati,
-    sbk: { tipo: 'nessuno' },
     taskManager: { tipo: 'nessuno', connettore: CONNETTORE_TASK },
     fonti: { connettori: ['posta'], strumentiLettura: [] },
     protetti: { cartelle: [], porte: [] },
@@ -210,7 +209,7 @@ test('insieme: un adattamento «su misura» non accende un interruttore e non to
   const { config, carica, lavoro, dati: cartellaDati } = installato(t, { file: true });
   const orologio = orologioFinto(ADESSO);
   const dati = apriDati(cartellaDati, { orologio });
-  const comando = (...argomenti) => esegui(argomenti, { config, orologio, sbk: {} });
+  const comando = (...argomenti) => esegui(argomenti, { config, orologio });
   const fallisce = async (...argomenti) => {
     try {
       await comando(...argomenti);

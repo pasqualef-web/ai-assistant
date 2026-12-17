@@ -1,12 +1,12 @@
-// Prove di «di cosa si occupa ognuno» (lib/sbk/occupazioni.mjs): una funzione pura sul registro per SBK.
+// Prove di «di cosa si occupa ognuno» (lib/occupazioni.mjs): una funzione pura sul registro dei contatti.
 // Persone, aziende, canali e riunioni INVENTATI. Il registro si costruisce come lo scrive davvero Jarvis
 // (`normalizzaStorico`, la stessa strada di `fonte slack|posta|calendario` e `fonte storico`), più qualche voce a mano
 // per i casi limite.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diCosaSiOccupa } from '../lib/sbk/occupazioni.mjs';
-import { normalizzaStorico } from '../lib/sbk/ingresso.mjs';
+import { diCosaSiOccupa } from '../lib/occupazioni.mjs';
+import { normalizzaStorico } from '../lib/registro.mjs';
 
 const ADESSO = new Date(2026, 2, 12, 10, 0, 0);
 const GIORNO = 86400000;

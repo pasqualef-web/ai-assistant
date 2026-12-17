@@ -9,11 +9,11 @@
 import { OPZIONE, usaQuestoClaude } from './lib/account-claude.mjs';
 import { eIlProgrammaLanciato } from './lib/percorsi.mjs';
 
-/** La cartella dell'assistente: `--casa <cartella>`, oppure JARVIS_SBK_CASA (la mette l'app per Mac). */
+/** La cartella dell'assistente: `--casa <cartella>`, oppure ASSISTENTE_CASA (la mette l'app per Mac). */
 export function casaDagliArgomenti(argomenti, ambiente = process.env) {
   const i = argomenti.indexOf('--casa');
   if (i >= 0) return argomenti[i + 1] ?? '';
-  return typeof ambiente.JARVIS_SBK_CASA === 'string' ? ambiente.JARVIS_SBK_CASA : '';
+  return typeof ambiente.ASSISTENTE_CASA === 'string' ? ambiente.ASSISTENTE_CASA : '';
 }
 
 if (eIlProgrammaLanciato(import.meta.url)) {

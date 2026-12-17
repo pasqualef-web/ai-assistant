@@ -1,6 +1,6 @@
-// «Il tuo SBK, il tuo Jarvis, i tuoi md» nella pagina Collega dell'assistente con i dati veri: portare dentro quello
-// che la persona ha già (un SBK, un Jarvis o un altro orchestratore che usa con Claude Code, i suoi file .md) e tenerlo
-// allineato, senza rifare tutto a mano.
+// «Un altro assistente e i tuoi md» nella pagina Collega dell'assistente con i dati veri: portare dentro quello
+// che la persona ha già (un Jarvis o un altro assistente che usa con Claude Code, i suoi file .md) e tenerlo allineato,
+// senza rifare tutto a mano.
 //
 // - La PORTA per il suo Claude (un server MCP sullo stesso computer): spenta di serie, si accende da qui. La scheda
 //   mostra il comando pronto da copiare per Claude Code e come si toglie, e l'interruttore a parte «Può collegarmi le
@@ -87,9 +87,9 @@ function promptDellaPorta(comando) {
   if (dati.length) return dati.map((p) => ({ comando: testo(p.comando), cosa: testo(p.cosa) }));
   const nome = testo(comando?.nome) || 'assistente-ai';
   return [
-    { comando: `/mcp__${nome}__sincronizza-sbk`, cosa: 'porta qui le persone e i fatti del tuo SBK' },
-    { comando: `/mcp__${nome}__sincronizza-jarvis`, cosa: 'porta qui le regole, i ricordi e i passaggi del tuo Jarvis o del tuo orchestratore' },
+    { comando: `/mcp__${nome}__sincronizza-jarvis`, cosa: 'porta qui le regole, i ricordi, le persone e i fatti del tuo Jarvis o di un altro assistente' },
     { comando: `/mcp__${nome}__manda-md`, cosa: 'mi manda i file .md di una cartella' },
+    { comando: `/mcp__${nome}__travasa-jarvis`, cosa: 'fa tutto insieme, e collega le fonti di cui sa dove sta la chiave' },
   ];
 }
 
@@ -101,7 +101,7 @@ function bloccoPorta(a, adesso, u) {
   const fermo = u?.inCorso?.arrivi === true;
   const testa = '<header class="diretta-testa"><h3 class="diretta-nome">La porta per il tuo Claude</h3>' +
     `<span class="etichetta${acceso ? ' etichetta-verde' : ''}" data-k="stato-porta">${acceso ? 'accesa' : 'spenta'}</span></header>`;
-  let corpo = '<p class="diretta-serve">Se hai già un SBK, un Jarvis o un altro orchestratore che usi con Claude Code, il tuo Claude si collega qui: ' +
+  let corpo = '<p class="diretta-serve">Se hai già un Jarvis o un altro assistente che usi con Claude Code, il tuo Claude si collega qui: ' +
     'legge quello che so (persone, fatti, impegni e task) e mi manda persone, fatti e i tuoi md. Quello che manda aspetta nella cassetta qui sotto: decidi tu cosa tenere.</p>';
   if (!acceso) {
     corpo += '<p class="nota-riga" data-k="porta-spenta">È spenta: se il tuo Claude la chiama, sente solo che è spenta e dove si accende.</p>' +
@@ -149,7 +149,7 @@ function bloccoImporta(dati, u) {
   const accetta = [...l.estensioni, 'text/markdown', 'text/plain'].join(',');
   const testa = '<header class="diretta-testa"><h3 class="diretta-nome">Importa i tuoi md</h3></header>';
   const estensioni = l.estensioni.join(', ');
-  const corpo = '<p class="diretta-serve">Le tue regole e la tua memoria in file .md (quelle di Claude Code, di un Jarvis, di un orchestratore): trascinale qui, file o cartelle intere, oppure sceglile. ' +
+  const corpo = '<p class="diretta-serve">Le tue regole e la tua memoria in file .md (quelle di Claude Code o di un altro assistente): trascinale qui, file o cartelle intere, oppure sceglile. ' +
     'Leggo solo il testo dei file: non serve nessun permesso sul disco e il cervello non apre le tue cartelle.</p>' +
     `<div class="arrivi-zona${fermo ? ' arrivi-zona-ferma' : ''}" data-arrivi-zona data-k="arrivi-zona">` +
     `<p class="arrivi-zona-titolo">${fermo ? 'Leggo i file…' : 'Trascina qui file o cartelle'}</p>` +
@@ -257,7 +257,7 @@ function origineTenuta(o, adesso, u) {
   const conti = frasiConti(o?.conti);
   const chiedi = testo(u?.arriviDimentica) === id;
   const azioni = chiedi
-    ? `<p class="nota-riga" data-k="conferma-dimentica">${esc(`Sicuro? Tolgo tutto quello che è arrivato da ${nome}: dalla memoria, dai documenti e, alla prossima preparazione, dai dati di SBK. Non si torna indietro.`)}</p>` +
+    ? `<p class="nota-riga" data-k="conferma-dimentica">${esc(`Sicuro? Tolgo tutto quello che è arrivato da ${nome}, dalla memoria e dai documenti. Non si torna indietro.`)}</p>` +
       `<div class="azioni">${bottone({ azione: 'arrivi-dimentica', etichetta: 'Sì, dimentica', classe: 'bottone-pieno', dati: { origine: id }, fermo })}${bottone({ azione: 'arrivi-annulla', etichetta: 'Annulla', classe: 'bottone-quieto' })}</div>`
     : `<div class="azioni">${bottone({ azione: 'arrivi-chiedi-dimentica', etichetta: `Dimentica tutto quello che è arrivato da ${nome}`, icona: 'chiudi', classe: 'bottone-quieto', dati: { origine: id }, fermo })}</div>`;
   return `<li class="arrivi-tenuta" data-k="t-${esc(id)}"><p><span class="memoria-titolo">${esc(`Da ${nome} ${VIA[o?.via] ?? ''}`.trim())}</span>` +
@@ -308,7 +308,7 @@ function bloccoCassetta(a, adesso, u) {
   corpo += inArrivo.map((o) => origineInArrivo(o, adesso, u)).join('');
   if (tenuti.length) {
     corpo += '<div class="arrivi-tenuti" data-k="arrivi-tenuti"><h4>Quello che hai tenuto</h4>' +
-      '<p class="campo-aiuto">Regole e ricordi li vedi, uno per uno, in <a href="#memoria">La tua memoria</a>; persone e fatti entrano in SBK alla prossima preparazione, accanto a quello che ho imparato dalle tue fonti, senza cambiarlo.</p>' +
+      '<p class="campo-aiuto">Lo vedi, voce per voce, in <a href="#memoria">La tua memoria</a>: sta accanto a quello che ho imparato dalle tue fonti, senza cambiarlo.</p>' +
       `<ul class="memoria-elenco">${tenuti.map((o) => origineTenuta(o, adesso, u)).join('')}</ul></div>`;
   }
   corpo += bloccoConnettori(a) + bloccoRegistro(a, adesso);
@@ -316,7 +316,7 @@ function bloccoCassetta(a, adesso, u) {
 }
 
 /**
- * La scheda «Il tuo SBK, il tuo Jarvis, i tuoi md» in Collega: la porta, l'importazione dei md e la cassetta degli
+ * La scheda «Un altro assistente e i tuoi md» in Collega: la porta, l'importazione dei md e la cassetta degli
  * arrivi. Vuota se il server non manda gli arrivi (dati di esempio).
  */
 export function schedaArrivi(dati, adesso, u) {
@@ -328,7 +328,7 @@ export function schedaArrivi(dati, adesso, u) {
 
 // ───────────────────────────── in «La tua memoria» ─────────────────────────────
 
-/** «arrivato dal tuo SBK il 3/12», «importato da CLAUDE.md il 3/12». */
+/** «arrivato da «Il mio Jarvis» il 3/12», «importato da CLAUDE.md il 3/12». */
 function daDove(v) {
   const giorno = giornoCorto(v?.tenuta);
   const quando = giorno ? ` il ${giorno}` : '';
@@ -338,13 +338,13 @@ function daDove(v) {
 }
 
 /**
- * Le regole, i ricordi e i documenti che la persona ha portato e tenuto, per «La tua memoria»: ognuno con la sua
- * origine e «Dimentica». Vuoto se non ce ne sono (o con i dati di esempio).
+ * Quello che la persona ha portato e tenuto (regole, ricordi, persone, fatti, documenti), per «La tua memoria»: ogni voce
+ * con la sua origine e «Dimentica». Vuoto se non c'è niente (o con i dati di esempio).
  */
 export function bloccoTenuti(dati, adesso, u) {
   const a = arriviDi(dati);
   if (!a) return '';
-  const voci = lista(a.tenutiVoci).filter((v) => oggetto(v) && testo(v.id) && ['regola', 'ricordo', 'documento'].includes(v.tipo));
+  const voci = lista(a.tenutiVoci).filter((v) => oggetto(v) && testo(v.id) && Object.hasOwn(TIPI, testo(v.tipo)));
   if (!voci.length) return '';
   const fermo = u?.inCorso?.arrivi === true;
   const voce = (v) => `<li class="memoria-voce" data-k="p-${esc(v.id)}"><span class="memoria-testo"><span class="memoria-titolo">${esc(testo(v.titolo) || '(senza titolo)')}</span>` +
@@ -359,6 +359,8 @@ export function bloccoTenuti(dati, adesso, u) {
   return '<div class="portati" data-k="portati">' +
     gruppo('regola', 'Le regole che hai portato', 'Come vuoi che lavori, dai tuoi md. Sono preferenze: non accendono niente, gli interruttori restano quelli di «Cosa può fare».') +
     gruppo('ricordo', 'I ricordi che hai portato', 'Quello che il tuo Claude sapeva di te, dei tuoi progetti e di come lavori.') +
+    gruppo('persona', 'Le persone che hai portato', 'Chi conosce l\'altro assistente, con quello che sa di loro.') +
+    gruppo('fatto', 'I fatti che hai portato', 'Quello che l\'altro assistente sa delle persone con cui lavori.') +
     gruppo('documento', 'I tuoi documenti', 'Il cervello li può cercare e leggere, solo in lettura.') +
     `<p class="discreto" data-k="portati-origini">Per togliere tutto quello che è arrivato da un posto: <a href="#collega">Collega</a>, «La cassetta degli arrivi».</p>` +
     errore(u ?? { errori: {} }, 'arrivi') + '</div>';

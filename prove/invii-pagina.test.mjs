@@ -660,7 +660,7 @@ test('ogni classe delle due pagine ha il suo stile; testi ostili restano testo',
 // ───────────────────────────── la forma vera dei dati ─────────────────────────────
 
 test('con la forma vera di lib/invii.mjs e lib/permessi.mjs: Automatico con Slack acceso, un invio che aspetta, uno annullato, una bozza', (t) => {
-  const cartella = cartellaTemporanea(t, 'jarvis-sbk-invii-pagina-');
+  const cartella = cartellaTemporanea(t, 'assistente-invii-pagina-');
   const adesso = new Date(ADESSO);
   salvaPermessi(cartella, (s) => {
     s.freni.acceso = true;

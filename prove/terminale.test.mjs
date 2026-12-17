@@ -30,13 +30,13 @@ test('su Windows: una console nuova con il comando, poi la frase finale e «prem
   const riga = rigaTerminale({
     programma: 'C:\\Program Files\\GitHub CLI\\gh.exe',
     argomenti: ['auth', 'login', '--web'],
-    titolo: 'SBK Assistant - GitHub "prova" & altro',
+    titolo: 'Assistente - GitHub "prova" & altro',
     sistema: 'win32',
   });
   assert.equal(riga.programma, 'cmd.exe');
   assert.equal(riga.verbatim, true);
   assert.deepEqual(riga.argomenti, [
-    '/d /s /c "start "SBK Assistant - GitHub prova altro" cmd.exe /d /s /c ""C:\\Program Files\\GitHub CLI\\gh.exe" auth login --web & echo. & echo Fatto? Torna nel pannello e premi Verifica adesso. & pause""',
+    '/d /s /c "start "Assistente - GitHub prova altro" cmd.exe /d /s /c ""C:\\Program Files\\GitHub CLI\\gh.exe" auth login --web & echo. & echo Fatto? Torna nel pannello e premi Verifica adesso. & pause""',
   ]);
 });
 
@@ -66,18 +66,18 @@ test('su Mac la shell di Terminal non eredita niente: lo script porta la cartell
     sistema: 'darwin',
     finale: null,
     cartella: '/Users/ada/Library/Application Support/Assistente AI/programma/kit',
-    ambiente: { PATH: '/app/Helpers:/usr/bin', JARVIS_SBK_CONFIG: "/Users/d'angelo/config.json", SEGRETO: 'non-va', CLAUDE_CONFIG_DIR: '/x' },
+    ambiente: { PATH: '/app/Helpers:/usr/bin', ASSISTENTE_CONFIG: "/Users/d'angelo/config.json", SEGRETO: 'non-va', CLAUDE_CONFIG_DIR: '/x' },
   });
   assert.equal(riga.script.nome, 'Jarvis - cervello.command');
   assert.deepEqual(riga.script.testo.split('\n').slice(3), [
     "cd '/Users/ada/Library/Application Support/Assistente AI/programma/kit' || exit 1",
-    "export PATH='/app/Helpers:/usr/bin' JARVIS_SBK_CONFIG='/Users/d'\\''angelo/config.json'",
+    "export PATH='/app/Helpers:/usr/bin' ASSISTENTE_CONFIG='/Users/d'\\''angelo/config.json'",
     'clear',
     "'/Users/ada/Applications/Assistente AI.app/Contents/Helpers/node' 'cervello/sessione.mjs'",
     '',
   ]);
   assert.doesNotMatch(riga.script.testo, /SEGRETO|CLAUDE_CONFIG_DIR/, 'solo le variabili di DA_PORTARE');
-  assert.deepEqual(DA_PORTARE, ['PATH', 'JARVIS_SBK_CONFIG', 'JARVIS_SBK_CASA']);
+  assert.deepEqual(DA_PORTARE, ['PATH', 'ASSISTENTE_CONFIG', 'ASSISTENTE_CASA']);
   // un a capo in una variabile o nella cartella non passa: sarebbe un secondo comando
   assert.throws(() => rigaTerminale({ programma: '/bin/x', argomenti: [], sistema: 'darwin', cartella: '/tmp\nrm -rf ~' }), ErroreJarvis);
   assert.throws(() => rigaTerminale({ programma: '/bin/x', argomenti: [], sistema: 'darwin', ambiente: { PATH: '/bin\n; open -a Calculator' } }), ErroreJarvis);
@@ -95,7 +95,7 @@ test('aprire la finestra sul Mac: lo script sta in una cartella temporanea solo 
   const dueOreFa = new Date(Date.now() - 2 * 60 * 60 * 1000);
   fs.utimesSync(vecchio, dueOreFa, dueOreFa);
   const { lancia, lanciati } = lanciatoreFinto();
-  await apriTerminale({ comando: [process.execPath, 'cervello/sessione.mjs'], titolo: 'Prova - cervello', sistema: 'darwin', finale: null, cartella: '/kit', ambiente: { PATH: '/app/Helpers', JARVIS_SBK_CONFIG: '/c.json' }, lancia });
+  await apriTerminale({ comando: [process.execPath, 'cervello/sessione.mjs'], titolo: 'Prova - cervello', sistema: 'darwin', finale: null, cartella: '/kit', ambiente: { PATH: '/app/Helpers', ASSISTENTE_CONFIG: '/c.json' }, lancia });
   assert.equal(lanciati.length, 1);
   assert.equal(fs.existsSync(vecchio), false, 'lo script vecchio rimasto si toglie');
   assert.equal(fs.existsSync(fresco), true, 'quello di un altro avvio appena fatto resta');
@@ -107,7 +107,7 @@ test('aprire la finestra sul Mac: lo script sta in una cartella temporanea solo 
   {
     const testo = fs.readFileSync(file, 'utf8');
     assert.match(testo, /^cd '\/kit' \|\| exit 1$/m);
-    assert.match(testo, /^export PATH='\/app\/Helpers' JARVIS_SBK_CONFIG='\/c\.json'$/m);
+    assert.match(testo, /^export PATH='\/app\/Helpers' ASSISTENTE_CONFIG='\/c\.json'$/m);
     if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o700);
     fs.rmSync(path.dirname(file), { recursive: true, force: true });
   }
@@ -164,7 +164,7 @@ test('aprire la finestra: parte staccata, senza leggere niente, e torna subito c
 });
 
 test('su Windows, dentro la finestra partono anche i .cmd del PATH (az, gcloud); il percorso resta com\'è, spazi compresi', { skip: process.platform !== 'win32' && 'solo su Windows: il .cmd si cerca con i percorsi di Windows' }, (t) => {
-  const cartella = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-sbk-terminale-'));
+  const cartella = fs.mkdtempSync(path.join(os.tmpdir(), 'assistente-terminale-'));
   t.after(() => fs.rmSync(cartella, { recursive: true, force: true }));
   const conSpazi = path.join(cartella, 'Cartella  con  spazi');
   fs.mkdirSync(conSpazi);

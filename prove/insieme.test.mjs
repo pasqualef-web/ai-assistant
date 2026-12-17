@@ -1,6 +1,5 @@
-// La prova d'insieme: tutto acceso davvero, dall'inizio alla fine, con il SOSTITUTO DI PROVA di SBK lanciato
-// come programma esterno. Dati di esempio generati in una cartella temporanea, porta scelta dal sistema,
-// nessun browser, nessuna sessione di Claude Code, niente fuori dalla cartella temporanea.
+// La prova d'insieme: tutto acceso davvero, dall'inizio alla fine, con i dati di esempio. I dati nascono in una cartella
+// temporanea, la porta la sceglie il sistema: nessun browser, nessuna sessione di Claude Code, niente fuori da lì.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,32 +7,15 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { avvia, preparaEsempio } from '../avvia.mjs';
-import { RADICE } from '../lib/config.mjs';
 import { cartellaTemporanea, configDiProva } from './aiuti.mjs';
 
-function elencoFile(cartella) {
-  const trovati = [];
-  (function scendi(dove) {
-    for (const voce of fs.readdirSync(dove, { withFileTypes: true })) {
-      const intero = path.join(dove, voce.name);
-      if (voce.isDirectory()) scendi(intero);
-      else trovati.push(path.relative(cartella, intero));
-    }
-  })(cartella);
-  return trovati.sort();
-}
-
-test('dall\'inizio alla fine: il giro prepara, la persona decide, niente parte da solo', async (t) => {
+test('dall\'inizio alla fine: l\'esempio è pronto, la persona chiede e decide, niente parte da solo', async (t) => {
   const cartella = cartellaTemporanea(t);
-  const config = configDiProva(cartella, {
-    sbk: { finto: true, comando: ['node', path.join(RADICE, 'sbk-finto', 'sbk.mjs')], cartellaDati: 'sbk-data', tempoMassimoSecondi: 60 },
-  });
+  const config = configDiProva(cartella);
 
   // i dati di esempio: generati adesso, così le riunioni sono a 12 e a 50 minuti da ora
   assert.equal(await preparaEsempio(config), true);
   assert.equal(await preparaEsempio(config), false, 'se sono di oggi non si rigenerano');
-  const fileDiSbk = elencoFile(config.sbk.cartellaDati);
-  assert.ok(fileDiSbk.includes('SOSTITUTO-DI-PROVA.txt'));
 
   const righe = [];
   const acceso = await avvia({ config, scrivi: (riga) => righe.push(riga) });
@@ -62,72 +44,66 @@ test('dall\'inizio alla fine: il giro prepara, la persona decide, niente parte d
   assert.match(righe.at(-1), /^\[giro \d\d:\d\d\] ok$/);
 
   let s = await tutto();
-  assert.deepEqual(s.sbk, { tipo: 'comando', finto: true, ok: true });
   assert.equal(s.modo, 'esempio');
   assert.equal(s.giro.esito, 'ok');
   assert.ok(s.giro.prossimo, 'il prossimo giro è programmato');
-  assert.deepEqual(s.giorno.sezioni.map((x) => x.chiave), ['urgente', 'storie', 'relazioni', 'conoscenza']);
+  assert.ok(s.giorno.sintesi.length > 40);
+  assert.ok(s.giorno.sezioni.some((x) => x.chiave === 'urgente' && x.voci.length >= 1));
 
-  // le tre email hanno già la bozza, con chi è la persona
-  const risposte = s.bozze.filter((b) => b.motivo === 'risposta');
-  assert.deepEqual(risposte.map((b) => b.persona.nome), ['Giulia Conti', 'Mario Rossi', 'Paolo Riva']);
-  assert.ok(risposte.every((b) => b.stato === 'pronta' && b.testo.length > 40 && b.fondataSu > 0 && b.a && b.oggetto));
-  assert.equal(risposte[1].persona.punteggio, 72.4);
+  // chi aspetta una risposta ha già la bozza, con chi è la persona e il messaggio a cui risponde
+  assert.deepEqual(s.bozze.map((b) => b.persona.nome), ['Giulia Conti', 'Mario Rossi', 'Paolo Riva', 'Tom Baker']);
+  assert.ok(s.bozze.every((b) => b.motivo === 'risposta' && b.stato === 'pronta' && b.testo.length > 40 && b.estratto && b.persona.email));
 
-  // la riunione vicina ha il brief con le schede e i punti aperti; quella lontana no
+  // la riunione vicina ha il brief con le persone e i punti aperti, dichiarato provvisorio; quella di domani no
   const globex = s.riunioni.find((r) => /Globex/.test(r.titolo));
-  const acme = s.riunioni.find((r) => /Acme/.test(r.titolo));
+  const initech = s.riunioni.find((r) => /Initech/.test(r.titolo));
   assert.ok(globex.traMinuti >= 10 && globex.traMinuti <= 12);
   assert.deepEqual(globex.brief.partecipanti.map((p) => p.nome), ['Giulia Conti', 'Marco Ferri']);
-  assert.ok(globex.brief.partecipanti[0].ruolo, 'il ruolo attuale arriva dal profilo');
+  assert.ok(globex.brief.partecipanti.every((p) => p.ruolo && p.azienda === 'Globex'));
   assert.ok(globex.brief.punti?.risposta.length > 20);
-  assert.equal(acme.brief, null);
+  assert.equal(globex.brief.provvisorio, true);
+  assert.equal(initech.brief, null);
 
-  // chi si raffredda davvero diventa una domanda
+  // una domanda da decidere, e i task del task manager con scopo e metodo
   assert.equal(s.decisioni.length, 1);
-  assert.equal(s.decisioni[0].persona, 'Chiara Fontana');
+  assert.equal(s.decisioni[0].tipo, 'cervello');
+  assert.deepEqual(s.task.map((x) => x.codice), ['ES-12', 'ES-18']);
+  assert.ok(s.task.every((x) => x.fonte === 'manager' && x.scopo && x.metodo));
 
-  // un elenco solo, con scopo, metodo e punto
-  assert.ok(s.task.some((x) => x.fonte === 'manager') && s.task.some((x) => x.fonte === 'sbk'));
-  assert.ok(s.task.every((x) => x.scopo && x.metodo));
-  assert.ok(s.task.filter((x) => x.tipo === 'email_reply').every((x) => x.stato === 'aspetta te' && x.collegato?.tipo === 'bozza'));
-  assert.equal(s.task.find((x) => x.collegato?.id === globex.id).stato, 'aspetta te');
-
-  // 2. la chat interroga la memoria
+  // 2. la chat a cervello spento: risponde con quello che c'è già sul computer
   assert.equal((await chiedi('/api/messaggio', { testo: 'chi è Mario Rossi?' })).codice, 200);
   await acceso.quieto();
   s = await tutto();
-  assert.match(s.chat.at(-1).testo, /^Mario Rossi, Acme\. Punteggio 72,4\./);
+  assert.match(s.chat.at(-1).testo, /^Mario Rossi, Acme\. Ultimo contatto /);
   assert.deepEqual(s.chat.at(-1).rif, { tipo: 'persona', id: 'Mario Rossi' });
   assert.equal(s.ordini.aperti, 0);
 
-  await chiedi('/api/messaggio', { testo: 'What did we agree with Acme on the pilot?' });
+  await chiedi('/api/messaggio', { testo: 'chi sa cosa su Globex' });
   await acceso.quieto();
   s = await tutto();
-  assert.match(s.chat.at(-1).testo, /six-week pilot/i);
-  assert.ok(s.chat.at(-1).fonti.length >= 1);
+  assert.match(s.chat.at(-1).testo, /Giulia Conti/);
+  assert.equal(s.ordini.aperti, 0);
 
   // 3. la scheda di una persona, con la storia
   const giulia = (await chiedi('/api/persona?nome=Giulia%20Conti')).json;
   assert.equal(giulia.persona.azienda, 'Globex');
-  assert.ok(giulia.persona.storia.ruoli.some((r) => r.valore === 'Partnerships Manager' && r.sostituitoDa));
+  assert.ok(giulia.persona.storia.promesse.length >= 1 && giulia.persona.storia.contatti.length >= 3);
   assert.ok(giulia.collegati.bozze.length >= 1 && giulia.collegati.riunioni.length >= 1);
 
-  // 4. la persona dice sì: la bozza per riallacciare arriva, e resta una bozza
+  // 4. la persona dice sì: la domanda si chiude e la risposta resta scritta
   assert.equal((await chiedi('/api/decisione', { id: s.decisioni[0].id, risposta: 'si' })).codice, 200);
   await acceso.quieto();
   s = await tutto();
-  const riallaccio = s.bozze.find((b) => b.motivo === 'riallaccio');
-  assert.equal(riallaccio.persona.nome, 'Chiara Fontana');
-  assert.equal(riallaccio.stato, 'pronta');
   assert.equal(s.decisioni.length, 0);
-  assert.match(s.chat.at(-1).testo, /^Bozza per riallacciare con Chiara Fontana pronta/);
+  assert.ok(s.chat.some((m) => m.da === 'tu' && /^Sì · /.test(m.testo)));
+  assert.equal(s.bozze.filter((b) => b.stato === 'pronta').length, 4, 'nessuna bozza parte');
 
-  // 5. la persona ritocca una bozza e dice di averla inviata: il task si chiude
-  assert.equal((await chiedi('/api/bozza', { id: risposte[0].id, azione: 'salva', testo: 'Hi Giulia, my own version.' })).codice, 200);
-  assert.equal((await chiedi('/api/bozza', { id: risposte[0].id, azione: 'inviata' })).codice, 200);
+  // 5. la persona ritocca una bozza e dice di averla inviata: va fra le chiuse
+  const prima = s.bozze[0].id;
+  assert.equal((await chiedi('/api/bozza', { id: prima, azione: 'salva', testo: 'Ciao Giulia, con parole mie.' })).codice, 200);
+  assert.equal((await chiedi('/api/bozza', { id: prima, azione: 'inviata' })).codice, 200);
   s = await tutto();
-  assert.equal(s.task.find((x) => x.collegato?.id === risposte[0].id).stato, 'fatto');
+  assert.deepEqual([s.bozze.at(-1).id, s.bozze.at(-1).stato], [prima, 'inviata']);
 
   // 6. un altro giro non rifà niente
   const chatPrima = s.chat.length;
@@ -136,9 +112,6 @@ test('dall\'inizio alla fine: il giro prepara, la persona decide, niente parte d
   s = await tutto();
   assert.equal(s.chat.length, chatPrima);
   assert.equal(s.bozze.length, bozzePrima);
-
-  // Jarvis non ha scritto niente nella cartella dati di SBK
-  assert.deepEqual(elencoFile(config.sbk.cartellaDati), fileDiSbk);
 
   // 7. spento: non risponde più e il pid è tolto
   await acceso.ferma();

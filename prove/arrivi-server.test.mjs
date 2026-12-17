@@ -41,11 +41,11 @@ async function pannello(t, modo = 'vero') {
   const fileConfig = path.join(cartella, 'Assistente AI', 'config.json');
   const config = normalizzaConfig({
     modo, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: path.join(cartella, 'dati'),
-    sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' }, protetti: { cartelle: [], porte: [] }, installato: true,
+    taskManager: { tipo: 'nessuno' }, protetti: { cartelle: [], porte: [] }, installato: true,
   }, cartella);
   fs.mkdirSync(config.cartellaDati, { recursive: true });
   const dati = apriDati(config.cartellaDati, { orologio: () => ADESSO });
-  const server = await avviaServer({ config, dati, sbk: null, giro: null, orologio: () => ADESSO, info: () => ({}), collegamento: { fileConfig } });
+  const server = await avviaServer({ config, dati, giro: null, orologio: () => ADESSO, info: () => ({}), collegamento: { fileConfig } });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);
@@ -78,7 +78,7 @@ test('il comando da copiare: il Node e la porta dell\'app, la configurazione, ap
   // un apice nel percorso non rompe il comando
   const strano = comandoPorta({ fileConfig: "/tmp/l'assistente/config.json", installato: false, node: '/usr/bin/node', radice: '/kit', piattaforma: 'darwin' });
   assert.match(strano.aggiungi, /--config '\/tmp\/l'\\''assistente\/config\.json'$/);
-  assert.equal(strano.nome, 'jarvis-sbk');
+  assert.equal(strano.nome, 'assistente');
   assert.equal(comandoPorta({ fileConfig: '' }), null);
 });
 

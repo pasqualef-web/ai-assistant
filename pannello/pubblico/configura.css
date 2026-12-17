@@ -296,12 +296,6 @@
   color: var(--rosso, inherit);
 }
 
-.configura-comando {
-  overflow-x: auto;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
 /* «Configurati da solo»: la scheda e la proposta (configura.js) */
 .configura { display: grid; gap: 10px; }
 .configura-proposta { display: grid; gap: 8px; margin-top: 6px; }

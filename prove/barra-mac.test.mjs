@@ -18,7 +18,7 @@ import { promisify } from 'node:util';
 import { avvia } from '../avvia.mjs';
 import { sessione } from '../cervello/sessione.mjs';
 import { normalizzaConfig, RADICE } from '../lib/config.mjs';
-import { cartellaTemporanea, sbkInMemoria } from './aiuti.mjs';
+import { cartellaTemporanea, riempiDiEsempi } from './aiuti.mjs';
 
 const eseguiFile = promisify(execFile);
 const CLAUDE_FINTO = path.join(RADICE, 'prove', 'finti', 'claude-finto.mjs');
@@ -37,7 +37,7 @@ const senzaSwift = !swiftc && 'solo su un Mac con il compilatore Swift (xcode-se
 let compilata = null;
 function imbracatura() {
   if (compilata) return compilata;
-  const cartella = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-sbk-barra-mac-'));
+  const cartella = fs.mkdtempSync(path.join(os.tmpdir(), 'assistente-barra-mac-'));
   // serve a tutte e due le prove: si toglie quando il processo delle prove finisce
   process.on('exit', () => fs.rmSync(cartella, { recursive: true, force: true }));
   const avviatore = fs.readFileSync(path.join(RADICE, 'mac', 'Avviatore.swift'), 'utf8');
@@ -71,7 +71,7 @@ async function lancia(eseguibile, argomenti, attesa) {
 
 test('la scorciatoia nel sistema, provata: presa con RegisterEventHotKey, arriva solo alla barra, se il sistema dice di no resta quella di prima, spenta torna libera', { skip: senzaSwift, timeout: 600000 }, async (t) => {
   const eseguibile = await imbracatura();
-  const casa = cartellaTemporanea(t, 'jarvis-sbk-barra-casa-');
+  const casa = cartellaTemporanea(t, 'assistente-barra-casa-');
   const r = await lancia(eseguibile, ['--modo', 'regole', '--casa', casa], 60000);
   assert.deepEqual(r.falliti, []);
   assert.equal(r.premute, 1);
@@ -85,8 +85,7 @@ function configSuFile(cartella) {
   const grezzo = {
     pannello: { porta: 0 },
     cartellaDati: path.join(cartella, 'dati'),
-    giro: { minuti: 5, minutiPrimaRiunione: 30, giorniSilenzio: 7 },
-    sbk: { finto: true, comando: ['node', path.join(cartella, 'sbk-che-non-esiste.mjs')], cartellaDati: path.join(cartella, 'sbk-data'), tempoMassimoSecondi: 20 },
+    giro: { minuti: 5, minutiPrimaRiunione: 30 },
     taskManager: { tipo: 'nessuno' },
     cervello: { comando: ['node', CLAUDE_FINTO], argomenti: ['--permission-mode', 'acceptEdits'] },
   };
@@ -97,12 +96,12 @@ function configSuFile(cartella) {
 
 test('la barra vera in un WebKit vero, mai mostrata: il messaggio va al cervello finto e la risposta torna nella barra; i ponti solo per lei; Personalizza cambia e spegne la scorciatoia', { skip: senzaSwift, timeout: 900000 }, async (t) => {
   const eseguibile = await imbracatura();
-  const cartella = cartellaTemporanea(t, 'jarvis-sbk-barra-pagina-');
+  const cartella = cartellaTemporanea(t, 'assistente-barra-pagina-');
   const { config, file } = configSuFile(cartella);
+  riempiDiEsempi(config, () => new Date());
   // la barra di questo assistente di prova è spenta: niente registrato all'accensione
-  fs.mkdirSync(config.cartellaDati, { recursive: true });
   fs.writeFileSync(path.join(config.cartellaDati, 'barra.json'), JSON.stringify({ acceso: false, tasto: 'Digit2', modificatori: ['maiusc', 'cmd'] }));
-  const acceso = await avvia({ config, scrivi: () => {}, sbk: sbkInMemoria(() => new Date()) });
+  const acceso = await avvia({ config, scrivi: () => {} });
   t.after(() => acceso.ferma());
 
   function chiedi(percorso, corpo) {

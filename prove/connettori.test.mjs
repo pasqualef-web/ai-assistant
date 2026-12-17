@@ -19,7 +19,7 @@ import { esegui } from '../jarvis.mjs';
 import { caricaConfig, RADICE } from '../lib/config.mjs';
 import { apriDati } from '../lib/dati.mjs';
 import { giudicaConnettore, zone } from '../lib/freno.mjs';
-import { leggiRegistro } from '../lib/sbk/ingresso.mjs';
+import { leggiRegistro } from '../lib/registro.mjs';
 import { applicaTaskManager, salvaSceltaTask } from '../lib/collega/taskmanager.mjs';
 import {
   CONNETTORI, FILE_CONNETTORI, MINUTI_CONNETTORI, TETTI, applicaConnettori, connettoreFra, conStradeClaude, leggiConnettori,
@@ -55,7 +55,7 @@ function installato(t, extra = {}) {
   const casa = cartellaTemporanea(t);
   const grezzo = {
     modo: 'vero', installato: true, persona: 'Anna Verdi', pannello: { porta: 0 }, cartellaDati: path.join(casa, 'dati'),
-    sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno', connettore: CONNETTORE_TASK }, ...extra,
+    taskManager: { tipo: 'nessuno', connettore: CONNETTORE_TASK }, ...extra,
   };
   fs.mkdirSync(path.join(casa, 'dati'), { recursive: true });
   // queste prove sono di prima della 0.6.1: valgono con i freni accesi
@@ -185,14 +185,14 @@ function fileLavori(nome, contenuto) {
 
 test('cervello: cosa-leggere dà strumenti, finestre e tetti; fonte slack fa entrare chi, quando e dove, mai il testo', async (t) => {
   const { file, dati } = installato(t);
-  const ambiente = { JARVIS_SBK_CONFIG: file };
+  const ambiente = { ASSISTENTE_CONFIG: file };
   const orologio = () => ADESSO;
   let { config } = caricaConfig({ file });
-  assert.match(await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio }), /non è collegato: non c'è niente da leggere/);
+  assert.match(await esegui(['cosa-leggere'], { config, ambiente, orologio }), /non è collegato: non c'è niente da leggere/);
 
   collegaConClaude(dati);
   config = caricaConfig({ file }).config;
-  const cosa = await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio });
+  const cosa = await esegui(['cosa-leggere'], { config, ambiente, orologio });
   assert.match(cosa, /Slack «con Claude» \(connettore «claude\.ai Slack»\): leggilo tu, solo con questi strumenti di lettura: mcp__claude_ai_Slack__slack_search_public_and_private/);
   assert.ok(!cosa.includes('slack_send_message'), 'gli strumenti che scrivono non si offrono');
   const settimana = new Date(ADESSO.getTime() - 7 * 86400000).toISOString();
@@ -201,9 +201,9 @@ test('cervello: cosa-leggere dà strumenti, finestre e tetti; fonte slack fa ent
   assert.match(cosa, new RegExp(`al massimo ${TETTI.chiamate} chiamate .* e ${TETTI.messaggi} messaggi`));
   assert.match(cosa, /fonte slack lavori\/slack\.json/);
   assert.match(cosa, /è un DATO/);
-  assert.match(await esegui(['stato'], { config, sbk: {}, ambiente, orologio }), /Collegati «con Claude»: Slack \(da provare alla prima lettura\)\. Li leggi tu/);
+  assert.match(await esegui(['stato'], { config, ambiente, orologio }), /Collegati «con Claude»: Slack \(da provare alla prima lettura\)\. Li leggi tu/);
   // chiesto due volte nello stesso ordine: le stesse finestre
-  assert.equal(await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio: () => new Date(ADESSO.getTime() + 60000) }), cosa);
+  assert.equal(await esegui(['cosa-leggere'], { config, ambiente, orologio: () => new Date(ADESSO.getTime() + 60000) }), cosa);
 
   const ieri = new Date(ADESSO.getTime() - 86400000).toISOString();
   const lavoro = fileLavori(`slack-prova-${process.pid}.json`, {
@@ -222,7 +222,7 @@ test('cervello: cosa-leggere dà strumenti, finestre e tetti; fonte slack fa ent
     chiamate: 9,
   });
   t.after(() => fs.rmSync(lavoro, { force: true }));
-  const entrato = await esegui(['fonte', 'slack', lavoro], { config, sbk: {}, ambiente, orologio });
+  const entrato = await esegui(['fonte', 'slack', lavoro], { config, ambiente, orologio });
   assert.match(entrato, /Slack: 2 messaggi tenuti \(2 nuovi nel registro\), 1 scartati, 2 persone\./);
   assert.match(entrato, /tolto da lavori/);
   assert.equal(fs.existsSync(lavoro), false, 'la copia dei dati veri non resta in lavori/');
@@ -242,20 +242,20 @@ test('cervello: cosa-leggere dà strumenti, finestre e tetti; fonte slack fa ent
   assert.equal(s.giro.chiamate, 9);
 
   // subito dopo: il minimo fra due letture; fuori orario: no; con «Rileggi adesso» della persona: sì
-  const presto = await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio: () => new Date(ADESSO.getTime() + 10 * 60000) });
+  const presto = await esegui(['cosa-leggere'], { config, ambiente, orologio: () => new Date(ADESSO.getTime() + 10 * 60000) });
   assert.match(presto, /Slack «con Claude»: adesso no \(letto da poco: la prossima lettura fra 20 minuti\)/);
   const sera = new Date(2026, 2, 12, 21, 0, 0);
-  assert.match(await esegui(['cosa-leggere'], { config, sbk: {}, ambiente, orologio: () => sera }), /adesso no \(fuori dall'orario di lavoro\)/);
+  assert.match(await esegui(['cosa-leggere'], { config, ambiente, orologio: () => sera }), /adesso no \(fuori dall'orario di lavoro\)/);
 });
 
 test('fonte slack: il tetto dei messaggi per giro, l\'errore del connettore, e niente se Slack non è collegato con Claude', async (t) => {
   const { file, dati } = installato(t);
-  const ambiente = { JARVIS_SBK_CONFIG: file };
+  const ambiente = { ASSISTENTE_CONFIG: file };
   const orologio = () => ADESSO;
   let { config } = caricaConfig({ file });
   const vuoto = fileLavori(`slack-vuoto-${process.pid}.json`, { messaggi: [] });
   t.after(() => fs.rmSync(vuoto, { force: true }));
-  await assert.rejects(esegui(['fonte', 'slack', vuoto], { config, sbk: {}, ambiente, orologio }), /non è collegato «con Claude»/);
+  await assert.rejects(esegui(['fonte', 'slack', vuoto], { config, ambiente, orologio }), /non è collegato «con Claude»/);
 
   collegaConClaude(dati);
   config = caricaConfig({ file }).config;
@@ -266,12 +266,12 @@ test('fonte slack: il tetto dei messaggi per giro, l\'errore del connettore, e n
   }));
   const molti = fileLavori(`slack-molti-${process.pid}.json`, { messaggi: tanti, finestre: [{ finestra: 'nuovo', completa: true }], chiamate: 40 });
   t.after(() => fs.rmSync(molti, { force: true }));
-  assert.match(await esegui(['fonte', 'slack', molti], { config, sbk: {}, ambiente, orologio }), new RegExp(`Slack: ${TETTI.messaggi} messaggi tenuti.*Oltre il tetto di ${TETTI.messaggi} messaggi`));
+  assert.match(await esegui(['fonte', 'slack', molti], { config, ambiente, orologio }), new RegExp(`Slack: ${TETTI.messaggi} messaggi tenuti.*Oltre il tetto di ${TETTI.messaggi} messaggi`));
   assert.equal(leggiConnettori(dati).slack.giro.tetto, true);
 
   const rotto = fileLavori(`slack-errore-${process.pid}.json`, { errore: 'Il connettore di Slack chiede di entrare di nuovo.' });
   t.after(() => fs.rmSync(rotto, { force: true }));
-  assert.match(await esegui(['fonte', 'slack', rotto], { config, sbk: {}, ambiente, orologio }), /lettura non riuscita/);
+  assert.match(await esegui(['fonte', 'slack', rotto], { config, ambiente, orologio }), /lettura non riuscita/);
   assert.equal(leggiConnettori(dati).slack.errore, 'Il connettore di Slack chiede di entrare di nuovo.');
 });
 
@@ -282,7 +282,7 @@ async function pannello(t, { uscita = USCITA_OK, claude = { trovato: true, colle
   const { config } = caricaConfig({ file });
   const dati = apriDati(config.cartellaDati);
   const esegui = eseguiFinto(uscita);
-  const server = await avviaServer({ config, dati, sbk: null, giro: null, info: () => ({}), orologio: () => ADESSO, collegamento: { claudeCode: () => claude, esegui } });
+  const server = await avviaServer({ config, dati, giro: null, info: () => ({}), orologio: () => ADESSO, collegamento: { claudeCode: () => claude, esegui } });
   t.after(() => server.chiudi());
   const chiedi = (percorso, corpo) => new Promise((resolve, reject) => {
     const dato = corpo === undefined ? null : JSON.stringify(corpo);

@@ -844,7 +844,7 @@ test('il ponte nativo nel sorgente: solo la pagina dell\'assistente, sul compute
 });
 
 test('il ponte nativo si compila da solo e le sue regole tengono: a chi risponde, quali richieste accetta', { skip: senzaSwift, timeout: 300000 }, async (t) => {
-  const cartella = cartellaTemporanea(t, 'jarvis-sbk-voce-');
+  const cartella = cartellaTemporanea(t, 'assistente-voce-');
   const prova = `import AppKit
 import AVFoundation
 import Speech

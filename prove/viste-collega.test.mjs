@@ -142,7 +142,7 @@ test('dopo «Scollega» la scheda mostra come togliere l\'accesso presso il serv
 
 test('i passi per revocare sono gli stessi nella pagina, nel messaggio della disinstallazione e nel diario', () => {
   const iss = leggi('../windows/installabile.iss');
-  const readme = leggi('../docs/diario-sviluppo.md');
+  const readme = leggi('../docs/GUIDA.md');
   const messaggio = iss.slice(iss.indexOf('procedure CurUninstallStepChanged'));
   assert.match(messaggio, /usPostUninstall\) and not UninstallSilent/);
   for (const pezzo of ['api.slack.com/apps', '«Basic Information»', '«Delete App»', 'myaccount.google.com/apppasswords', '«Password specifiche per le app»', '«Indirizzo segreto in formato iCal»', '«Reimposta»', '«Reimposta i collegamenti»']) {
@@ -288,9 +288,8 @@ test('il riquadro di Slack: i messaggi diretti che aspettano una risposta, dalla
   assert.match(senza, /<a href="#collega">Collegalo<\/a>/);
 });
 
-test('il riquadro Persone senza SBK: le persone con cui lavori di più, da quello che ho letto, dichiarato provvisorio', () => {
+test('il riquadro Persone senza nessuna scheda: le persone con cui lavori di più, da quello che ho letto, dichiarato provvisorio', () => {
   const d = collegate();
-  d.memoria = null;
   d.persone = [];
   const t = leggibile(V.vistaOggi({ ...d, aspetto: { home: { riquadri: [{ tipo: 'persone', misura: 'alto' }] } } }, ADESSO, {}));
   assert.match(t, /Persone Apri Persone AB Ada Bianchi 14 contatti nelle ultime settimane BV Bruno Verdi 9 contatti nelle ultime settimane Provvisorio: da quello che ho letto nelle tue fonti\./);
@@ -314,7 +313,7 @@ test('con i dati veri e il cervello spento la pagina non promette il brief; il r
 });
 
 test('Collega sta nella barra, fra Chat e Personalizza, e si apre dall\'indirizzo', () => {
-  assert.deepEqual(V.VISTE.map((v) => v.id), ['oggi', 'rispondere', 'task', 'persone', 'rete', 'chat', 'collega', 'scrivo', 'sumisura', 'personalizza']);
+  assert.deepEqual(V.VISTE.map((v) => v.id), ['oggi', 'rispondere', 'task', 'persone', 'chat', 'collega', 'scrivo', 'sumisura', 'personalizza']);
   assert.ok(V.NOMI_VISTE.includes('collega'));
   assert.equal(V.vista('collega', vero(), ADESSO, {}), V.vistaCollega(vero(), ADESSO, {}));
   assert.match(V.barra(vero(), ADESSO, 'collega'), /<li class="voce-collega"><a class="voce" href="#collega" aria-current="page">/);

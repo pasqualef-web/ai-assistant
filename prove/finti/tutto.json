@@ -1,9 +1,9 @@
 {
   "adesso": "2026-03-12T09:18:00.000Z",
-  "nome": "SBK Assistant",
+  "modo": "esempio",
+  "nome": "Assistente",
   "persona": "Tu",
   "accento": "#22c55e",
-  "sbk": { "finto": true, "ok": true },
   "giro": {
     "ultimo": "2026-03-12T09:16:00.000Z",
     "prossimo": "2026-03-12T09:21:00.000Z",
@@ -49,8 +49,8 @@
         "chiave": "relazioni",
         "titolo": "Relationships",
         "voci": [
-          { "titolo": "Chiara Fontana (inner circle)", "testo": "Twice her usual gap." },
-          { "titolo": "Lucia Bianchi (affinity)", "testo": "No contact since early February, 1.6 times her usual gap." }
+          { "titolo": "Chiara Fontana", "testo": "No contact since late January." },
+          { "titolo": "Lucia Bianchi", "testo": "No contact since early February." }
         ]
       },
       {
@@ -58,7 +58,7 @@
         "titolo": "Knowledge Updates",
         "voci": [
           {
-            "titolo": "\"M. Rossi\" (calendar) and \"Mario Rossi\" (email) merged, same email address",
+            "titolo": "Anna Greco is the new CTO at Initech",
             "testo": ""
           }
         ]
@@ -76,16 +76,17 @@
         { "nome": "Giulia Conti", "email": "giulia.conti@globex.example" },
         { "nome": "Marco Ferri", "email": "marco.ferri@globex.example" }
       ],
-      "taskId": "task_9c41aa",
+      "link": null,
+      "fonte": "calendario",
       "traMinuti": 12,
       "brief": {
         "preparato": "2026-03-12T09:11:20.000Z",
+        "provvisorio": true,
         "partecipanti": [
           {
             "nome": "Giulia Conti",
             "email": "giulia.conti@globex.example",
             "azienda": "Globex",
-            "punteggio": 81.2,
             "ultimoContatto": "2026-03-11",
             "ruolo": "VP Finance",
             "promesse": ["Send the signed NDA back by Friday"]
@@ -94,7 +95,6 @@
             "nome": "Marco Ferri",
             "email": "marco.ferri@globex.example",
             "azienda": "Globex",
-            "punteggio": 58.6,
             "ultimoContatto": "2026-03-09",
             "ruolo": "Legal counsel",
             "promesse": []
@@ -119,7 +119,8 @@
         { "nome": "Paolo Riva", "email": "paolo.riva@initech.example" },
         { "nome": "Anna Greco", "email": "anna.greco@initech.example" }
       ],
-      "taskId": "task_b70c11",
+      "link": null,
+      "fonte": "calendario",
       "traMinuti": 50,
       "brief": null
     }
@@ -132,7 +133,6 @@
         "nome": "Giulia Conti",
         "email": "giulia.conti@globex.example",
         "azienda": "Globex",
-        "punteggio": 81.2,
         "ultimoContatto": "2026-03-11"
       },
       "oggettoRicevuto": "Term sheet markup",
@@ -140,8 +140,7 @@
       "a": "giulia.conti@globex.example",
       "oggetto": "Re: Term sheet markup",
       "testo": "Hi Giulia, thanks for the markup. On the two open points, here's where we land.\n\nLiability cap: we can accept twelve months of fees, provided the carve-outs for confidentiality stay as drafted.\n\nNotice period: sixty days works for us on both sides.\n\nHappy to walk through it on today's call.\n\nBest,",
-      "testoSbk": "Hi Giulia, thanks for the markup. On the two open points, here's where we land.\n\nLiability cap: we can accept twelve months of fees, provided the carve-outs for confidentiality stay as drafted.\n\nNotice period: sixty days works for us on both sides.\n\nHappy to walk through it on today's call.\n\nBest,",
-      "fondataSu": 14,
+      "testoProposto": "Hi Giulia, thanks for the markup. On the two open points, here's where we land.\n\nLiability cap: we can accept twelve months of fees, provided the carve-outs for confidentiality stay as drafted.\n\nNotice period: sixty days works for us on both sides.\n\nHappy to walk through it on today's call.\n\nBest,",
       "stato": "pronta",
       "modificata": false,
       "creata": "2026-03-12T08:01:10.000Z",
@@ -154,7 +153,6 @@
         "nome": "Mario Rossi",
         "email": "mario.rossi@acme.example",
         "azienda": "Acme",
-        "punteggio": 72.4,
         "ultimoContatto": "2026-03-10"
       },
       "oggettoRicevuto": "Pilot, next steps",
@@ -162,8 +160,7 @@
       "a": "mario.rossi@acme.example",
       "oggetto": "Re: Pilot, next steps",
       "testo": "Hi Mario, sorry for the slow reply.\n\nWe can start the pilot on Monday 23 March on the two sites we discussed. I'll send the first report on day 10, and we keep the weekly check-ins you asked for.\n\nDoes Tuesday at 10 work for the kickoff?\n\nBest,",
-      "testoSbk": "Hi Mario, sorry for the slow reply.\n\nWe can start the pilot as soon as the order form is signed, on the two sites we discussed. I'll send the first report on day 10, and we keep the weekly check-ins you asked for.\n\nBest,",
-      "fondataSu": 9,
+      "testoProposto": "Hi Mario, sorry for the slow reply.\n\nWe can start the pilot as soon as the order form is signed, on the two sites we discussed. I'll send the first report on day 10, and we keep the weekly check-ins you asked for.\n\nBest,",
       "stato": "pronta",
       "modificata": true,
       "creata": "2026-03-12T08:01:14.000Z",
@@ -176,7 +173,6 @@
         "nome": "Paolo Riva",
         "email": "paolo.riva@initech.example",
         "azienda": "Initech",
-        "punteggio": 63.5,
         "ultimoContatto": "2026-03-10"
       },
       "oggettoRicevuto": "Intro to our CTO",
@@ -184,8 +180,7 @@
       "a": "paolo.riva@initech.example",
       "oggetto": "Re: Intro to our CTO",
       "testo": "Hi Paolo, yes please, I'd be glad to meet Anna.\n\nI could do Thursday morning or Friday after 3 pm. If neither works, send me a couple of options and I'll make one fit.\n\nThanks for setting this up.",
-      "testoSbk": "Hi Paolo, yes please, I'd be glad to meet Anna.\n\nI could do Thursday morning or Friday after 3 pm. If neither works, send me a couple of options and I'll make one fit.\n\nThanks for setting this up.",
-      "fondataSu": 6,
+      "testoProposto": "Hi Paolo, yes please, I'd be glad to meet Anna.\n\nI could do Thursday morning or Friday after 3 pm. If neither works, send me a couple of options and I'll make one fit.\n\nThanks for setting this up.",
       "stato": "pronta",
       "modificata": false,
       "creata": "2026-03-12T08:01:19.000Z",
@@ -193,18 +188,18 @@
     },
     {
       "id": "bz_lucia",
-      "motivo": "riallaccio",
+      "motivo": "risposta",
       "persona": {
         "nome": "Lucia Bianchi",
         "email": "lucia.bianchi@mail.example",
-        "punteggio": 55.1,
         "ultimoContatto": "2026-02-03"
       },
+      "oggettoRicevuto": "Coffee next week?",
+      "ricevuta": "2026-02-03",
       "a": "lucia.bianchi@mail.example",
-      "oggetto": "Long time, coffee next week?",
+      "oggetto": "Re: Coffee next week?",
       "testo": "Hi Lucia, it's been a while since we last spoke in early February.\n\nI remember you were about to start the new workshop series: how did the first sessions go? I'd love to hear about it over a coffee next week, if you have half an hour.\n\nBest,",
-      "testoSbk": "Hi Lucia, it's been a while since we last spoke in early February.\n\nI remember you were about to start the new workshop series: how did the first sessions go? I'd love to hear about it over a coffee next week, if you have half an hour.\n\nBest,",
-      "fondataSu": 5,
+      "testoProposto": "Hi Lucia, it's been a while since we last spoke in early February.\n\nI remember you were about to start the new workshop series: how did the first sessions go? I'd love to hear about it over a coffee next week, if you have half an hour.\n\nBest,",
       "stato": "pronta",
       "modificata": false,
       "creata": "2026-03-12T09:14:02.000Z",
@@ -217,7 +212,6 @@
         "nome": "Tom Baker",
         "email": "tom.baker@acme.example",
         "azienda": "Acme",
-        "punteggio": 47.9,
         "ultimoContatto": "2026-03-12"
       },
       "oggettoRicevuto": "Site access for the pilot",
@@ -225,8 +219,7 @@
       "a": "tom.baker@acme.example",
       "oggetto": "Re: Site access for the pilot",
       "testo": "Hi Tom, the two badges are enough for now. I'll send the names of the team by Friday.\n\nThanks,",
-      "testoSbk": "Hi Tom, the two badges are enough for now. I'll send the names of the team by Friday.\n\nThanks,",
-      "fondataSu": 4,
+      "testoProposto": "Hi Tom, the two badges are enough for now. I'll send the names of the team by Friday.\n\nThanks,",
       "stato": "inviata",
       "modificata": false,
       "creata": "2026-03-12T08:01:23.000Z",
@@ -239,7 +232,6 @@
         "nome": "Anna Greco",
         "email": "anna.greco@initech.example",
         "azienda": "Initech",
-        "punteggio": 39.4,
         "ultimoContatto": "2026-03-08"
       },
       "oggettoRicevuto": "Newsletter, March issue",
@@ -247,8 +239,7 @@
       "a": "anna.greco@initech.example",
       "oggetto": "Re: Newsletter, March issue",
       "testo": "Hi Anna, thanks for sending this over.",
-      "testoSbk": "Hi Anna, thanks for sending this over.",
-      "fondataSu": 2,
+      "testoProposto": "Hi Anna, thanks for sending this over.",
       "stato": "scartata",
       "modificata": false,
       "creata": "2026-03-12T08:01:27.000Z",
@@ -257,37 +248,31 @@
   ],
   "task": [
     {
-      "id": "task_4be2d0",
-      "fonte": "sbk",
-      "titolo": "Reply · Giulia Conti, term sheet",
-      "tipo": "email_reply",
-      "tipoEtichetta": "Email",
-      "quadrante": "Q1",
-      "punteggio": 88,
+      "id": "ES-21",
+      "fonte": "manager",
+      "codice": "ES-21",
+      "titolo": "Rispondere a Giulia Conti sul term sheet",
+      "tipo": "manager",
+      "tipoEtichetta": "Task manager",
       "scadenza": "2026-03-12",
       "persona": "Giulia Conti",
-      "perche": "Markup received last night, answer expected before today's call",
       "stato": "aspetta te",
       "scopo": "Rispondere a Giulia Conti sui due punti aperti del term sheet prima della call di oggi.",
-      "metodo": "Ho chiesto a SBK la bozza fondata sui messaggi con lei. Tu la leggi, la sistemi e la mandi dalla tua posta.",
-      "punto": { "testo": "Bozza pronta in «Da rispondere»: aspetta che tu la legga.", "quando": "2026-03-12T08:01:10.000Z" },
-      "collegato": { "tipo": "bozza", "id": "bz_giulia" }
+      "metodo": "Ho preparato la bozza partendo dai messaggi con lei. Tu la leggi, la sistemi e la mandi dalla tua posta.",
+      "punto": { "testo": "Bozza pronta in «Da rispondere»: aspetta che tu la legga.", "quando": "2026-03-12T08:01:10.000Z" }
     },
     {
-      "id": "task_77a3f9",
-      "fonte": "sbk",
-      "titolo": "Reconnect · Chiara Fontana",
-      "tipo": "reconnect",
-      "tipoEtichetta": "Riallaccio",
-      "quadrante": "Q2",
-      "punteggio": 57,
+      "id": "ES-22",
+      "fonte": "manager",
+      "codice": "ES-22",
+      "titolo": "Risentire Chiara Fontana per il workshop",
+      "tipo": "manager",
+      "tipoEtichetta": "Task manager",
       "persona": "Chiara Fontana",
-      "perche": "Inner circle, 2.1 times her usual gap",
       "stato": "aspetta te",
-      "scopo": "Non lasciar raffreddare il rapporto con Chiara Fontana, che è nella cerchia più stretta.",
-      "metodo": "Prima ti chiedo se vuoi una bozza per riallacciare; se dici sì la preparo con SBK.",
-      "punto": { "testo": "Ti ho fatto la domanda in «Da decidere».", "quando": "2026-03-12T09:16:03.000Z" },
-      "collegato": { "tipo": "persona", "id": "Chiara Fontana" }
+      "scopo": "Capire con Chiara Fontana se il workshop di aprile si fa.",
+      "metodo": "Prima ti chiedo se vuoi una bozza; se dici sì la preparo e la mandi tu.",
+      "punto": { "testo": "Ti ho fatto la domanda in «Da decidere».", "quando": "2026-03-12T09:16:03.000Z" }
     },
     {
       "id": "ES-15",
@@ -305,33 +290,28 @@
       "punto": { "testo": "Preventivo rivisto, manca il tuo sì.", "quando": "2026-03-11T16:40:00.000Z" }
     },
     {
-      "id": "task_9c41aa",
-      "fonte": "sbk",
-      "titolo": "Prep · Globex call, Thursday",
-      "tipo": "meeting_prep",
-      "tipoEtichetta": "Riunione",
-      "quadrante": "Q1",
-      "punteggio": 92,
+      "id": "ES-23",
+      "fonte": "manager",
+      "codice": "ES-23",
+      "titolo": "Preparare la call con Globex",
+      "tipo": "manager",
+      "tipoEtichetta": "Task manager",
       "scadenza": "2026-03-12",
       "persona": "Giulia Conti",
-      "perche": "Call with Globex in 20 minutes, two open points on the term sheet",
       "stato": "in corso",
       "scopo": "Arrivare alla call con Globex sapendo chi c'è e quali punti sono aperti.",
-      "metodo": "Chiedo a SBK la scheda di ogni partecipante e i punti aperti sul term sheet, poi metto il brief in «Oggi».",
-      "punto": { "testo": "Brief pronto: 2 partecipanti, 2 punti aperti.", "quando": "2026-03-12T09:11:20.000Z" },
-      "collegato": { "tipo": "riunione", "id": "evt_5521" }
+      "metodo": "Cerco nelle fonti chi partecipa e i punti aperti sul term sheet, poi metto il brief in «Oggi».",
+      "punto": { "testo": "Brief pronto: 2 partecipanti, 2 punti aperti.", "quando": "2026-03-12T09:11:20.000Z" }
     },
     {
-      "id": "task_31d7c2",
-      "fonte": "sbk",
-      "titolo": "Send first pilot report to Acme",
-      "tipo": "action_item",
-      "tipoEtichetta": "Impegno",
-      "quadrante": "Q2",
-      "punteggio": 61,
+      "id": "ES-24",
+      "fonte": "manager",
+      "codice": "ES-24",
+      "titolo": "Mandare ad Acme il primo report del pilot",
+      "tipo": "manager",
+      "tipoEtichetta": "Task manager",
       "scadenza": "2026-04-02",
       "persona": "Mario Rossi",
-      "perche": "You agreed to send the first report on day 10 of the pilot",
       "stato": "in corso",
       "scopo": "Mantenere la promessa fatta a Mario Rossi: primo report al decimo giorno del pilot.",
       "metodo": "Tengo d'occhio la data di partenza del pilot e ti avviso tre giorni prima della scadenza.",
@@ -352,16 +332,14 @@
       "punto": { "testo": "Scaletta fatta, mancano i dati di esempio.", "quando": "2026-03-12T09:13:00.000Z" }
     },
     {
-      "id": "task_6ad19e",
-      "fonte": "sbk",
-      "titolo": "Waiting · signed NDA from Globex",
-      "tipo": "action_item",
-      "tipoEtichetta": "Impegno",
-      "quadrante": "Q2",
-      "punteggio": 54,
+      "id": "ES-25",
+      "fonte": "manager",
+      "codice": "ES-25",
+      "titolo": "Avere da Globex l'accordo di riservatezza firmato",
+      "tipo": "manager",
+      "tipoEtichetta": "Task manager",
       "scadenza": "2026-03-13",
       "persona": "Giulia Conti",
-      "perche": "Giulia promised to send the signed NDA back by Friday",
       "stato": "in attesa",
       "scopo": "Avere indietro l'accordo di riservatezza firmato da Globex.",
       "metodo": "Lo manda Giulia Conti: io tengo d'occhio la scadenza e ti avviso se non arriva.",
@@ -382,36 +360,31 @@
       "punto": { "testo": "Ordine mandato lunedì: aspettiamo la firma di Acme.", "quando": "2026-03-09T09:00:00.000Z" }
     },
     {
-      "id": "task_58e0b4",
-      "fonte": "sbk",
-      "titolo": "Slack · #acme pilot thread",
-      "tipo": "slack_thread",
-      "tipoEtichetta": "Slack",
-      "quadrante": "Q2",
-      "punteggio": 64,
+      "id": "ES-26",
+      "fonte": "manager",
+      "codice": "ES-26",
+      "titolo": "Decidere chi tiene il punto settimanale con Acme",
+      "tipo": "manager",
+      "tipoEtichetta": "Task manager",
       "persona": "Tom Baker",
-      "perche": "Open thread, Tom Baker asked who owns the weekly check-in",
       "stato": "da fare",
       "scopo": "Chiudere il thread su Slack in cui Tom Baker chiede chi tiene il punto settimanale.",
       "metodo": "Ti porto il riassunto del thread e chi aspetta una risposta; la risposta la scrivi tu su Slack.",
       "punto": null
     },
     {
-      "id": "task_b70c11",
-      "fonte": "sbk",
-      "titolo": "Milestone · Initech intro with the CTO",
-      "tipo": "milestone",
-      "tipoEtichetta": "Traguardo",
-      "quadrante": "Q3",
-      "punteggio": 38,
+      "id": "ES-27",
+      "fonte": "manager",
+      "codice": "ES-27",
+      "titolo": "Aggiornare la scheda di Anna Greco dopo il primo incontro",
+      "tipo": "manager",
+      "tipoEtichetta": "Task manager",
       "scadenza": "2026-03-20",
       "persona": "Anna Greco",
-      "perche": "First meeting with a new stakeholder at Initech",
       "stato": "da fare",
-      "scopo": "Segnare il primo incontro con Anna Greco, CTO di Initech, come tappa del rapporto.",
-      "metodo": "Dopo l'incontro chiedo a SBK cosa è stato detto e aggiorno la sua scheda.",
-      "punto": null,
-      "collegato": { "tipo": "riunione", "id": "evt_5530" }
+      "scopo": "Tenere in memoria cosa è stato detto nel primo incontro con Anna Greco, CTO di Initech.",
+      "metodo": "Dopo l'incontro rileggo gli appunti e aggiorno la sua scheda.",
+      "punto": null
     },
     {
       "id": "ES-14",
@@ -427,20 +400,17 @@
       "punto": null
     },
     {
-      "id": "task_c2f605",
-      "fonte": "sbk",
-      "titolo": "Review merge · M. Rossi → Mario Rossi",
-      "tipo": "entity_review",
-      "tipoEtichetta": "Verifica",
-      "quadrante": "Q3",
-      "punteggio": 41,
+      "id": "ES-28",
+      "fonte": "manager",
+      "codice": "ES-28",
+      "titolo": "Controllare i due indirizzi di Mario Rossi",
+      "tipo": "manager",
+      "tipoEtichetta": "Task manager",
       "persona": "Mario Rossi",
-      "perche": "Two identities merged on the same email address",
       "stato": "fatto",
-      "scopo": "Controllare che «M. Rossi» del calendario e «Mario Rossi» delle email siano davvero la stessa persona.",
-      "metodo": "Confronto gli indirizzi email delle due identità nella scheda di SBK.",
-      "punto": { "testo": "Stesso indirizzo email: l'unione è corretta.", "quando": "2026-03-12T08:20:00.000Z" },
-      "collegato": { "tipo": "persona", "id": "Mario Rossi" }
+      "scopo": "Sapere a quale dei due indirizzi scrivere a Mario Rossi.",
+      "metodo": "Confronto gli ultimi messaggi arrivati dai due indirizzi.",
+      "punto": { "testo": "Usa solo quello con il nome per intero.", "quando": "2026-03-12T08:20:00.000Z" }
     },
     {
       "id": "ES-9",
@@ -460,31 +430,22 @@
   "decisioni": [
     {
       "id": "dec_41c9",
-      "chiave": "riallaccio:chiara fontana",
-      "tipo": "riallaccio",
-      "domanda": "Preparo una bozza per riallacciare con Chiara Fontana?",
-      "dettaglio": "È nella cerchia più stretta e non vi sentite da 2,1 volte il suo ritmo abituale. Se dici sì, chiedo la bozza a SBK e la trovi in «Da rispondere».",
+      "chiave": "workshop:chiara fontana",
+      "tipo": "cervello",
+      "domanda": "Preparo una bozza per Chiara Fontana?",
+      "dettaglio": "Non vi sentite da gennaio e il workshop è ad aprile. Se dici sì la trovi in «Da rispondere».",
       "persona": "Chiara Fontana",
       "creato": "2026-03-12T09:16:03.000Z",
       "stato": "aperta"
     }
   ],
-  "raffreddamento": {
-    "aggiornato": "2026-03-12T09:16:02.000Z",
-    "righe": [
-      { "nome": "Chiara Fontana", "cerchia": "inner", "rapporto": 2.1, "stato": "going cold", "livello": "freddo" },
-      { "nome": "Lucia Bianchi", "cerchia": "affinity", "rapporto": 1.6, "stato": "cooling", "livello": "tiepido" },
-      { "nome": "Paolo Riva", "cerchia": "sympathy", "rapporto": 1.3, "stato": "cooling", "livello": "tiepido" }
-    ],
-    "avvisi": { "fatti": 3, "massimo": 5 }
-  },
   "persone": [
-    { "nome": "Giulia Conti", "email": "giulia.conti@globex.example", "azienda": "Globex", "punteggio": 81.2, "ultimoContatto": "2026-03-11" },
-    { "nome": "Mario Rossi", "email": "mario.rossi@acme.example", "azienda": "Acme", "punteggio": 72.4, "ultimoContatto": "2026-03-10" },
-    { "nome": "Chiara Fontana", "email": "chiara.fontana@mail.example", "punteggio": 68, "ultimoContatto": "2026-01-22" },
-    { "nome": "Paolo Riva", "email": "paolo.riva@initech.example", "azienda": "Initech", "punteggio": 63.5, "ultimoContatto": "2026-03-10" },
-    { "nome": "Lucia Bianchi", "email": "lucia.bianchi@mail.example", "punteggio": 55.1, "ultimoContatto": "2026-02-03" },
-    { "nome": "Tom Baker", "email": "tom.baker@acme.example", "azienda": "Acme", "punteggio": 47.9, "ultimoContatto": "2026-03-12" }
+    { "nome": "Giulia Conti", "email": "giulia.conti@globex.example", "azienda": "Globex", "ultimoContatto": "2026-03-11" },
+    { "nome": "Mario Rossi", "email": "mario.rossi@acme.example", "azienda": "Acme", "ultimoContatto": "2026-03-10" },
+    { "nome": "Chiara Fontana", "email": "chiara.fontana@mail.example", "azienda": null, "ultimoContatto": "2026-01-22" },
+    { "nome": "Paolo Riva", "email": "paolo.riva@initech.example", "azienda": "Initech", "ultimoContatto": "2026-03-10" },
+    { "nome": "Lucia Bianchi", "email": "lucia.bianchi@mail.example", "azienda": null, "ultimoContatto": "2026-02-03" },
+    { "nome": "Tom Baker", "email": "tom.baker@acme.example", "azienda": "Acme", "ultimoContatto": "2026-03-12" }
   ],
   "chat": [
     {
@@ -503,7 +464,7 @@
     {
       "id": "msg_003",
       "da": "jarvis",
-      "testo": "Mario Rossi, Acme. Punteggio 72,4, ultimo contatto il 10 marzo. In memoria: 41 thread di email, 6 riunioni, 3 note del CRM.",
+      "testo": "Mario Rossi, Acme. Ultimo contatto 2 giorni fa. Email: 41 · Riunioni: 6.",
       "quando": "2026-03-12T09:12:14.000Z",
       "ordine": "ord_0007",
       "rif": { "tipo": "persona", "id": "Mario Rossi" }
@@ -536,7 +497,7 @@
     {
       "id": "msg_007",
       "da": "jarvis",
-      "testo": "Ho preparato la bozza per riallacciare con Lucia Bianchi. La trovi in «Da rispondere»: leggila e mandala tu.",
+      "testo": "Ho preparato la bozza per Lucia Bianchi. La trovi in «Da rispondere»: leggila e mandala tu.",
       "quando": "2026-03-12T09:14:03.000Z",
       "ordine": "ord_0009",
       "rif": { "tipo": "bozza", "id": "bz_lucia" }
@@ -546,7 +507,7 @@
   "collegamenti": {
     "controllato": "2026-03-12T09:16:00.000Z",
     "voci": [
-      { "id": "sbk", "nome": "SBK", "stato": "collegata", "letta": "2026-03-12T09:16:00.000Z", "dettaglio": "È il sostituto di prova, non SBK vero.", "come": "Parte da solo insieme al pannello." },
+      { "id": "slack", "nome": "Slack", "stato": "collegata", "letta": "2026-03-12T09:16:00.000Z", "dettaglio": "Sola lettura.", "come": null },
       { "id": "task-manager", "nome": "Task manager", "stato": "collegata", "letta": "2026-03-12T09:16:00.000Z", "dettaglio": null, "come": null },
       { "id": "posta", "nome": "Posta", "stato": "da-collegare", "letta": null, "dettaglio": null, "come": "Collega il connettore della posta dalle impostazioni di Claude." },
       { "id": "calendario", "nome": "Calendario", "stato": "errore", "letta": "2026-03-11T16:40:00.000Z", "dettaglio": "Accesso scaduto.", "come": "Rifai l'accesso al connettore del calendario dalle impostazioni di Claude." },
