@@ -371,10 +371,14 @@ test('Automatico, dopo il controllo: un ospite entrato su Slack durante l\'attes
 test('Automatico, dopo il controllo: senza il recinto del sistema (Windows) non c\'è, in nessun canale', (t) => {
   const a = ambiente(t, { invii: AUTOMATICO });
   const fonti = { connettori: { slack: { acceso: true, server: 'claude_ai_Slack' }, posta: { acceso: true, server: 'claude_ai_Gmail', visti: { nomi: [POSTA] } } }, slackConChiave: true };
-  const senza = strumentiDiInvio(a.config, { ...fonti, recinto: false });
+  const senza = strumentiDiInvio(a.config, { ...fonti, recinto: false, piattaforma: 'win32' });
+  // su Linux il recinto non c'è nemmeno, e il perché non parla di Windows
+  const suLinux = strumentiDiInvio(a.config, { ...fonti, recinto: false, piattaforma: 'linux' });
   for (const c of ['slack', 'posta', 'commenti']) {
     assert.equal(senza[c].strumento, null, c);
-    assert.match(senza[c].perche, /Windows/);
+    assert.match(senza[c].perche, /^Su Windows non c'è ancora: manca il recinto/);
+    assert.equal(suLinux[c].strumento, null, c);
+    assert.match(suLinux[c].perche, /^Su questo computer non c'è ancora: manca il recinto/);
   }
   const c = { ...a.config, fonti: { ...a.config.fonti, strumentiNegati: [SLACK, POSTA, COMMENTI] } };
   applicaInvii(c, { ...fonti, recinto: false });
