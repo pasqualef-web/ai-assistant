@@ -17,6 +17,7 @@ import { usaCassaforte } from '../lib/cassaforte.mjs';
 import { caricaConfig, normalizzaConfig, RADICE } from '../lib/config.mjs';
 import { apriDati } from '../lib/dati.mjs';
 import { ErroreJarvis } from '../lib/errori.mjs';
+import { NOME } from '../lib/nome.mjs';
 import { avviaServer, creaSpegnimentoDaSolo, oreSenzaPagina } from '../pannello/server.mjs';
 import * as V from '../pannello/pubblico/viste.js';
 import { cartellaTemporanea, orologioFinto } from './aiuti.mjs';
@@ -184,7 +185,7 @@ test('ferma.mjs spegne il suo pannello, anche quello della versione di prima; un
   // il pannello di adesso e quello della versione di prima (che si presentava come «sbk»), con la prova del segreto
   for (const nome of ['assistente', 'sbk']) {
     const r = await fermaDavantiA(t, (sfida, segreto) => ({ jarvis: nome, prova: provaDelPing(sfida, segreto) }));
-    assert.deepEqual([r.codice, r.fuori], [0, 'AI Assistant by BH Blasted spento.'], nome);
+    assert.deepEqual([r.codice, r.fuori], [0, `${NOME} spento.`], nome);
   }
   // un altro programma che risponde con un nome qualunque e un numero di processo: non è il pannello, non si ferma
   // niente (prima lo prendeva per un pannello di una versione vecchia, e dopo 15 secondi ne fermava il processo)
