@@ -56,6 +56,9 @@ test('Collega, dati veri: per ognuna cosa serve, come si fa, le caselle e la pro
   const slack = scheda(html, 'slack');
   assert.match(leggibile(slack), /Slack sto leggendo .* Collegata: Marta su Esempio\. Sto leggendo i messaggi: 12 su 40 Rileggi adesso Scollega/);
   assert.match(slack, /<span class="lettura-pieno w-30"><\/span>/);
+  // la larghezza della barra sta nel foglio di stile, a passi di 5: senza, la barra resterebbe piena
+  const stile = leggi('../pannello/pubblico/stile.css');
+  for (let w = 0; w <= 100; w += 5) assert.match(stile, new RegExp(`\\.w-${w} \\{ width: ${w ? `${w}%` : '0'}; \\}`), `manca .w-${w}`);
   assert.doesNotMatch(slack, /data-diretta-campo|diretta-prova/);
   assert.match(slack, /data-azione="diretta-rileggi" data-id="slack" disabled/, 'mentre legge non si rilegge');
   // la posta da collegare: cosa serve, i passi, il collegamento alla pagina giusta, quattro caselle, la prova
