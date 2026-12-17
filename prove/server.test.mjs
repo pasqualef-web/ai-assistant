@@ -152,7 +152,7 @@ test('i POST vogliono l\'origine giusta, JSON, un oggetto, e non più di 64 KB',
 });
 
 test('/api/tutto ha la forma del contratto', async (t) => {
-  const { chiedi } = await accendi(t);
+  const { chiedi, orologio } = await accendi(t);
   const r = await chiedi('/api/tutto');
   assert.equal(r.codice, 200);
   const s = r.json;
@@ -182,7 +182,10 @@ test('/api/tutto ha la forma del contratto', async (t) => {
   assert.equal(s.giro.prossimo, '2026-03-12T09:05:00.000Z');
   assert.equal(s.giorno.data, '2026-03-12');
   assert.ok(s.giorno.aggiornato);
-  assert.deepEqual(s.riunioni.map((x) => [x.titolo, x.traMinuti, Boolean(x.brief)]), [['Call con Globex', 12, true], ['Punto sul pilota Acme', 50, true], ['Punto sul rollout Initech', 1440, false]]);
+  // quella di domani è alle 10 dell'ora locale (esempio/mondo.mjs): quanti minuti mancano dipende dal fuso del computer
+  const ora = orologio();
+  const domaniAlle10 = Math.round((new Date(ora.getFullYear(), ora.getMonth(), ora.getDate() + 1, 10, 0) - ora) / 60000);
+  assert.deepEqual(s.riunioni.map((x) => [x.titolo, x.traMinuti, Boolean(x.brief)]), [['Call con Globex', 12, true], ['Punto sul pilota Acme', 50, true], ['Punto sul rollout Initech', domaniAlle10, false]]);
   assert.deepEqual(s.bozze.map((b) => [b.persona.nome, b.fonte, b.stato, b.motivo]), [['Giulia Conti', 'gmail', 'pronta', 'risposta'],
     ['Mario Rossi', 'gmail', 'pronta', 'risposta'], ['Paolo Riva', 'gmail', 'pronta', 'risposta'], ['Tom Baker', 'slack', 'pronta', 'risposta']]);
   assert.ok(s.bozze.every((b) => b.testo && b.testo === b.testoProposto));
