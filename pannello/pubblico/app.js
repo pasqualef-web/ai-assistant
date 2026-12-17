@@ -22,6 +22,8 @@ import { collegaVoce } from './voce.js';
 import { collegaImmagini } from './immagini.js';
 // la barra rapida del Mac: la sua voce in Personalizza, che parla con l'app (barra-impostazioni.js)
 import { azioneBarra, collegaBarraRapida } from './barra-impostazioni.js';
+// la lingua: con l'italiano non cambia niente, con l'inglese traduce quello che entra nella pagina (lingua.js)
+import { t, tHtml } from './lingua.js';
 
 const OGNI_VISIBILE = 3000;
 const OGNI_NASCOSTA = 15000;
@@ -187,9 +189,9 @@ function segnala(errore) {
     nodi.striscia.hidden = true;
     return;
   }
-  nodi.striscia.textContent = errore.codice === 401 || errore.codice === 403
+  nodi.striscia.textContent = t(errore.codice === 401 || errore.codice === 403
     ? 'Questa pagina non è più valida: ricaricala.'
-    : 'Il pannello non risponde, riprovo…';
+    : 'Il pannello non risponde, riprovo…');
   nodi.striscia.hidden = false;
 }
 
@@ -207,8 +209,10 @@ function accogli(dati) {
   applicaAspetto(dati);
   // La modalità sul <body> (per la riga colorata in cima) e la riga d'aiuto della chat, che cambia senza SBK.
   document.body.dataset.modo = V.modoDi(dati);
-  const aiuto = V.aiutoChat(dati);
-  if (nodi.chatAiuto && nodi.chatAiuto.textContent !== aiuto) nodi.chatAiuto.textContent = aiuto;
+  if (nodi.chatAiuto) {
+    const aiuto = t(V.aiutoChat(dati));
+    if (nodi.chatAiuto.textContent !== aiuto) nodi.chatAiuto.textContent = aiuto;
+  }
   // il benvenuto si apre da solo al primo avvio, finché non è fatto o non l'hai rimandato
   if (!stato.benvenutoGuardato && dati.aspetto && typeof dati.aspetto === 'object') {
     stato.benvenutoGuardato = true;
@@ -245,9 +249,9 @@ function applicaAspetto(dati) {
   document.documentElement.style.setProperty('--accento', V.coloreSicuro(colori.accento));
   document.documentElement.style.setProperty('--su-accento', V.coloreSicuro(colori.suAccento, '#06130b'));
   document.title = nome;
-  nodi.chatSezione.setAttribute('aria-label', `Chat con ${nome}`);
-  nodi.chatEtichetta.textContent = `Scrivi a ${nome}`;
-  nodi.chatTesto.placeholder = `Scrivi a ${nome}…`;
+  nodi.chatSezione.setAttribute('aria-label', t(`Chat con ${nome}`));
+  nodi.chatEtichetta.textContent = t(`Scrivi a ${nome}`);
+  nodi.chatTesto.placeholder = t(`Scrivi a ${nome}…`);
   if (nodi.favicon) nodi.favicon.href = datiIcona(a);
 }
 
@@ -474,7 +478,9 @@ function allineaFigli(vecchio, nuovo) {
 }
 
 // Mette nel contenitore l'HTML di viste.js (stringhe già protette), senza perdere fuoco e cursore.
-function sostituisci(contenitore, html) {
+// Con la lingua inglese i testi si traducono qui, un attimo prima di entrare nella pagina.
+function sostituisci(contenitore, scritto) {
+  const html = tHtml(scritto);
   const modello = document.createElement('template');
   modello.innerHTML = html;
   const attivo = document.activeElement;
@@ -698,7 +704,7 @@ function postoPerNuovo(home, tipo, dove) {
 
 function annuncia(frase) {
   const zona = perId('annuncio');
-  if (zona) zona.textContent = frase;
+  if (zona) zona.textContent = t(frase);
 }
 
 // ───────────── spostare e ridimensionare i riquadri, con il puntatore ─────────────
@@ -1372,7 +1378,7 @@ async function copiaBozza(id) {
 }
 
 function mostraErroreChat(frase) {
-  nodi.chatErrore.textContent = frase;
+  nodi.chatErrore.textContent = t(frase);
   nodi.chatErrore.hidden = !frase;
 }
 

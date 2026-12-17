@@ -46,7 +46,7 @@ It is careful by design: **in a new installation it reads, it prepares, and you 
   <img src="docs/img/today-light.png" alt="The Today page: the next meeting, with its brief ready, a question waiting for a yes or a no, and the chat" />
 </picture>
 
-<p align="center"><sub>The <b>Oggi</b> ("Today") page. Every screenshot is the real app, with invented people. The interface is in Italian.</sub></p>
+<p align="center"><sub>The <b>Today</b> page. Every screenshot is the real app, with invented people.</sub></p>
 
 ## What it does
 
@@ -61,7 +61,6 @@ other and what is still open, with the email or the call it comes from.
     <source media="(prefers-color-scheme: light)" srcset="docs/img/brief-light.png">
     <img width="680" src="docs/img/brief-light.png" alt="The brief of a call that is about to start: two people, one open promise each, and the two points still open with their sources" />
   </picture>
-  <br><sub><b>Promesse aperte</b>: open promises. <b>Punti aperti</b>: open points, with their sources.</sub>
 </p>
 
 ### Start from a draft
@@ -75,7 +74,6 @@ it, copy it or open it in your mail, and you send it.
     <source media="(prefers-color-scheme: light)" srcset="docs/img/drafts-light.png">
     <img width="680" src="docs/img/drafts-light.png" alt="A reply ready to send to Giulia Conti about the term sheet, and below it the next draft in the list" />
   </picture>
-  <br><sub>The buttons, from the left: copy, open in your mail, I sent it, discard.</sub>
 </p>
 
 ### Remember everyone you work with
@@ -89,7 +87,6 @@ also tells you who you are losing touch with, who knows about a topic and who ca
     <source media="(prefers-color-scheme: light)" srcset="docs/img/people-light.png">
     <img width="680" src="docs/img/people-light.png" alt="The card of Giulia Conti: 58 email threads and 11 meetings, her current and previous role, and one open promise" />
   </picture>
-  <br><sub><b>Ruoli nel tempo</b>: roles over time, each with its source. <b>Promesse aperte</b>: open promises.</sub>
 </p>
 
 ### See what is waiting for you
@@ -103,7 +100,6 @@ for, how it is being done and where it stands.
     <source media="(prefers-color-scheme: light)" srcset="docs/img/tasks-light.png">
     <img width="680" src="docs/img/tasks-light.png" alt="The task list: five tasks waiting for you, three of them due today" />
   </picture>
-  <br><sub><b>Aspettano te</b>: waiting for you. <b>Scade oggi</b>: due today.</sub>
 </p>
 
 ### Ask, and see where the answer comes from
@@ -140,9 +136,9 @@ time, two screens stand between you and the page at the top of this README:
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/img/start-1-dark.png">
         <source media="(prefers-color-scheme: light)" srcset="docs/img/start-1-light.png">
-        <img src="docs/img/start-1-light.png" alt="The welcome screen, with the Avanti button" />
+        <img src="docs/img/start-1-light.png" alt="The welcome screen, with the Next button" />
       </picture><br>
-      <b>1.</b> Click <b>Avanti</b> ("Next"), then <b>Comincia</b> ("Start").
+      <b>1.</b> Click <b>Next</b>, then <b>Start</b>.
     </td>
     <td width="50%" valign="top">
       <picture>
@@ -150,13 +146,16 @@ time, two screens stand between you and the page at the top of this README:
         <source media="(prefers-color-scheme: light)" srcset="docs/img/start-2-light.png">
         <img src="docs/img/start-2-light.png" alt="The empty home page, with the button that fills it with four tiles" />
       </picture><br>
-      <b>2.</b> Click <b>Parti da una proposta</b> ("Start from a suggestion"), then <b>Fatto</b> ("Done").
+      <b>2.</b> Click <b>Start from a suggestion</b>, then <b>Done</b>.
     </td>
   </tr>
 </table>
 
-Then look around: **Da rispondere** has the drafts, **Persone** the people, **Task** the tasks. In the chat, try
-`What did we agree with Acme on the pilot?` or `chi sa cosa su Globex` ("who knows what about Globex").
+Then look around: **Replies** has the drafts, **People** the people, **Tasks** the tasks. In the chat, try
+`What did we agree with Acme on the pilot?` or `who knows about Globex`.
+
+The panel speaks English or Italian. For Italian, set `"lingua": "it"` in the configuration: copy `config.esempio.json`
+to `config.json` here, or edit `config.vero.json` with your real data.
 
 The same memory answers from a second terminal, in the same folder:
 
@@ -166,7 +165,7 @@ Giulia's markup leaves two points open: payment terms at net 60 instead of net 3
 and a 5% cap on the price increase at each renewal. She raised the same two points
 on Monday's call
 
-Fonti:
+Sources:
 - email · 2026-12-16 · Term sheet markup
 - recording · 2026-12-14 · Globex terms call
 ```
@@ -262,7 +261,7 @@ your sources.
 | **Sending** | you send. On a Mac you can turn on automatic sending, channel by channel: only to colleagues, after a delay in which you can cancel, up to a daily cap | allowed, without asking |
 | **Files and commands** | off until you pick the folders. Deleting, `git push` and network writes ask you first | allowed |
 
-With your real data, you switch them in the panel, on the **Cosa può fare** ("What it can do") page. The assistant has no
+With your real data, you switch them in the panel, on the **What it can do** page. The assistant has no
 command to turn the brakes off, and while they are on the hook keeps it away from the panel and from the file where your
 choice is stored.
 
@@ -285,7 +284,7 @@ real data, every command that is not the assistant's own also runs in a system s
 out of the assistant, the panel and Claude's folders, and out of your keychain unless you confirmed that command. Windows
 has no such sandbox yet: there, open only folders with code you trust.
 
-**Automatic sending.** By default ("Manuale") you send every draft yourself. With "Automatico", on the Mac only, the hook
+**Automatic sending.** By default ("Manual") you send every draft yourself. With "Automatic", on the Mac only, the hook
 checks every send against the queue you see in the panel. Colleagues are the email domains you list and, on Slack, the
 members of your workspace or the conversations you pick: without a Slack key the assistant cannot check who is in them.
 
@@ -328,8 +327,8 @@ SBK Assistant is built by [BH Blasted](https://www.bhblasted.com), a tech compan
 
 We would rather tell you here than have you find out later.
 
-- **It is young.** The interface, the code comments and the detailed docs are in Italian, and the app installs as
-  "Assistente AI" ("AI assistant").
+- **It is young.** The panel is in English, but the terminal commands, the code comments and the detailed docs are still in
+  Italian, and the app installs in Italian, as "Assistente AI" ("AI assistant").
 - **The Mac app is not notarized by Apple yet.** The first time, Gatekeeper blocks it: open it from System Settings →
   Privacy & Security → "Open Anyway". Check the `.dmg` against its SHA-256 first.
 - **The Intel build** is built but not tested.

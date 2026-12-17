@@ -14,6 +14,7 @@
 
 import { collegaVoce } from './voce.js';
 import { etichetta } from './barra-regole.js';
+import { t } from './lingua.js';
 import { appenaAcceso, coloreSicuro, modoDi, nomeAssistente, oraMessaggio, senzaSbk } from './viste.js';
 
 /** Ogni quanto si richiedono i dati mentre si aspetta una risposta. */
@@ -180,8 +181,11 @@ export function avviaBarra({ finestra = globalThis.window, documento = globalThi
     return json;
   }
 
+  // la frase com'è scritta qui, in italiano: nella pagina può essere tradotta
+  let erroreMostrato = '';
   function mostraErrore(frase) {
-    nodi.errore.textContent = frase;
+    erroreMostrato = frase;
+    nodi.errore.textContent = t(frase);
     nodi.errore.hidden = !frase;
     misura();
   }
@@ -197,8 +201,8 @@ export function avviaBarra({ finestra = globalThis.window, documento = globalThi
     documento.body.dataset.modo = modoDi(dati);
     const nome = nomeAssistente(dati);
     if (documento.title !== nome) documento.title = nome;
-    nodi.etichetta.textContent = `Scrivi a ${nome}`;
-    nodi.campo.placeholder = `Scrivi a ${nome}…`;
+    nodi.etichetta.textContent = t(`Scrivi a ${nome}`);
+    nodi.campo.placeholder = t(`Scrivi a ${nome}…`);
     return nome;
   }
 
@@ -209,19 +213,20 @@ export function avviaBarra({ finestra = globalThis.window, documento = globalThi
     li.className = `messaggio da-${chi}`;
     const lettori = documento.createElement('span');
     lettori.className = 'solo-lettori';
-    lettori.textContent = chi === 'tu' ? 'Tu:' : chi === 'sistema' ? '' : `${nome}:`;
+    lettori.textContent = chi === 'tu' ? t('Tu:') : chi === 'sistema' ? '' : `${nome}:`;
     const fumetto = documento.createElement('div');
     fumetto.className = chi === 'sistema' ? 'br-sistema' : 'fumetto';
     const p = documento.createElement('p');
     p.className = 'messaggio-testo';
-    p.textContent = testoDelMessaggio(m);
+    // quello che ha scritto la persona, e le risposte di SBK con le loro fonti, restano come sono
+    p.textContent = chi === 'tu' || m.fonti?.length ? testoDelMessaggio(m) : t(testoDelMessaggio(m));
     fumetto.appendChild(p);
     li.append(lettori, fumetto);
     if (m.quando) {
       const ora = documento.createElement('time');
       ora.className = 'messaggio-ora num';
       ora.dateTime = m.quando;
-      ora.textContent = oraMessaggio(m.quando, adesso);
+      ora.textContent = t(oraMessaggio(m.quando, adesso));
       li.appendChild(ora);
     }
     return li;
@@ -252,7 +257,7 @@ export function avviaBarra({ finestra = globalThis.window, documento = globalThi
         puntini.setAttribute('aria-hidden', 'true');
         puntini.append(documento.createElement('i'), documento.createElement('i'), documento.createElement('i'));
         const frase = documento.createElement('span');
-        frase.textContent = 'Sto pensando…';
+        frase.textContent = t('Sto pensando…');
         f.append(puntini, frase);
         li.appendChild(f);
         elenco.appendChild(li);
@@ -261,10 +266,10 @@ export function avviaBarra({ finestra = globalThis.window, documento = globalThi
       nodi.risposte.hidden = !(scambio.length || lavora);
       nodi.risposte.scrollTop = nodi.risposte.scrollHeight;
       nodi.cervello.hidden = !riga && !stato.esito;
-      nodi.cervelloTesto.textContent = stato.esito || riga?.testo || '';
+      nodi.cervelloTesto.textContent = t(stato.esito || riga?.testo || '');
       nodi.accendi.hidden = !riga?.accendi || Boolean(stato.esito);
     }
-    const tasti = rigaTasti(dati, conPonte);
+    const tasti = t(rigaTasti(dati, conPonte));
     if (nodi.tasti.textContent !== tasti) nodi.tasti.textContent = tasti;
     misura();
   }
@@ -293,7 +298,7 @@ export function avviaBarra({ finestra = globalThis.window, documento = globalThi
   async function unGiro() {
     try {
       stato.dati = await api('/api/tutto');
-      if (!stato.inVolo && nodi.errore.textContent && !/non è partito/.test(nodi.errore.textContent)) mostraErrore('');
+      if (!stato.inVolo && erroreMostrato && !/non è partito/.test(erroreMostrato)) mostraErrore('');
       disegna();
     } catch (e) {
       mostraErrore(e.message);

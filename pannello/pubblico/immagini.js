@@ -12,6 +12,7 @@
 import {
   ACCETTA, GIORNI_IMMAGINI, ID_IMMAGINE, MASSIMO_IMMAGINI, fraseTroppe, motivoDelNo, nomeCorto, tipoDaiByte,
 } from './immagini-regole.js';
+import { t } from './lingua.js';
 
 const ICONA_GRAFFETTA = '<svg class="icona" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M15.5 9.2l-5.8 5.9a3.6 3.6 0 01-5.1-5.1l6.3-6.3a2.4 2.4 0 013.4 3.4l-6.2 6.3a1.2 1.2 0 01-1.7-1.7l5.6-5.7"/></svg>';
 
@@ -68,8 +69,8 @@ export function collegaImmagini({ finestra = globalThis.window, documento = glob
   tasto.type = 'button';
   tasto.id = 'chat-allega';
   tasto.className = 'bottone-tondo bottone-allega';
-  tasto.setAttribute('aria-label', 'Aggiungi un\'immagine');
-  tasto.title = 'Aggiungi un\'immagine (o incollala con Cmd+V, o trascinala qui)';
+  tasto.setAttribute('aria-label', t('Aggiungi un\'immagine'));
+  tasto.title = t('Aggiungi un\'immagine (o incollala con Cmd+V, o trascinala qui)');
   tasto.innerHTML = ICONA_GRAFFETTA;
   const voce = documento.getElementById('chat-voce');
   casella.insertBefore(tasto, voce && voce.parentNode === casella ? voce : invia);
@@ -88,7 +89,7 @@ export function collegaImmagini({ finestra = globalThis.window, documento = glob
   const striscia = documento.createElement('ul');
   striscia.id = 'chat-allegati';
   striscia.className = 'chat-allegati';
-  striscia.setAttribute('aria-label', 'Immagini da mandare');
+  striscia.setAttribute('aria-label', t('Immagini da mandare'));
   striscia.hidden = true;
   scrivi.insertBefore(striscia, casella);
 
@@ -110,8 +111,8 @@ export function collegaImmagini({ finestra = globalThis.window, documento = glob
       togli.type = 'button';
       togli.className = 'allegato-togli';
       togli.dataset.allegato = String(s.n);
-      togli.setAttribute('aria-label', `Togli l'immagine${s.nome ? ` «${nomeCorto(s.nome)}»` : ''}`);
-      togli.title = 'Togli';
+      togli.setAttribute('aria-label', t(`Togli l'immagine${s.nome ? ` «${nomeCorto(s.nome)}»` : ''}`));
+      togli.title = t('Togli');
       togli.textContent = '×';
       voce.append(img, togli);
       striscia.appendChild(voce);
@@ -119,7 +120,7 @@ export function collegaImmagini({ finestra = globalThis.window, documento = glob
     striscia.hidden = scelte.length === 0;
     sezione.classList?.toggle('con-allegati', scelte.length > 0);
     tasto.disabled = scelte.length >= MASSIMO_IMMAGINI;
-    tasto.title = tasto.disabled ? fraseTroppe() : 'Aggiungi un\'immagine (o incollala con Cmd+V, o trascinala qui)';
+    tasto.title = t(tasto.disabled ? fraseTroppe() : 'Aggiungi un\'immagine (o incollala con Cmd+V, o trascinala qui)');
   }
 
   /** Aggiunge dei file, uno alla volta, nell'ordine: il primo che non va dice perché, gli altri buoni restano. */
@@ -281,7 +282,7 @@ export function collegaImmagini({ finestra = globalThis.window, documento = glob
         if (!url) {
           const via = documento.createElement('span');
           via.className = 'chat-immagine-tolta';
-          via.textContent = `Immagine tolta (si tengono ${GIORNI_IMMAGINI} giorni)`;
+          via.textContent = t(`Immagine tolta (si tengono ${GIORNI_IMMAGINI} giorni)`);
           posto.appendChild(via);
           return;
         }
@@ -313,14 +314,14 @@ export function collegaImmagini({ finestra = globalThis.window, documento = glob
     grande.className = 'immagine-grande';
     grande.setAttribute('role', 'dialog');
     grande.setAttribute('aria-modal', 'true');
-    grande.setAttribute('aria-label', 'Immagine');
+    grande.setAttribute('aria-label', t('Immagine'));
     const img = documento.createElement('img');
-    img.alt = 'Immagine mandata in chat';
+    img.alt = t('Immagine mandata in chat');
     img.src = url;
     const chiudi = documento.createElement('button');
     chiudi.type = 'button';
     chiudi.className = 'immagine-grande-chiudi';
-    chiudi.textContent = 'Chiudi';
+    chiudi.textContent = t('Chiudi');
     grande.append(img, chiudi);
     grande.addEventListener('click', chiudiGrande);
     documento.body.appendChild(grande);

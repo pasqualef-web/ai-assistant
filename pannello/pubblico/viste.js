@@ -2324,10 +2324,12 @@ function rigaTask(t, adesso, ui, { senza = false, conFonte = false, nome = 'Assi
     if (persona && t.collegato?.tipo !== 'persona') {
       azioni.push(`<a class="collegamento" data-k="scheda" href="${esc(hrefPersona(persona))}">Apri la scheda di ${esc(persona)}</a>`);
     }
+    // scopo e metodo di un task del task manager li ha scritti una persona: non si traducono (lingua.js)
+    const suoi = t.fonte !== 'sbk' && (testo(t.scopo) || testo(t.metodo)) ? ' translate="no"' : '';
     corpo = `<div class="task-corpo" id="${esc(idCorpo)}" data-k="corpo">` +
       '<dl class="task-dettagli">' +
-      `<div><dt>Scopo</dt><dd>${esc(t.scopo) || '<span class="discreto">Non indicato</span>'}</dd></div>` +
-      `<div><dt>Metodo</dt><dd>${esc(t.metodo) || '<span class="discreto">Non indicato</span>'}</dd></div>` +
+      `<div><dt>Scopo</dt><dd${suoi}>${esc(t.scopo) || '<span class="discreto">Non indicato</span>'}</dd></div>` +
+      `<div><dt>Metodo</dt><dd${suoi}>${esc(t.metodo) || '<span class="discreto">Non indicato</span>'}</dd></div>` +
       `<div><dt>A che punto è</dt><dd>${punto}</dd></div>` +
       (blocco ? `<div data-k="blocco"><dt>Bloccato</dt><dd>${esc(blocco)}</dd></div>` : '') +
       (testo(t.perche) ? `<div><dt>${senza ? 'Perché' : 'Perché, secondo SBK'}</dt><dd lang="en">${esc(t.perche)}</dd></div>` : '') +
@@ -2564,7 +2566,7 @@ function collegatiPersona(collegati, dati, adesso) {
   }
   for (const id of elenco(collegati?.task)) {
     const t = elenco(dati?.task).find((x) => x?.id === id);
-    righe.push(`<li><a class="collegato" href="${esc(hrefRif({ tipo: 'task', id }))}"><span class="etichetta">Task</span>` +
+    righe.push(`<li><a class="collegato" href="${esc(hrefRif({ tipo: 'task', id }))}"><span class="etichetta" lang="en">Task</span>` +
       `<span>${esc(t ? t.titolo : 'Task')}</span>${t ? `<span class="discreto">${esc(t.stato)}</span>` : ''}</a></li>`);
   }
   for (const id of elenco(collegati?.riunioni)) {

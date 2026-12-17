@@ -2272,6 +2272,7 @@ quello che serve.
 | Voce | A cosa serve |
 |---|---|
 | `nome`, `persona`, `accento` | i valori di base del nome dell'assistente (di base «Assistente»), del tuo e del colore (`#rrggbb`). Quelli scelti nel benvenuto o in Personalizza, salvati in `aspetto.json` nella cartella dati, vincono su questi |
+| `lingua` | `it` oppure `en`: la lingua del pannello. Senza la voce è l'italiano, quindi chi ha già l'assistente non vede differenze; i due file di esempio dicono `en` (vedi «La lingua del pannello») |
 | `icona` | il file `.ico` del collegamento sul Desktop, se c'è (lo mette l'installabile): il pannello lo riscrive quando scegli l'icona. Mai dentro una cartella protetta |
 | `pannello.porta` | la porta del pannello |
 | `cartellaDati` | dove l'assistente tiene il suo stato |
@@ -2346,6 +2347,21 @@ cervello, SBK, porta, orario). Se ci prova, l'assistente non parte e dice cosa s
 scritti nel profilo (una cartella, il file di una chiave) si leggono rispetto alla sua cartella. Il file di una chiave
 di una fonte del profilo deve stare fuori dalla cartella del progetto, dove il cervello può leggere: se no, l'assistente
 non parte.
+
+### La lingua del pannello
+
+Le viste scrivono in italiano, e basta: con `"lingua": "en"` uno strato le traduce un attimo prima che entrino nella pagina
+(`pannello/pubblico/lingua.js`, le frasi in `pannello/pubblico/lingua-en.js`). Il server scrive `<html lang="en">` e traduce
+i testi fissi. In italiano quello strato non fa niente.
+
+- **Aggiungere o cambiare una frase.** La scrivi in italiano nella vista, poi metti la traduzione in `lingua-en.js`: in
+  `FRASI` se è sempre uguale, in `MODELLI` se ha una parte che cambia. Una frase che manca resta in italiano, intera.
+  `prove/lingua.test.mjs` accende il pannello di esempio in inglese, apre ogni pagina e si ferma se trova italiano.
+- **Non si traducono mai** le parole delle persone: caselle di testo, bozze, messaggi, nomi, titoli, regole scritte da te. Se
+  una vista nuova ne mostra, l'elemento vuole `translate="no"` oppure una delle classi elencate in `lingua.js`.
+- **La chat** capisce i suoi comandi nelle due lingue («chi è…», «who is…»). Con `en` la dettatura ascolta l'inglese.
+- **Il cervello** ha le istruzioni in italiano, ma con `en` il comando `stato` gli dice di scriverti in inglese.
+- **Restano in italiano** le righe dei comandi nel terminale, tranne le fonti di `cerca`.
 
 ## Com'è fatto
 

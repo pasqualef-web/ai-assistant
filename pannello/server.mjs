@@ -57,6 +57,7 @@ import { applicaGh, ghPerLaPagina, leggiGh, provaGh, smettiGh, usaGh } from '../
 import { ambientePulito } from '../cervello/sessione.mjs';
 import { accountNellaConfigurazione, nomeCartella, testoPerAltraSessione } from '../lib/account-claude.mjs';
 import { aspettoPieno } from './pubblico/aspetto.js';
+import { htmlInInglese } from './pubblico/lingua.js';
 // «Configurati da solo» e la barra del sync (lib/configura/): lo stato per la pagina e le azioni della persona
 import { azioneConfigura, configuraPerLaPagina } from '../lib/configura/pannello.mjs';
 import { MASSIMO_CORPO_MESSAGGIO, leggiImmagine, mandaMessaggio, togliTutteLeImmagini } from '../lib/immagini.mjs';
@@ -861,6 +862,8 @@ export async function avviaServer({ config, dati, sbk, giro, info, dopoAzione = 
       return errore(res, 500, 'La pagina del pannello non c\'è.');
     }
     if (!html.includes(SEGNAPOSTO_TOKEN)) return errore(res, 500, 'Nella pagina manca il posto per il token.');
+    // l'inglese: i testi fissi si traducono qui, quelli delle viste nella pagina, che legge la lingua da <html lang>
+    if (config.lingua === 'en') html = htmlInInglese(html).replace('<html lang="it"', '<html lang="en"');
     const nonce = crypto.randomBytes(16).toString('base64');
     html = html.replace(SEGNAPOSTO_TOKEN, `<meta name="jarvis-token" content="${token}">`).replace(/<script\b/g, `<script nonce="${nonce}"`);
     return rispondi(res, 200, html, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': csp(nonce) });

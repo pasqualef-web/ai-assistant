@@ -18,6 +18,8 @@
 // Le regole (creaVoce) non toccano il DOM: le prove le guidano con un ponte finto e un campo finto. collegaVoce mette il
 // tasto e le righe nella chat e passa gli eventi alle regole.
 
+import { t } from './lingua.js';
+
 /** Oltre questo tempo il tasto è «tenuto premuto»: al rilascio si manda. */
 export const TENUTO_MS = 400;
 /** Con un clic: dopo le ultime parole, tanto silenzio e si smette di ascoltare. */
@@ -671,16 +673,16 @@ export function collegaVoce({ finestra = globalThis.window, documento = globalTh
     tasto.classList.toggle('in-ascolto', v.ascolta);
     tasto.classList.toggle('negata', v.negato);
     tasto.setAttribute('aria-pressed', v.ascolta ? 'true' : 'false');
-    tasto.setAttribute('aria-label', v.etichetta);
-    tasto.title = v.titolo;
+    tasto.setAttribute('aria-label', t(v.etichetta));
+    tasto.title = t(v.titolo);
     casella.classList?.toggle('in-ascolto', v.ascolta);
-    riga.textContent = v.riga;
+    riga.textContent = t(v.riga);
     riga.hidden = !v.riga;
     riga.classList.toggle('chat-voce-errore', v.rigaErrore);
     riga.classList.toggle('chat-voce-ascolto', v.ascolta);
-    nota.textContent = v.nota;
+    nota.textContent = t(v.nota);
     nota.hidden = !v.nota;
-    aiuto.textContent = v.aiuto;
+    aiuto.textContent = t(v.aiuto);
     aiuto.hidden = !v.aiuto;
   }
 

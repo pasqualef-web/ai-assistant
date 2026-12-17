@@ -317,10 +317,10 @@ export async function esegui(argomenti, { config, orologio = () => new Date(), s
         return testoPerIlCervello(cercaNellaConoscenza(config.cartellaDati, domanda, { massimo: 8 }), domanda);
       }
       const r = await adattatore.cerca(uno('la domanda'));
-      if (r.vuota) return 'SBK non ha trovato niente su questo.';
+      if (r.vuota) return config.lingua === 'en' ? 'SBK found nothing about this.' : 'SBK non ha trovato niente su questo.';
       const righe = [r.risposta];
       if (r.fonti.length) {
-        righe.push('', 'Fonti:');
+        righe.push('', config.lingua === 'en' ? 'Sources:' : 'Fonti:');
         for (const f of r.fonti) righe.push(`- ${f.tipo}${f.data ? ` · ${f.data}` : ''}${f.titolo ? ` · ${f.titolo}` : ''}`);
       }
       return righe.join('\n');
@@ -440,6 +440,8 @@ export async function esegui(argomenti, { config, orologio = () => new Date(), s
       // come l'ha scelto la persona (lib/permessi.mjs), solo se qualcosa è acceso: `permessi` lo dice per intero
       const p = config.permessi;
       if (p && (!freniAccesi(config) || p.file?.acceso || p.bozze?.acceso || p.task?.acceso)) installato.push(...righePermessi(config));
+      // il pannello in inglese: anche quello che scrive il cervello
+      if (config.lingua === 'en') profilo.push('Lingua del pannello: inglese. Quello che scrivi alla persona (chat, punto, esiti, domande, brief) scrivilo in inglese; i messaggi per gli altri, nella lingua in cui si scrivono con lei.');
       if (!stato.giro?.fine) return [`Modalità: ${config.modo}`, ...installato, ...profilo, 'Nessun giro fatto finora.', ...perSbk, ...avvisi].join('\n');
       const fine = new Date(stato.giro.fine);
       const sbkDice = config.sbk.tipo === 'nessuno' ? 'non collegato (schede e brief provvisori, dal cervello)' : stato.sbk?.ok === false ? `non risponde (${stato.sbk.errore})` : 'risponde';

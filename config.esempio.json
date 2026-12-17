@@ -1,4 +1,5 @@
-{
+{
+  "lingua": "en",
   "persona": "Tu",
   "accento": "#22c55e",
   "pannello": { "porta": 4990 },
@@ -15,8 +16,7 @@
     "tempoMassimoSecondi": 60
   },
   "taskManager": {
-    "tipo": "file",
-    "file": "esempio/task-manager.json"
+    "tipo": "file"
   },
   "cervello": {
     "comando": ["claude"],
