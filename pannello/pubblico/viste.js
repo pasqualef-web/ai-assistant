@@ -1583,14 +1583,15 @@ function contenutoPersone(dati, adesso, forma) {
   }
   if (!tutte.length) return vuotoQ('Ancora nessuna persona.', 'Si riempie leggendo le tue fonti.');
   if (forma === 'piccola') {
-    return piccolo({ cifra: totale, cosa: plurale(totale, 'persona che conosco', 'persone che conosco'), dettaglio: tutte[0].volte ? `la più presente: ${tutte[0].nome}` : '', href: hrefPersona(tutte[0].nome) });
+    return piccolo({ cifra: totale, cosa: plurale(totale, 'persona che conosco', 'persone che conosco'), dettaglio: tutte[0].volte ? `la più presente: ${tutte[0].nome}` : '', href: hrefPersona(tutte[0].chiave) });
   }
   const massimo = forma === 'piena' ? 10 : 5;
   return `<ul class="q-elenco">${tutte.slice(0, massimo).map((p) => {
     const sotto = [testo(p.azienda), testo(p.ultimoContatto) ? giorniFa(p.ultimoContatto, adesso) : ''].filter(Boolean).join(' · ') ||
       (p.volte ? plurale(p.volte, '1 contatto', `${p.volte} contatti`) : '');
-    return `<li class="q-riga" data-k="${esc(p.nome)}">${tondino(p.nome)}<span class="q-riga-corpo">` +
-      `<a class="q-titolo" href="${esc(hrefPersona(p.nome))}">${esc(p.nome)}</a>` +
+    // la chiave, non il nome: due omonimi sono due righe che portano ognuna alla sua scheda (personeInElenco)
+    return `<li class="q-riga" data-k="${esc(p.chiave)}">${tondino(p.nome)}<span class="q-riga-corpo">` +
+      `<a class="q-titolo" href="${esc(hrefPersona(p.chiave))}">${esc(p.nome)}</a>` +
       (sotto ? `<span class="discreto">${esc(sotto)}</span>` : '') + '</span></li>';
   }).join('')}</ul>`;
 }

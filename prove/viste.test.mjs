@@ -2023,6 +2023,13 @@ test('Persone: due omonimi della memoria sono due righe, ognuna con la sua email
     ['a@esempio.example', '#persone/a%40esempio.example', false],
     ['b@esempio.example', '#persone/b%40esempio.example', true],
   ]);
+  // anche nel riquadro «Persone» di Oggi: due righe, ognuna verso la sua scheda; e il riquadro piccolo verso la prima
+  const riquadro = V.contenutoRiquadro('persone', 'largo', d, ADESSO);
+  assert.deepEqual([...riquadro.matchAll(/<li class="q-riga" data-k="([^"]*)">.*?<a class="q-titolo" href="([^"]*)">/g)].map((m) => [m[1], m[2]]), [
+    ['a@esempio.example', '#persone/a%40esempio.example'],
+    ['b@esempio.example', '#persone/b%40esempio.example'],
+  ]);
+  assert.match(V.contenutoRiquadro('persone', 'piccolo', d, ADESSO), /href="#persone\/a%40esempio\.example"/);
 });
 
 /** Lo stato vero con la guida del collegamento su alcune fonti, come la manda il server nuovo. */
