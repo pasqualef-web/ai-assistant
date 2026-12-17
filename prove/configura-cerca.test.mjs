@@ -165,6 +165,8 @@ test('una casa vuota: lo dice, niente di esempio; una cartella che il Mac non ap
   });
   const config = { modo: 'vero', installato: true, cartellaDati: dati, fonti: { github: { attivo: false } }, cervello: { comando: ['claude'], ambiente: {} } };
   const p = await cerca({ config, casa, ambiente: { PATH: '' }, trovaGh: () => null, comeClaude: async () => null, cartelleProgrammi: [], limiti: LIMITI, connettori: true });
+  // riaperta subito: con Node 26 la cartella di prova si toglie prima del t.after qui sopra, e chiusa non si toglie
+  fs.chmodSync(path.join(casa, 'Desktop'), 0o755);
   assert.deepEqual(p.voci, []);
   assert.deepEqual(p.negati, ['Scrivania']);
   assert.ok(p.saltati.some((s) => s.cosa === 'Scrivania' && /permesso/.test(s.perche)));

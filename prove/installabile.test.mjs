@@ -18,7 +18,8 @@ const leggi = (f) => fs.readFileSync(path.join(RADICE, 'windows', f), 'utf8');
 
 test('--installato: la configurazione nella cartella dell\'assistente, dati veri, senza SBK, la sua porta e l\'icona; mai riscritta', (t) => {
   const casa = path.join(cartellaTemporanea(t), 'Assistente AI');
-  const file = preparaInstallato(casa);
+  // Windows detto per nome: sul Mac SBK è incluso, e la stessa prova là troverebbe un'altra configurazione
+  const file = preparaInstallato(casa, { piattaforma: 'win32' });
   assert.equal(file, path.join(casa, 'config.json'));
   const { config } = caricaConfig({ file });
   assert.deepEqual([config.modo, config.installato, config.porta, config.sbk.tipo, config.taskManager.tipo], ['vero', true, PORTA_INSTALLATO, 'nessuno', 'nessuno']);
@@ -29,7 +30,7 @@ test('--installato: la configurazione nella cartella dell\'assistente, dati veri
   assert.ok(![4977, 4990, 4991].includes(PORTA_INSTALLATO));
   // una configurazione che c'è già (magari cambiata a mano) non si tocca
   fs.writeFileSync(file, JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 4986 }, cartellaDati: path.join(casa, 'dati'), sbk: { tipo: 'nessuno' }, taskManager: { tipo: 'nessuno' } }));
-  preparaInstallato(casa);
+  preparaInstallato(casa, { piattaforma: 'win32' });
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).pannello.porta, 4986);
   // senza installabile il segno non c'è
   // (letto con una radice temporanea: la cartella dati dell'esempio, relativa, nasce lì e non nel progetto)
