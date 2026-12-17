@@ -38,11 +38,11 @@ const proteggi = (testo) => testo.replace(/[&<>"']/g, (c) => PROTETTE[c]);
 // {q} un testo che resta com'è (un titolo), {p} il nome di una persona o la sua email, {e} un elenco di nomi («Anna, Ugo e Ida» → «Anna, Ugo and Ida»),
 // {t} un testo che si traduce a sua volta («ieri», «tra 12 minuti»), {s} più pezzi separati da «; », ognuno tradotto,
 // {v} un testo che si traduce se si conosce, se no resta com'è (il nome di una fonte),
-// {x} come {q} ma anche di più frasi (un errore riportato). Un {q} e un {e} non scavalcano la fine di una frase né un «; ».
-const BUCO = /\{([nqpetsvx])(\d?)\}/g;
-const UNA_FRASE = '((?:(?!\\p{L}{2}[.!?] \\p{Lu}|; |[«»]).)+?)';
+// {x} come {q} ma anche di più frasi (le parole di una persona), {r} come {v} ma anche di più frasi (un errore riportato). Un {q} e un {e} non scavalcano la fine di una frase né un «; ».
+const BUCO = /\{([nqpetsvxr])(\d?)\}/g;
+const UNA_FRASE = '((?:(?!(?<=\\p{L}{2})[.!?] \\p{Lu}|; |[«»]).)+?)';
 const NOME = '(\\S+@\\S+|\\p{Lu}[\\p{L}\'’.-]*(?: (?:\\p{Lu}|de |di |da |van |von )[\\p{L}\'’. -]*?){0,4})';
-const FORME = { n: '(\\d+(?:[.,]\\d+)*)', q: UNA_FRASE, p: NOME, e: UNA_FRASE, t: '(.+?)', v: UNA_FRASE, s: '(.+?)', x: '(.+)' };
+const FORME = { n: '(\\d+(?:[.,]\\d+)*)', q: UNA_FRASE, p: NOME, e: UNA_FRASE, t: '(.+?)', v: UNA_FRASE, s: '(.+?)', x: '(.+)', r: '(.+)' };
 
 function compila([italiano, inglese]) {
   const buchi = [];
@@ -54,7 +54,9 @@ function compila([italiano, inglese]) {
     fino = m.index + m[0].length;
   }
   schema += italiano.slice(fino).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return { schema: new RegExp(`^${schema}$`, 'su'), buchi, inglese, peso: italiano.replace(BUCO, '').length };
+  // le parti fisse si cercano prima dello schema: quasi sempre basta questo per dire di no, e su un testo lungo conta
+  const fisse = italiano.replace(BUCO, '\n').split('\n').filter(Boolean);
+  return { schema: new RegExp(`^${schema}$`, 'su'), buchi, inglese, fisse, peso: italiano.replace(BUCO, '').length };
 }
 
 // i più precisi prima: vince il modello con più parole sue
@@ -95,9 +97,18 @@ function esatta(testo) {
   return null;
 }
 
+// un modello fatto quasi solo di parti che cambiano («{t}, {t1}») serve a una riga corta: su un messaggio lungo
+// proverebbe ogni combinazione per niente
+const POCHE_PAROLE = 8;
+const BREVE = 260;
+const LUNGO = 1200;
+
 function modello(testo, livello) {
+  if (testo.length > LUNGO) return null;
   for (const prova of [testo, iniziale(testo, 'toLowerCase')]) {
-    for (const { schema, buchi, inglese } of COMPILATI) {
+    for (const { schema, buchi, inglese, fisse, peso } of COMPILATI) {
+      if (peso < POCHE_PAROLE && prova.length > BREVE) continue;
+      if (!fisse.every((f) => prova.includes(f))) continue;
       const m = schema.exec(prova);
       if (!m) continue;
       const valori = {};
@@ -106,7 +117,7 @@ function modello(testo, livello) {
         const valore = m[i + 1];
         if (buco[1] === 'n') valori[buco] = numeroInglese(valore);
         else if ('qpx'.includes(buco[1])) valori[buco] = valore;
-        else if (buco[1] === 'v') valori[buco] = cerca(valore, livello + 1) ?? valore;
+        else if ('vr'.includes(buco[1])) valori[buco] = cerca(valore, livello + 1) ?? valore;
         else if (buco[1] === 'e') valori[buco] = valore.replace(/ ed? (?=[^,]*$)/, ' and ');
         else {
           const pezzi = buco[1] === 's' ? valore.split('; ') : [valore];
@@ -124,9 +135,21 @@ function modello(testo, livello) {
   return null;
 }
 
-/** La traduzione di un testo, oppure `null` se non si conosce. */
+const cercate = new Map();
+
+/** La traduzione di un testo, oppure `null` se non si conosce. Lo stesso pezzo si cerca una volta sola. */
 function cerca(testo, livello = 0) {
   if (livello > 5) return null;
+  const gia = cercate.get(testo);
+  // un «non si conosce» può dipendere dal limite di profondità: vale solo da lì in giù
+  if (gia && (gia.trovata !== null || gia.livello <= livello)) return gia.trovata;
+  const trovata = cercaDavvero(testo, livello);
+  if (cercate.size > 8000) cercate.clear();
+  cercate.set(testo, { trovata, livello });
+  return trovata;
+}
+
+function cercaDavvero(testo, livello) {
   const esattamente = esatta(testo);
   if (esattamente !== null) return esattamente;
   // i pezzi di una riga: «cerchia attiva · ultimo contatto ieri · Globex». Quelli che non si conoscono sono nomi e titoli.

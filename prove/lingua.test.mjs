@@ -95,9 +95,34 @@ test('traduzione: la voce, le immagini e la barra rapida, che la pagina scrive a
   }
 });
 
+test('traduzione: le pagine che si vedono con i dati veri', () => {
+  const prove = {
+    'Lavorare a file e programmi': 'Work on files and programs',
+    'Al massimo 20 invii al giorno per canale: oltre, il messaggio resta una bozza. Niente allegati.': 'At most 20 messages a day per channel: beyond that, the message stays a draft. No attachments.',
+    'Il cervello è acceso dalle 10:00, con anna.verdi@studio.example.': 'The brain has been on since 10:00, with anna.verdi@studio.example.',
+    'La prossima volta: lunedì 16/3 alle 9:00.': 'Next time: Monday 16/3 at 9:00.',
+    'Il lunedì, il mercoledì e il venerdì alle 8:30': 'On Monday, Wednesday and Friday at 8:30',
+    '3 regole e 1 ricordo nei tuoi md': '3 rules and 1 memory in your md files',
+    // il nome di un connettore in fondo a una frase, con un'altra frase dopo
+    'Vale per Google Calendar. Con Outlook usa «Con una chiave tua».': 'It works for Google Calendar. With Outlook use “With your own key”.',
+    // le parole della persona dentro una frase dell'assistente restano le sue
+    'il tuo messaggio «avvisa il team»': 'your message “avvisa il team”',
+  };
+  for (const [italiano, inglese] of Object.entries(prove)) assert.equal(inInglese(italiano), inglese);
+});
+
+test('traduzione: un messaggio lungo non ferma la pagina', () => {
+  const frase = 'Ho guardato la cosa, e poi: ho scritto a Marco, Anna e Ida; loro dicono di sì, ma non subito. ';
+  for (const testo of [frase.repeat(40), frase.repeat(10), frase.replace(/\. /g, ', ').repeat(10), 'uno e '.repeat(1000), '3 regole, '.repeat(60)]) {
+    const da = performance.now();
+    inInglese(testo);
+    assert.ok(performance.now() - da < 500, `${testo.length} caratteri in ${Math.round(performance.now() - da)} ms`);
+  }
+});
+
 test('dizionario: niente traduzioni vuote, e nessuna parte che cambia va persa', () => {
   for (const [italiano, inglese] of Object.entries(FRASI)) assert.ok(inglese.trim(), italiano);
-  const buchi = (s) => [...s.matchAll(/\{[nqpetsvx]\d?\}/g)].map((m) => m[0]).sort();
+  const buchi = (s) => [...s.matchAll(/\{[nqpetsvxr]\d?\}/g)].map((m) => m[0]).sort();
   for (const [italiano, inglese] of MODELLI) {
     assert.ok(inglese.trim(), italiano);
     assert.equal(new Set(buchi(italiano)).size, buchi(italiano).length, `due parti con lo stesso nome: ${italiano}`);

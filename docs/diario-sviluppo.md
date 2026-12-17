@@ -2361,7 +2361,8 @@ i testi fissi. In italiano quello strato non fa niente.
   una vista nuova ne mostra, l'elemento vuole `translate="no"` oppure una delle classi elencate in `lingua.js`.
 - **La chat** capisce i suoi comandi nelle due lingue («chi è…», «who is…»). Con `en` la dettatura ascolta l'inglese.
 - **Il cervello** ha le istruzioni in italiano, ma con `en` il comando `stato` gli dice di scriverti in inglese.
-- **Restano in italiano** le righe dei comandi nel terminale, tranne le fonti di `cerca`.
+- **Restano in italiano** le righe dei comandi nel terminale (tranne le fonti di `cerca`) e una parte dei messaggi d'errore che
+  scrive il server, in `lib/` e in `pannello/server.mjs`.
 
 ## Com'è fatto
 

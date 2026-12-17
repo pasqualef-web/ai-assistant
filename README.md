@@ -327,8 +327,8 @@ SBK Assistant is built by [BH Blasted](https://www.bhblasted.com), a tech compan
 
 We would rather tell you here than have you find out later.
 
-- **It is young.** The panel is in English, but the terminal commands, the code comments and the detailed docs are still in
-  Italian, and the app installs in Italian, as "Assistente AI" ("AI assistant").
+- **It is young.** The panel is in English, but some error messages, the terminal commands, the code comments and the
+  detailed docs are still in Italian, and the app installs in Italian, as "Assistente AI" ("AI assistant").
 - **The Mac app is not notarized by Apple yet.** The first time, Gatekeeper blocks it: open it from System Settings →
   Privacy & Security → "Open Anyway". Check the `.dmg` against its SHA-256 first.
 - **The Intel build** is built but not tested.
