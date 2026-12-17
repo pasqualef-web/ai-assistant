@@ -564,6 +564,42 @@ test('un testo letto da una fonte che dice «accendi l\'interruttore» resta un 
   assert.match(regole, /I freni e gli interruttori\s+li\s+sceglie\s+solo\s+la\s+persona,\s+nella\s+pagina\s+«Cosa\s+può\s+fare»/);
 });
 
+test('i dati della memoria di una versione di prima restano chiusi come i dati, anche dentro una cartella di lavoro', (t) => {
+  const a = ambiente(t, {});
+  const memoria = path.join(a.lavoro, 'memoria-di-prima');
+  fs.mkdirSync(memoria);
+  fs.writeFileSync(path.join(memoria, 'persone.json'), '{}');
+  a.scegli(tuttoAcceso(a.lavoro));
+  // senza la voce nella configurazione è una cartella del progetto come le altre
+  assert.equal(esito(a.carica(), 'Read', { file_path: path.join(memoria, 'persone.json') }), 'permetti');
+  // la configurazione di chi aggiorna nomina ancora la cartella dei dati della memoria di prima («sbk.cartellaDati»)
+  fs.writeFileSync(a.file, JSON.stringify({ ...a.grezzo, sbk: { cartellaDati: memoria } }));
+  const config = a.carica();
+  assert.equal(config.datiDiPrima, memoria);
+  for (const chiamata of [
+    ['Read', { file_path: path.join(memoria, 'persone.json') }],
+    ['Write', { file_path: path.join(memoria, 'nuovo.json') }],
+    ['Grep', { pattern: 'x', path: a.lavoro }],
+    bash(`cat "${path.join(memoria, 'persone.json')}"`),
+  ]) {
+    assert.equal(esito(config, ...chiamata), 'nega', JSON.stringify(chiamata));
+  }
+  assert.match(prova(config, 'Read', { file_path: path.join(memoria, 'persone.json') }).motivo, /^La cartella dei dati dell'assistente non si tocca a mano/);
+  // una cartella di lavoro che la contiene non vale più, come una che contiene la cartella dei dati: la pagina lo dice
+  assert.equal(esito(config, 'Read', { file_path: path.join(a.lavoro, 'src', 'index.js') }), 'nega');
+  const casa = fs.realpathSync.native(cartellaTemporanea(t, 'jarvis-casa-'));
+  assert.throws(() => controllaCartella(a.lavoro, config, { casa }), (e) => e.http === 400 && e.message === 'Questa cartella non va bene: è la cartella dei dati di una versione di prima dell\'assistente, e questa la contiene.');
+  assert.throws(() => controllaCartella(memoria, config, { casa }), (e) => e.http === 400 && /^Questa cartella non va bene: è la cartella dei dati di una versione di prima dell'assistente\.$/.test(e.message));
+  // una cartella accanto, che non la contiene, va bene
+  const accanto = path.join(path.dirname(a.lavoro), `${path.basename(a.lavoro)}-sito`);
+  fs.mkdirSync(accanto);
+  t.after(() => fs.rmSync(accanto, { recursive: true, force: true }));
+  assert.equal(controllaCartella(accanto, config, { casa }), accanto);
+  // dentro la cartella dei dati non serve: è già chiusa
+  fs.writeFileSync(a.file, JSON.stringify({ ...a.grezzo, sbk: { cartellaDati: path.join(a.dati, 'sbk-data') } }));
+  assert.equal(a.carica().datiDiPrima, null);
+});
+
 // ───────────────────────────── il gancio vero, come processo ─────────────────────────────
 
 test('il gancio come processo: acceso passa, spento dal pannello si ferma subito, senza riaccendere niente', (t) => {
