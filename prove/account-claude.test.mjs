@@ -44,7 +44,9 @@ function casaInventata(t, { account = { login: 'si', email: 'anna@studio.example
   const bin = path.join(casa, 'bin finto');
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${CLAUDE_FINTO}" "$@"\n`, { mode: 0o755 });
-  const ambiente = (extra = {}) => ({ HOME: casa, PATH: `${bin}:/usr/bin:/bin`, TMPDIR: process.env.TMPDIR ?? '/tmp', ...extra });
+  // la casa inventata anche per Windows (USERPROFILE): senza, il comando prenderebbe la cartella utente vera e, non
+  // trovando il «claude» finto, il Claude Code vero che ci sta dentro (~/.local/bin)
+  const ambiente = (extra = {}) => ({ HOME: casa, USERPROFILE: casa, PATH: `${bin}:/usr/bin:/bin`, TMPDIR: process.env.TMPDIR ?? '/tmp', ...extra });
   return { casa, assistente, file: path.join(assistente, 'config.json'), orca, lavoro, bin, ambiente };
 }
 
@@ -165,7 +167,7 @@ test('«--usa-questo-claude» non fatto: non entrato, login scaduto, cartella ch
   r = lancia(c, ['--boh'], {});
   assert.equal(r.codice, 2);
   // Claude Code che non c'è
-  r = spawnSync(process.execPath, [SCRIPT, '--casa', c.assistente], { env: { HOME: c.casa, PATH: '/usr/bin:/bin', CLAUDE_CONFIG_DIR: c.lavoro }, encoding: 'utf8' });
+  r = spawnSync(process.execPath, [SCRIPT, '--casa', c.assistente], { env: { HOME: c.casa, USERPROFILE: c.casa, PATH: '/usr/bin:/bin', CLAUDE_CONFIG_DIR: c.lavoro }, encoding: 'utf8' });
   assert.equal(r.stdout, 'Non fatto: non trovo Claude Code su questo computer.\n');
   assert.equal(fs.readFileSync(c.file, 'utf8'), prima, 'la configurazione non è cambiata');
   for (const u of [r.stdout]) assert.ok(!u.includes('sk-ant'));
