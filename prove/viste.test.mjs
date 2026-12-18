@@ -1439,6 +1439,18 @@ test('ogni classe usata nelle viste esiste nel foglio di stile', () => {
   for (const livello of ['l1', 'l2', 'l3']) assert.match(css, new RegExp(`\\.cella\\.${livello}\\s*\\{`));
 });
 
+test('un riquadro «nota-riga» è un paragrafo: un link o un grassetto restano dentro la frase; in fila solo con un\'icona davanti', () => {
+  // in Collega, senza Claude Code: «…non c'è ancora: in <a>Personalizza</a>, «Il cervello», trovi come averlo.» Con
+  // il riquadro in colonne, testo, link e resto della frase finivano in tre colonne
+  const css = leggi('../pannello/pubblico/stile.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const regole = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selettori: m[1].split(',').map((s) => s.trim()), corpo: m[2] }));
+  const sue = regole.filter((r) => r.selettori.includes('.nota-riga'));
+  assert.ok(sue.length >= 1, 'il foglio di stile ha la regola del riquadro');
+  for (const r of sue) assert.doesNotMatch(r.corpo, /display\s*:\s*(inline-)?(flex|grid)/, r.corpo);
+  const conIcona = regole.find((r) => r.selettori.includes('.nota-riga:has(> .icona)'));
+  assert.match(conIcona?.corpo ?? '', /display\s*:\s*flex/, 'con un\'icona davanti, icona e testo sulla stessa riga');
+});
+
 test('index.html e stile.css: niente script o stili in linea, niente indirizzi esterni', () => {
   const html = leggi('../pannello/pubblico/index.html');
   const css = leggi('../pannello/pubblico/stile.css');

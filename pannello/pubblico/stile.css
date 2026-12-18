@@ -3238,12 +3238,17 @@ a.pr-mini:hover {
 }
 
 .nota-riga {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   color: var(--testo-2);
   font-size: 13.5px;
   line-height: 1.55;
+}
+
+/* Con un'icona davanti, icona e testo sulla stessa riga. Senza, resta un paragrafo: un link o un grassetto stanno
+   dentro la frase, non in una colonna a sé. */
+.nota-riga:has(> .icona) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .nota-riga strong {
