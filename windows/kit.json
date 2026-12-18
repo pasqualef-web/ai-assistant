@@ -1,4 +1,4 @@
 {
-  "spiegazione": "I file del progetto che vanno nel kit dell'assistente installato: solo quelli che l'installato usa (il cervello compreso: si accende dalla pagina con il Claude Code di chi lo usa; fuori restano i dati inventati della modalità esempio, le prove, i documenti e gli script che costruiscono i pacchetti), più la licenza e le licenze dei pezzi di altri. Un nome che finisce con / vuol dire tutta la cartella. Lo leggono windows/costruisci.ps1, mac/costruisci.sh e prove/installabile.test.mjs.",
-  "dentro": ["avvia.mjs", "ferma.mjs", "usa-questo-claude.mjs", "package.json", "jarvis.mjs", "lib/", "mcp/", "pannello/", "cervello/", "LICENSE", "THIRD_PARTY_NOTICES.md"]
+  "spiegazione": "I file del progetto che vanno nel kit dell'assistente installato: solo quelli che l'installato usa (il cervello compreso: si accende dalla pagina con il Claude Code di chi lo usa; fuori restano i dati inventati della modalità esempio, le prove, i documenti e gli script che costruiscono i pacchetti), più la licenza e le licenze dei pezzi di altri. Un nome che finisce con / vuol dire tutta la cartella. Lo leggono windows/build.ps1, mac/build.sh e test/installer.test.mjs.",
+  "dentro": ["start.mjs", "stop.mjs", "use-this-claude.mjs", "package.json", "assistant.mjs", "lib/", "mcp/", "panel/", "brain/", "LICENSE", "THIRD_PARTY_NOTICES.md"]
 }

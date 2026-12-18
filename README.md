@@ -125,9 +125,9 @@ such as preparing a reply.
 You need [Node.js](https://nodejs.org) 22 or newer. There is nothing to `npm install` and no account to connect.
 
 ```sh
-git clone https://github.com/pasqualef-web/sbk-assistant.git
-cd sbk-assistant
-node avvia.mjs --apri
+git clone https://github.com/pasqualef-web/ai-assistant.git
+cd ai-assistant
+node start.mjs --apri
 ```
 
 The panel opens at `http://127.0.0.1:4990` in **example mode**, with invented people and companies. The first time, two
@@ -159,13 +159,13 @@ Then look around: **Replies** has the drafts, **People** the people, **Tasks** t
 what is already on your computer: the cards, who knows about what, the summary of the day and a search. For the rest it
 tells you that it needs the brain.
 
-The panel speaks English or Italian. For Italian, set `"lingua": "it"` in the configuration: copy `config.esempio.json`
+The panel speaks English or Italian. For Italian, set `"lingua": "it"` in the configuration: copy `config.example.json`
 to `config.json` here, or edit `config.vero.json` with your real data.
 
 You can ask from a second terminal too, in the same folder:
 
 ```console
-$ node jarvis.mjs persona "Giulia Conti"
+$ node assistant.mjs persona "Giulia Conti"
 Giulia Conti · Globex
 giulia.conti@globex.example
 Ultimo contatto: 2026-12-16 (ieri)
@@ -180,7 +180,7 @@ Promesse aperte:
 That is the start of the card: the latest contacts and the notes follow. The labels of the terminal commands are in
 Italian.
 
-To stop everything, run `node ferma.mjs`.
+To stop everything, run `node stop.mjs`.
 
 ### Option 2: use it on your real work
 
@@ -189,15 +189,15 @@ You also need [Claude Code](https://docs.anthropic.com/en/docs/claude-code), ins
 1. Check what your computer has. This command installs nothing:
 
    ```sh
-   sh installa.sh
+   sh install.sh
    ```
 
-   On Windows: `powershell -ExecutionPolicy Bypass -File installa.ps1`
+   On Windows: `powershell -ExecutionPolicy Bypass -File install.ps1`
 
 2. Create your configuration:
 
    ```sh
-   node jarvis.mjs installa --nome "Your Name" --crea
+   node assistant.mjs installa --nome "Your Name" --crea
    ```
 
 3. Open `config.vero.json` and write which of your Claude Code connectors to read (`fonti.connettori`), your task
@@ -207,23 +207,23 @@ You also need [Claude Code](https://docs.anthropic.com/en/docs/claude-code), ins
 4. Start the panel, the rounds and the brain on your real sources:
 
    ```sh
-   node avvia.mjs --vero
+   node start.mjs --vero
    ```
 
 The brain runs in that terminal: the first time, type `/mcp` there to log in to your connectors. The panel is at
 `http://127.0.0.1:4991`, and its **Today** page lists the steps that are left, such as reading the past weeks so that it
-knows the people you work with. To stop everything: `node ferma.mjs --vero`.
+knows the people you work with. To stop everything: `node stop.mjs --vero`.
 
 ### Option 3: build the app
 
 The app carries its own Node and needs nothing from this repository. You still need Claude Code on your account.
 
 ```sh
-sh mac/costruisci.sh            # on a Mac with Apple Silicon: a .dmg
-sh mac/costruisci.sh --intel    # the same for a Mac with an Intel processor
+sh mac/build.sh            # on a Mac with Apple Silicon: a .dmg
+sh mac/build.sh --intel    # the same for a Mac with an Intel processor
 ```
 
-On Windows: `powershell -ExecutionPolicy Bypass -File windows\costruisci.ps1`
+On Windows: `powershell -ExecutionPolicy Bypass -File windows\build.ps1`
 
 <details>
 <summary><b>What the build needs and what you get</b></summary>
@@ -242,7 +242,7 @@ and installs in `~/Applications/Assistente AI.app`.
 then keeps them in `windows\cache`. You get `windows\build\Assistente-AI-Setup-<version>.exe` with its `.sha256`. It
 installs in `%LOCALAPPDATA%\Programs\Assistente AI`.
 
-The [guide](docs/GUIDA.md) has the details, in Italian.
+The [guide](docs/GUIDE.md) has the details, in Italian.
 
 </details>
 
@@ -268,7 +268,7 @@ flowchart LR
 ## The brakes
 
 An assistant that can read your mail should not be trusted on its word. Every tool call of the brain goes through a hook
-([`cervello/ganci/freno.mjs`](cervello/ganci/freno.mjs)) that decides **before** the tool runs. At startup the brain
+([`brain/.claude/hooks/brake.mjs`](brain/.claude/hooks/brake.mjs)) that decides **before** the tool runs. At startup the brain
 tries a harmless command that the hook must deny: until that check passes, the assistant does not ask the brain to read
 your sources.
 
@@ -307,7 +307,7 @@ checks every send against the queue you see in the panel. Colleagues are the ema
 members of your workspace or the conversations you pick: without a Slack key the assistant cannot check who is in them.
 
 **Brakes off.** The hook allows everything the brain asks for. What is left are the brain's own rules
-([`cervello/CLAUDE.md`](cervello/CLAUDE.md)): it asks in the chat before doing something that cannot be undone and that
+([`brain/CLAUDE.md`](brain/CLAUDE.md)): it asks in the chat before doing something that cannot be undone and that
 you did not ask for. In the installed app it can also work in your Chrome, through the Claude in Chrome extension. The
 same rules forbid typing passwords, verification codes and card details. To keep Chrome off, set
 `"cervello": { "chrome": false }`.
@@ -357,9 +357,9 @@ We would rather tell you here than have you find out later.
 
 ## Documentation
 
-- [Guide](docs/GUIDA.md), in Italian: every feature, the sources, the configuration, the installers and the tests. When
+- [Guide](docs/GUIDE.md), in Italian: every feature, the sources, the configuration, the installers and the tests. When
   the app points you to the docs, it means its sections.
-- [Data contracts](docs/CONTRATTO.md), in Italian: the files, the orders and what the panel and the round say to each
+- [Data contracts](docs/CONTRACT.md), in Italian: the files, the orders and what the panel and the round say to each
   other.
 - [Third-party notices](THIRD_PARTY_NOTICES.md): what the builds download, and under which licenses.
 
@@ -369,7 +369,7 @@ Issues and pull requests are welcome, in English or Italian. Start from [CONTRIB
 tests before you send a change:
 
 ```sh
-node --test "prove/*.test.mjs"
+node --test "test/*.test.mjs"
 ```
 
 They use temporary folders, a fake Claude Code and fake connectors, so they never touch your accounts. On a busy machine

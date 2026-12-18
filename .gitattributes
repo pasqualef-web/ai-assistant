@@ -3,4 +3,4 @@
 *.ps1 text eol=crlf
 
 # L'elenco delle parole che le prove cercano resta fuori da quello che si pubblica (git archive)
-prove/parole-vietate.txt export-ignore
+test/parole-vietate.txt export-ignore

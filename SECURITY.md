@@ -13,7 +13,7 @@ The most important protections are:
 
 - the panel listens only on `127.0.0.1`, accepts only its exact host and same-origin requests, and its API needs the
   token of its data folder;
-- the hook that judges every tool call of the brain (`cervello/ganci/freno.mjs`) and the sandbox on macOS, when the
+- the hook that judges every tool call of the brain (`brain/.claude/hooks/brake.mjs`) and the sandbox on macOS, when the
   brakes are on;
 - credentials of connected sources are stored only in the data folder, go only to the service they belong to, and never
   appear in pages, errors or logs;

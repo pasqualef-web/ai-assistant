@@ -4,9 +4,9 @@ The source code in this repository contains no third-party code and has no npm d
 
 The two builds of AI Assistant by BH Blasted download the components below:
 
-- The Mac app build (`mac/costruisci.sh`) puts Node.js inside `Assistente AI.app`. Its license information was read on
+- The Mac app build (`mac/build.sh`) puts Node.js inside `Assistente AI.app`. Its license information was read on
   15 December 2026.
-- The Windows installer build (`windows/costruisci.ps1`) puts Node.js and three libraries from the Microsoft WebView2
+- The Windows installer build (`windows/build.ps1`) puts Node.js and three libraries from the Microsoft WebView2
   SDK inside `Assistente-AI-Setup-<version>.exe`. Its license information was read on 16 December 2026.
 
 Versions and checksums are pinned in those scripts. The license information here was read from the pinned files

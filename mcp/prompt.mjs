@@ -3,7 +3,7 @@
 // Niente che invii o modifichi qualcosa fuori, e le chiavi non passano mai: per le fonti si dice solo DOVE sta una
 // chiave (lo strumento `collega_fonte`), e la legge l'assistente.
 
-import { ErroreParametri } from './protocollo.mjs';
+import { ErroreParametri } from './protocol.mjs';
 
 const REGOLE = [
   'Regole per tutto il lavoro:',

@@ -10,8 +10,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "avvia": "node avvia.mjs",
-    "ferma": "node ferma.mjs",
-    "prove": "node --test \"prove/*.test.mjs\""
+    "start": "node start.mjs",
+    "stop": "node stop.mjs",
+    "test": "node --test \"test/*.test.mjs\""
   }
 }
