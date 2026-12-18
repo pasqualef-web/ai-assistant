@@ -296,6 +296,25 @@ test('quello che dal nome manda messaggi, spende o passa dati a un modello è ne
   const negati = [
     'python tools/notify/slack_notify.py --channel generale --text ciao', 'python slack_alerter.py --test', 'python altro.py --allow-spend', 'node riassumi.mjs --with-model',
     'curl -X POST http://127.0.0.1:8000/api/slack/send -d x', 'curl http://127.0.0.1:8000/api/briefing/send', 'curl http://127.0.0.1:8000/api/emails/smart-reply',
+    // i programmi di SBK, il motore di memoria delle versioni di prima, che può essere ancora su questo computer: le
+    // stesse forme che il freno negava quando l'assistente lo usava
+    // Gmail: bozze nella casella, invii, etichette e filtri, il login con l'accesso pieno
+    'python tools/email/em-draft-create.py --to a@b.example --subject x --body y', 'uv run python tools/email/em-draft-create.py --to a@b.example --send',
+    'python tools/email/em-followup-watch.py --notify a@b.example', 'python tools/email/em-util-inbox-zero.py pulizia --esegui', 'python tools/email/em-l0-auth.py lavoro',
+    // Slack: briefing, avvisi, monitor
+    'python tools/briefing/br-daily-briefing.py', 'python tools/monitoring/sbk-monitor.py', 'python tools/monitoring/signal-detector.py --scan',
+    'python tools/monitoring/commitment-tracker.py --check', 'python tools/monitoring/slack_alerter.py --test',
+    // calendario, Drive, foglio, task, registrazioni delle riunioni
+    'python tools/cross-source/xs-l3-birthday-calendar.py --applica', 'python tools/util/sb-archivio-drive.py carica x.pdf', 'python tools/cross-source/xs-util-pipeline-status.py --push',
+    'python tools/secondbrain/sb_cose.py fatta 123', 'python tools/secondbrain/sb_inspiration_azioni.py giro', 'python tools/plaud/pl-l0-download.py', 'python tools/plaud/pl_write.py x --apply',
+    // la pipeline (in coda scrive sul calendario), gli scarichi, gli stadi a pagamento
+    'uv run python tools/cross-source/xs-pipeline-run.py --ingest', 'python tools/cross-source/xs-pipeline-run.py --all --allow-spend', 'python tools/cross-source/xs-l0-refresh.py',
+    // il comando sbk nelle forme che scrivono o chiamano un modello
+    'sbk pipeline', 'sbk pipeline --rebuild', 'sbk monitor', 'python tools/sbk_cli.py monitor --once slack', 'sbk decay', 'sbk decay --budget 3', 'sbk tasks --json', 'sbk brief', 'sbk brief --force',
+    'sbk draft --to a@b.example --context "x"', 'python "tools/sbk_cli.py" draft --to a@b.example --context x', 'sbk search "term sheet"', 'uv run sbk search "term sheet" --top 5',
+    'SBK_ALLOW_SPEND=1 sbk brief --dry-run',
+    // il suo pannello e le sue rotte che inviano o lanciano
+    'uv run python dashboard/run.py', 'curl http://127.0.0.1:8000/api/pipeline/smart-run', 'curl -X POST http://127.0.0.1:8000/api/pipeline/run', 'SBK_MONITOR_MODEL=1 python x.py',
   ];
   for (const comando of negati) {
     for (const [config, strumento] of [[esempio, 'Bash'], [esempio, 'PowerShell'], [vero, 'Bash']]) {
@@ -304,8 +323,16 @@ test('quello che dal nome manda messaggi, spende o passa dati a un modello è ne
       assert.match(esito.motivo, /manda qualcosa fuori a nome della persona, oppure spende/, `${config.modo}: ${comando}`);
     }
   }
+  // le letture di SBK non sono toccate da questa regola: in modalità esempio passano, in modalità vero decide la
+  // regola di sempre (dal terminale passano solo i comandi dell'assistente)
+  for (const comando of ['sbk lookup "Mario Rossi" --json', 'python tools/sbk_cli.py tasks --json --dry-run', 'sbk decay --dry-run', 'sbk brief --dry-run --no-research',
+    'sbk draft --to a@b.example --context x --dry-run', 'sbk search "term sheet" --no-synthesis', 'python tools/cross-source/xs-util-pipeline-status.py']) {
+    assert.deepEqual(prova(esempio, 'Bash', { command: comando }), { esito: 'passa' }, comando);
+    assert.equal(prova(vero, 'Bash', { command: comando }).esito, 'nega', comando);
+  }
   // detto a parole dentro un comando dell'assistente non è un comando
   assert.equal(prova(esempio, 'Bash', { command: 'node ../jarvis.mjs chat "non ho lanciato slack_notify: manda un messaggio"' }).esito, 'permetti');
+  assert.equal(prova(esempio, 'Bash', { command: 'node ../jarvis.mjs chat "non ho lanciato sbk pipeline: scrive sul calendario"' }).esito, 'permetti');
 });
 
 test('installato: accanto al programma è tutto chiuso, anche le cartelle con dei dati lasciate da una versione di prima', (t) => {
