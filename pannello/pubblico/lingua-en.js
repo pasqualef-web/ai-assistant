@@ -462,6 +462,7 @@ const BARRA = {
 
 const BOZZE = {
   'Risponde a': 'Replies to',
+  'Per riallacciare': 'To reconnect',
   'Bozza:': 'Draft:',
   'Ti ha scritto:': 'They wrote:',
   'Apri nella posta': 'Open in your mail',

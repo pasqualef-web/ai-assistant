@@ -1921,7 +1921,11 @@ function schedaBozza(b, adesso, ui, aperta = false) {
   const fonte = testo(b.fonte).trim().toLowerCase();
   const canale = fonte ? scelta(CANALI, fonte) || testo(b.fonte).trim() : '';
   let motivo;
-  if (fonte) {
+  // le versioni di prima preparavano anche bozze per riallacciare con chi non si sentiva da tempo: non rispondono a
+  // nessuno, e quelle ancora aperte restano finché la persona non le invia o le scarta
+  if (b.motivo === 'riallaccio') {
+    motivo = '<span class="pillola pillola-accento">Per riallacciare</span>';
+  } else if (fonte) {
     const pezzi = [];
     const dove = testo(b.dove).trim() || testo(b.oggettoRicevuto).trim();
     const quando = arrivatoFa(testo(b.ricevuta) || testo(b.ricevuto), adesso);

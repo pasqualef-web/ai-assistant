@@ -857,6 +857,16 @@ test('Da rispondere: copiata, errore del server, pulsanti fermi durante la richi
   assert.doesNotMatch(html, /data-azione="bozza-copia" data-id="bz_lucia" disabled/);
 });
 
+test('Da rispondere: una bozza per riallacciare, lasciata da una versione di prima, non dice che risponde a qualcuno', () => {
+  // le versioni di prima preparavano anche bozze per riallacciare con chi non si sentiva da tempo: nessuno aveva scritto
+  const d = tutto();
+  const giulia = d.bozze.find((b) => b.id === 'bz_giulia');
+  d.bozze = [{ ...giulia, id: 'bz_riallaccio', motivo: 'riallaccio', oggetto: 'Catching up', oggettoRicevuto: undefined, ricevuta: undefined, fonte: undefined }];
+  const t = leggibile(V.vistaRispondere(d, ADESSO));
+  assert.match(t, /Per riallacciare/);
+  assert.doesNotMatch(t, /Risponde a/);
+});
+
 test('Da rispondere: nessuna bozza', () => {
   const d = tutto();
   d.bozze = [];
