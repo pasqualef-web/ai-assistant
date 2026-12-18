@@ -334,7 +334,12 @@ test('il kit dell\'installato, da solo in una cartella, si accende: pagina e pan
   // la configurazione dell'installato, con una porta scelta dal sistema (mai quella dell'assistente installato)
   fs.writeFileSync(path.join(casa, 'config.json'), JSON.stringify({ modo: 'vero', installato: true, pannello: { porta: 0 }, cartellaDati: path.join(casa, 'dati'), icona: path.join(casa, 'assistente.ico'), taskManager: { tipo: 'nessuno' } }));
   const { spawn } = await import('node:child_process');
-  const figlio = spawn(process.execPath, [path.join(kit, 'avvia.mjs'), '--installato'], { cwd: kit, env: { ...process.env, ASSISTENTE_CASA: casa, ASSISTENTE_CONFIG: path.join(casa, 'config.json'), TELEGRAM_MCP_AUTOSTART: 'false' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  // un computer senza Claude Code: l'installato acceso chiede il login a Claude Code (`claude auth status`), e nessuna
+  // prova lancia quello vero. Il PATH ha solo il Node, la cartella utente è quella della prova (HOME, e USERPROFILE
+  // su Windows: lì l'installazione ufficiale lo mette in ~/.local/bin)
+  const ambiente = Object.fromEntries(Object.entries(process.env).filter(([nome]) => !/^path$/i.test(nome)));
+  Object.assign(ambiente, { PATH: path.dirname(process.execPath), HOME: cartella, USERPROFILE: cartella });
+  const figlio = spawn(process.execPath, [path.join(kit, 'avvia.mjs'), '--installato'], { cwd: kit, env: { ...ambiente, ASSISTENTE_CASA: casa, ASSISTENTE_CONFIG: path.join(casa, 'config.json'), TELEGRAM_MCP_AUTOSTART: 'false' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   const uscito = new Promise((risolvi) => figlio.once('exit', risolvi));
   t.after(() => figlio.kill());
   let testo = '';
